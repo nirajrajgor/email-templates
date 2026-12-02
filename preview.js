@@ -211,6 +211,11 @@ const templates = {
     background: "#ebe8e1",
     brand: "#14213d",
   },
+  "webinar-invitation": {
+    title: "Webinar Invitation Emailer",
+    background: "#f1eef9",
+    brand: "#4c1d95",
+  },
 };
 
 const params = new URLSearchParams(window.location.search);
