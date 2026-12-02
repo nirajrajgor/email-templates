@@ -420,5 +420,16 @@
       "ecommerce"
     ],
     "new": true
+  },
+  "webinar-invitation.html": {
+    "lastmod": "2026-12-01",
+    "image": "webinar-invitation-preview.webp",
+    "title": "Webinar Invitation HTML Email Template",
+    "description": "Invite people to a live webinar, with a date tile, start time, three takeaways, and the speakers.",
+    "homeDescription": "Send a webinar invitation email with the date on a calendar tile, a register button, what attendees learn and who is speaking.",
+    "categories": [
+      "marketing"
+    ],
+    "new": true
   }
 }
