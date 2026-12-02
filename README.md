@@ -79,6 +79,7 @@ When you are finished, copy the customized HTML or download it as a file.
 - [Browse Abandonment](https://nirajrajgor.github.io/email-templates/preview.html?template=browse-abandonment)
 - [Replenishment Reminder](https://nirajrajgor.github.io/email-templates/preview.html?template=replenishment-reminder)
 - [Gift Card](https://nirajrajgor.github.io/email-templates/preview.html?template=gift-card)
+- [Webinar Invitation](https://nirajrajgor.github.io/email-templates/preview.html?template=webinar-invitation)
 
 ## Integration Collections
 
