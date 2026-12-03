@@ -431,5 +431,16 @@
       "marketing"
     ],
     "new": true
+  },
+  "subscription-cancelled.html": {
+    "lastmod": "2026-12-03",
+    "image": "subscription-cancelled-preview.webp",
+    "title": "Subscription Cancelled HTML Email Template",
+    "description": "Confirm a cancelled subscription, with the access end date, a resume button, a Pro vs Free table, a data export link, and cancel reasons.",
+    "homeDescription": "Send a subscription cancellation email that states when access ends, what changes on the free plan and how to come back.",
+    "categories": [
+      "account"
+    ],
+    "new": true
   }
 }
