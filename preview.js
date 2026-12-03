@@ -216,6 +216,11 @@ const templates = {
     background: "#f1eef9",
     brand: "#4c1d95",
   },
+  "subscription-cancelled": {
+    title: "Subscription Cancelled Emailer",
+    background: "#f3f2ee",
+    brand: "#0f766e",
+  },
 };
 
 const params = new URLSearchParams(window.location.search);

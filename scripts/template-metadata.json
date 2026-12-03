@@ -395,8 +395,7 @@
     "categories": [
       "ecommerce",
       "marketing"
-    ],
-    "new": true
+    ]
   },
   "replenishment-reminder.html": {
     "lastmod": "2026-11-18",
@@ -429,6 +428,17 @@
     "homeDescription": "Send a webinar invitation email with the date on a calendar tile, a register button, what attendees learn and who is speaking.",
     "categories": [
       "marketing"
+    ],
+    "new": true
+  },
+  "subscription-cancelled.html": {
+    "lastmod": "2026-12-03",
+    "image": "subscription-cancelled-preview.webp",
+    "title": "Subscription Cancelled HTML Email Template",
+    "description": "Confirm a cancelled subscription, with the access end date, a resume button, a Pro vs Free table, a data export link, and cancel reasons.",
+    "homeDescription": "Send a subscription cancellation email that states when access ends, what changes on the free plan and how to come back.",
+    "categories": [
+      "account"
     ],
     "new": true
   }
