@@ -1,0 +1,47 @@
+You keep Pro until Mar 31. No more charges to Visa •••• 4242.
+
+acme
+
+Your Pro plan is cancelled
+
+- Plan: Pro, monthly
+- Cancelled on: Mar 4, 2026
+- Access until: Mar 31, 2026
+- Next charge: None
+
+Resume Pro:
+[add resume URL]
+
+On Apr 1
+
+- Seats: 4 on Pro, 1 on Free
+- Active projects: Unlimited on Pro, 3 on Free
+- Version history: 90 days on Pro, 7 days on Free
+- Custom domain: Yes on Pro, No on Free
+
+Your projects and files stay.
+
+Take your work with you
+CSV and PDF, all 12 projects
+
+Export data:
+[add export URL]
+
+Why did you cancel?
+
+Too expensive:
+[add feedback URL]
+
+Missing a feature:
+[add feedback URL]
+
+Switched tools:
+[add feedback URL]
+
+Not using it:
+[add feedback URL]
+
+You got this email because you cancelled your Acme Pro subscription.
+
+Copyright 2026 Acme Inc.
+123 Main St., Springfield, IL 62701
