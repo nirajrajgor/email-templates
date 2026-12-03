@@ -22,8 +22,8 @@ const MAIN_PAGE_LASTMOD = new Map([
   [`${BASE_URL}account-email-templates.html`, "2026-12-03"],
   [`${BASE_URL}auth-email-templates.html`, "2026-11-17"],
   [`${BASE_URL}better-auth.html`, "2026-11-17"],
-  [`${BASE_URL}ecommerce-email-templates.html`, "2026-11-23"],
-  [`${BASE_URL}marketing-email-templates.html`, "2026-12-01"],
+  [`${BASE_URL}ecommerce-email-templates.html`, "2026-12-03"],
+  [`${BASE_URL}marketing-email-templates.html`, "2026-12-03"],
   [`${BASE_URL}newsletter-email-templates.html`, "2026-11-17"],
   [`${BASE_URL}supabase.html`, "2026-11-17"],
 ]);
