@@ -221,6 +221,11 @@ const templates = {
     background: "#f3f2ee",
     brand: "#0f766e",
   },
+  "price-drop": {
+    title: "Price Drop Emailer",
+    background: "#eceff2",
+    brand: "#9f1239",
+  },
 };
 
 const params = new URLSearchParams(window.location.search);
