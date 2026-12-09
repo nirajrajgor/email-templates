@@ -81,6 +81,7 @@ When you are finished, copy the customized HTML or download it as a file.
 - [Gift Card](https://nirajrajgor.github.io/email-templates/preview.html?template=gift-card)
 - [Webinar Invitation](https://nirajrajgor.github.io/email-templates/preview.html?template=webinar-invitation)
 - [Subscription Cancelled](https://nirajrajgor.github.io/email-templates/preview.html?template=subscription-cancelled)
+- [Price Drop](https://nirajrajgor.github.io/email-templates/preview.html?template=price-drop)
 
 ## Integration Collections
 
