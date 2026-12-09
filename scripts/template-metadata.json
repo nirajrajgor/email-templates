@@ -441,5 +441,17 @@
       "account"
     ],
     "new": true
+  },
+  "price-drop.html": {
+    "lastmod": "2026-12-08",
+    "image": "price-drop-preview.webp",
+    "title": "Price Drop HTML Email Template",
+    "description": "Tell shoppers an item they viewed costs less, with the old and new price, a savings badge, and other items that dropped.",
+    "homeDescription": "Send a price drop alert email that shows the viewed item, the new price and the saving, with more price drops below.",
+    "categories": [
+      "ecommerce",
+      "marketing"
+    ],
+    "new": true
   }
 }
