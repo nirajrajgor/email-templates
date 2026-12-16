@@ -1,0 +1,40 @@
+Ticket #48213. We'll reply by Wed, Mar 4, 4 PM ET.
+
+acme
+Ticket #48213
+
+We got your ticket
+One of these may fix it now.
+
+Export more than 500 rows
+Raise the row limit in Settings, 2 min
+
+Read:
+[add article URL]
+
+Split a large export by date
+Works on every plan, 3 min
+
+Read:
+[add article URL]
+
+Get exports by email
+For files over 10 MB, 1 min
+
+Read:
+[add article URL]
+
+Still stuck?
+A person replies by Wed, Mar 4, 4 PM ET
+
+Add details:
+[add reply URL]
+
+View ticket:
+[add ticket URL]
+
+What you sent
+CSV export stops at 500 rows. Exports from the Orders page cut off at row 500. 2 files attached.
+
+Copyright 2026 Acme Inc.
+123 Main St., Springfield, IL 62701
