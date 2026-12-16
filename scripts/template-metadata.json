@@ -452,5 +452,16 @@
       "marketing"
     ],
     "new": true
+  },
+  "support-ticket-confirmation.html": {
+    "lastmod": "2026-12-16",
+    "image": "support-ticket-confirmation-preview.webp",
+    "title": "Support Ticket Confirmation HTML Email Template",
+    "description": "Confirm a support ticket arrived, with three help articles to try, the reply time, and a copy of the message.",
+    "homeDescription": "Send a support ticket confirmation email with help articles to try now and the time a person will reply.",
+    "categories": [
+      "account"
+    ],
+    "new": true
   }
 }
