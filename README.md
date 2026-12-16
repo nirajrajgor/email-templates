@@ -82,6 +82,7 @@ When you are finished, copy the customized HTML or download it as a file.
 - [Webinar Invitation](https://nirajrajgor.github.io/email-templates/preview.html?template=webinar-invitation)
 - [Subscription Cancelled](https://nirajrajgor.github.io/email-templates/preview.html?template=subscription-cancelled)
 - [Price Drop](https://nirajrajgor.github.io/email-templates/preview.html?template=price-drop)
+- [Support Ticket Confirmation](https://nirajrajgor.github.io/email-templates/preview.html?template=support-ticket-confirmation)
 
 ## Integration Collections
 
