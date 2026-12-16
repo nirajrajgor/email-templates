@@ -416,8 +416,7 @@
     "homeDescription": "Send a gift card email that shows the amount and code on a card, with the sender's message and ideas to spend it on.",
     "categories": [
       "ecommerce"
-    ],
-    "new": true
+    ]
   },
   "webinar-invitation.html": {
     "lastmod": "2026-12-01",
