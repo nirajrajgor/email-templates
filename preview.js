@@ -226,6 +226,11 @@ const templates = {
     background: "#eceff2",
     brand: "#9f1239",
   },
+  "support-ticket-confirmation": {
+    title: "Support Ticket Confirmation Emailer",
+    background: "#e8e7e2",
+    brand: "#a03b12",
+  },
 };
 
 const params = new URLSearchParams(window.location.search);
