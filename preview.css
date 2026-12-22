@@ -217,12 +217,6 @@ body {
   margin: 0;
 }
 
-.customize-note-images {
-  border-top: 1px solid var(--border);
-  margin: 16px 0 0;
-  padding-top: 14px;
-}
-
 .customize-error {
   color: #b42318;
   font-size: 12px;
@@ -258,6 +252,13 @@ body {
   font-size: 12px;
   line-height: 1.45;
   margin: -4px 0 10px;
+}
+
+/* Must follow .customize-note, whose margin would otherwise win. */
+.customize-note-images {
+  border-top: 1px solid var(--border);
+  margin: 16px 0 0;
+  padding-top: 14px;
 }
 
 .swatch-row {
@@ -395,11 +396,17 @@ body {
   padding: 16px;
 }
 
-/* Templates draw their own card; overflow only clips sub-pixel spill. */
+/* Templates draw their own card; overflow only clips sub-pixel spill. The outline
+   marks where the email ends when its background is close to the stage color. */
 .frame-shell {
+  box-shadow: 0 0 0 1px rgba(23, 32, 51, 0.16);
   margin: 0 auto;
   overflow: hidden;
   width: var(--frame-width, 600px);
+}
+
+.is-dark-sim .frame-shell {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
 
 .frame-scaler {
