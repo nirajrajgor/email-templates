@@ -554,7 +554,7 @@ viewportButtons.forEach((button) => {
 let darkMode = "none";
 
 const DARK_MODE_LABELS = {
-  none: "Original",
+  none: "Light",
   partial: "Partial inversion",
   full: "Full inversion",
 };

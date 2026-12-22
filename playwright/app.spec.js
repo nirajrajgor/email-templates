@@ -167,7 +167,7 @@ test("mobile, stripped-CSS, and dark preview modes remain usable", async ({
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("preview.html?template=product-promotion");
   await expect(page.locator("#template-frame")).toBeVisible();
-  await expect(page.locator("#dark-menu-label")).toHaveText("Original");
+  await expect(page.locator("#dark-menu-label")).toHaveText("Light");
 
   await selectOption(
     page,
@@ -232,7 +232,7 @@ test("mobile, stripped-CSS, and dark preview modes remain usable", async ({
     .toBeGreaterThan(0);
 
   await selectOption(page, "#dark-menu-button", '[data-dark-mode="none"]');
-  await expect(page.locator("#dark-menu-label")).toHaveText("Original");
+  await expect(page.locator("#dark-menu-label")).toHaveText("Light");
   await expect
     .poll(() =>
       page.locator("#template-frame").evaluate(
