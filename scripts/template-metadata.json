@@ -462,5 +462,16 @@
       "account"
     ],
     "new": true
+  },
+  "weekly-report.html": {
+    "lastmod": "2026-12-22",
+    "image": "weekly-report-preview.webp",
+    "title": "Weekly Report HTML Email Template",
+    "description": "Sum up the week with a daily visitor chart, four key totals, the top pages, and a short to-do list.",
+    "homeDescription": "Send a weekly report email that charts each day against last week, shows what rose or fell and lists what to fix next.",
+    "categories": [
+      "account"
+    ],
+    "new": true
   }
 }
