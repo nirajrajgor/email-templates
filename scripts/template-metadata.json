@@ -426,8 +426,7 @@
     "homeDescription": "Send a webinar invitation email with the date on a calendar tile, a register button, what attendees learn and who is speaking.",
     "categories": [
       "marketing"
-    ],
-    "new": true
+    ]
   },
   "subscription-cancelled.html": {
     "lastmod": "2026-12-03",
