@@ -231,6 +231,13 @@ const templates = {
     background: "#e8e7e2",
     brand: "#a03b12",
   },
+  "weekly-report": {
+    title: "Weekly Report Emailer",
+    background: "#edf1ee",
+    brand: "#0f6b4f",
+    pinned: ["#157347", "#b42318"],
+    themedExtra: ["#bcd3ca", "#f1f5f3", "#edf1ee"],
+  },
 };
 
 const params = new URLSearchParams(window.location.search);
