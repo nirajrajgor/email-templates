@@ -1,0 +1,56 @@
+312 signups, $4,180 revenue. 6 failed payments and 14 ending trials need a look.
+
+acme
+
+Dec 14 to 20
+
+8,420 visitors, up 12%
+
+Wednesday was your best day
+
+Visitors by day
+
+- Mon: 1,180, last week 1,090
+- Tue: 1,420, last week 1,240
+- Wed: 1,510, last week 1,330
+- Thu: 1,360, last week 1,250
+- Fri: 1,210, last week 1,120
+- Sat: 820, last week 700
+- Sun: 920, last week 788
+
+Totals
+
+- Signups: 312, up from 289
+- Revenue: $4,180, down from $4,309
+- Conversion: 3.7%, down from 3.8%
+- Refunds: 4, down from 7
+
+Top pages
+
+- /pricing: 2,140 views
+- /docs/start: 1,610 views
+- /blog/csv-import: 1,285 views
+
+To do this week
+
+6 payments failed, $294 to recover
+
+Review:
+[add failed payments URL]
+
+14 trials end by Dec 27, 9 have no card on file
+
+View trials:
+[add trials URL]
+
+Open dashboard:
+[add dashboard URL]
+
+Report settings:
+[add report settings URL]
+
+Unsubscribe:
+[add unsubscribe URL]
+
+Copyright 2026 Acme Inc.
+123 Main St., Springfield, IL 62701

@@ -83,6 +83,7 @@ When you are finished, copy the customized HTML or download it as a file.
 - [Subscription Cancelled](https://nirajrajgor.github.io/email-templates/preview.html?template=subscription-cancelled)
 - [Price Drop](https://nirajrajgor.github.io/email-templates/preview.html?template=price-drop)
 - [Support Ticket Confirmation](https://nirajrajgor.github.io/email-templates/preview.html?template=support-ticket-confirmation)
+- [Weekly Report](https://nirajrajgor.github.io/email-templates/preview.html?template=weekly-report)
 
 ## Integration Collections
 
