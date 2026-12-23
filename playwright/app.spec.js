@@ -357,16 +357,25 @@ test("opening a long text by keyboard shows the start of it", async ({ page }) =
 });
 
 test("the field opened by keyboard is in view on a short screen", async ({ page }) => {
-  await page.setViewportSize({ width: 844, height: 390 });
+  await page.setViewportSize({ width: 812, height: 375 });
   await page.goto("preview.html?template=weekly-report");
   const heading = page.frameLocator("#template-frame").locator("h1");
+  const text = page.getByLabel("Text", { exact: true });
   await expect(heading).toHaveAttribute("tabindex", "0");
   await heading.focus();
   await page.keyboard.press("Enter");
-  const text = page.getByLabel("Text", { exact: true });
   await expect(text).toBeFocused();
-  // The panel is shorter than the label and the field together.
-  await expect(text).toBeInViewport({ ratio: 0.8 });
+  await expect(text).toBeInViewport({ ratio: 0.95 });
+
+  // The summary of changes takes some of the panel's height.
+  await page.keyboard.type("Edited ");
+  await expect(page.locator("#change-summary")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(text).toHaveValue("Wednesday was your best day");
+  await expect(text).toBeInViewport({ ratio: 0.95 });
+  await expect(page.locator("#download-link")).toBeInViewport({ ratio: 1 });
 });
 
 test("Escape returns the focus while the email is being redrawn", async ({ page }) => {

@@ -247,10 +247,10 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
     // On a short panel the brand colors can push the fields out of view.
     scroller.scrollTop = panel.offsetTop;
     if (!isKeyboard) return;
-    const label = fieldList.querySelector("label");
-    label?.control?.focus();
-    // Focusing scrolls to the end of a long text, past its label and first lines.
-    label?.scrollIntoView({ block: "nearest" });
+    const field = fieldList.firstElementChild;
+    field.querySelector("label").control.focus({ preventScroll: true });
+    // Shows the whole field, or the start of one that is taller than the panel.
+    field.scrollIntoView({ block: "nearest" });
   };
 
   // Everything a click can pick becomes a Tab stop, in the order of the email.

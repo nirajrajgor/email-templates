@@ -609,7 +609,8 @@ body {
     border-top: 1px solid var(--border);
     grid-column: 1;
     grid-row: 3;
-    max-height: 45vh;
+    /* A phone held sideways is short: keep room for a field above the buttons. */
+    max-height: max(45vh, 232px);
   }
 
   /* Closed until someone edits, so the email gets most of the screen. */
