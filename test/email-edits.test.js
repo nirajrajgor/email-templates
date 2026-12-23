@@ -6,6 +6,7 @@ import { load } from "cheerio";
 
 import {
   applyEdits,
+  applyPlainTextEdits,
   decodeEntities,
   describeElement,
   findMainElement,
@@ -212,4 +213,38 @@ test("every template entity is decoded for editing", () => {
       assert.notEqual(decodeEntities(entity), entity, `${entity} in ${file}`);
     }
   }
+});
+
+test("a non-breaking space matches a normal space in the plain text", () => {
+  const html = "<body><p>8,420 visitors, up&nbsp;12%</p></body>";
+  const { text, missed } = applyPlainTextEdits(
+    "Report\n8,420 visitors, up 12%\n",
+    html,
+    new Map([["1:text0", "9,100 visitors"]]),
+  );
+  assert.equal(text, "Report\n9,100 visitors\n");
+  assert.equal(missed.size, 0);
+});
+
+test("plain text changes only where the old text appears once", () => {
+  const html = `<body><b>4</b><i>Total</i><u>Twice</u><u>Twice</u><a href="#">Open</a></body>`;
+  const plain = "Refunds: 4, not $4,180 or 14\nTotal and Total\nTwice\nOpen:\n[add URL]\n";
+  const key = (text, property) => `${findByText(html, text).id}:${property}`;
+  const { text, missed } = applyPlainTextEdits(
+    plain,
+    html,
+    new Map([
+      [key("4", "text0"), "9"],
+      [key("Total", "text0"), "Sum"],
+      [key("Twice", "text0"), "Once"],
+      [key("Open", "text0"), "See it"],
+      [key("Open", "href"), "https://acme.com"],
+      [key("Open", "color"), "#000000"],
+    ]),
+  );
+  assert.equal(
+    text,
+    "Refunds: 9, not $4,180 or 14\nTotal and Total\nTwice\nSee it:\nhttps://acme.com\n",
+  );
+  assert.deepEqual([...missed], [key("Total", "text0"), key("Twice", "text0")]);
 });

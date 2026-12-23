@@ -38,6 +38,7 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
   let source = null;
   let frameDocument = null;
   let selected = null;
+  let missed = new Set();
   const controls = new Map();
 
   const mark = (attribute, id) => {
@@ -51,7 +52,10 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
   };
 
   const syncFields = () => {
-    controls.forEach((undo, key) => {
+    controls.forEach(({ note, noteText, undo }, key) => {
+      const lines = [noteText, missed.has(key) ? "Plain text not updated." : ""];
+      note.textContent = lines.filter(Boolean).join(" ");
+      note.hidden = !note.textContent;
       undo.hidden = !edits.has(key);
     });
   };
@@ -94,13 +98,10 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
     input.id = inputId;
     text.htmlFor = inputId;
 
-    if (field.note) {
-      const note = document.createElement("p");
-      note.className = "field-note";
-      note.textContent = field.note;
-      wrapper.append(note);
-    }
-    controls.set(field.key, undo);
+    const note = document.createElement("p");
+    note.className = "field-note";
+    wrapper.append(note);
+    controls.set(field.key, { note, noteText: field.note, undo });
     return wrapper;
   };
 
@@ -147,6 +148,10 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
     setSource: (html) => {
       source = parseEmail(html);
       refresh();
+    },
+    setMissed: (keys) => {
+      missed = keys;
+      syncFields();
     },
     // Each render replaces the document in the frame, so this runs every time.
     attach: (doc) => {

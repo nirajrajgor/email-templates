@@ -450,3 +450,78 @@ export const applyEdits = (html, edits, { withIds = false } = {}) => {
   );
   return splice(html, changes);
 };
+
+// Any space matches any other, since the HTML has "up&nbsp;12%" where the plain
+// text has "up 12%".
+const wordsRe = (text) =>
+  text
+    .split(/\s+/)
+    .map((word) => word.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"))
+    .join("\\s+");
+
+// The plain-text files are written by hand, so an edit is copied over only when
+// the old text is found exactly once. Links are written as "Label: target".
+const LINK_TARGET =
+  "\\[[^\\]\\n]+\\]|\\{\\{[^}\\n]+\\}\\}|\\$\\{[^}\\n]+\\}|(?:https?:|mailto:|tel:)\\S+";
+
+const findOnce = (text, pattern) => {
+  const matches = [...text.matchAll(new RegExp(pattern, "gu"))];
+  return matches.length === 1 ? matches[0] : null;
+};
+
+const locateText = (plainText, text) => {
+  const match = findOnce(
+    plainText,
+    `(?<![\\p{L}\\p{N}]|\\d[.,])${wordsRe(text)}(?![\\p{L}\\p{N}]|[.,]\\d)`,
+  );
+  return match && { start: match.index, end: match.index + match[0].length };
+};
+
+const locateLink = (plainText, text) => {
+  const match = findOnce(
+    plainText,
+    `(?<![\\p{L}\\p{N}])(${wordsRe(text)}):\\s+(${LINK_TARGET})`,
+  );
+  if (!match) return null;
+  const end = match.index + match[0].length;
+  return {
+    label: { start: match.index, end: match.index + match[1].length },
+    target: { start: end - match[2].length, end },
+  };
+};
+
+export const applyPlainTextEdits = (plainText, html, edits) => {
+  if (!edits.size) return { text: plainText, missed: new Set() };
+  const doc = parseEmail(html);
+  const allTexts = doc.nodes.flatMap((node) =>
+    node.texts.map((range) => readText(doc, range)),
+  );
+  const isRepeated = (text) =>
+    allTexts.filter((item) => item === text).length > 1;
+  const changes = [];
+  const missed = new Set();
+
+  edits.forEach((value, key) => {
+    const [id, property] = splitKey(key);
+    const isText = property.startsWith("text");
+    if (!isText && property !== "href") return;
+
+    const node = doc.nodes[id];
+    const texts = node.texts.map((range) => readText(doc, range));
+    const text = isText ? texts[Number(property.slice(4))] : texts.join(" ");
+    let range = null;
+    if (text && !isRepeated(text)) {
+      const link = node.tag === "a" ? locateLink(plainText, text) : null;
+      range = isText
+        ? (link?.label ?? locateText(plainText, text))
+        : link?.target;
+    }
+
+    const isTaken = (change) =>
+      range.start < change.end && change.start < range.end;
+    if (range && !changes.some(isTaken)) changes.push({ ...range, value });
+    else missed.add(key);
+  });
+
+  return { text: splice(plainText, changes), missed };
+};

@@ -1,7 +1,7 @@
 import { initCustomizer } from "./customizer.js";
 import { applyDarkSimulation } from "./dark-mode.js";
 import { initElementPanel } from "./element-panel.js";
-import { applyEdits } from "./email-edits.js";
+import { applyEdits, applyPlainTextEdits } from "./email-edits.js";
 
 const supabaseTemplate = (title) => ({
   title: `Supabase ${title}`,
@@ -265,6 +265,7 @@ const copyHtmlMenuItem = document.getElementById("copy-html-menu-item");
 const copyTextMenuItem = document.getElementById("copy-text-menu-item");
 const changeSummary = document.getElementById("change-summary");
 const changeCountLabel = document.getElementById("change-count");
+const copyNote = document.getElementById("copy-note");
 const overflowWarning = document.getElementById("overflow-warning");
 const darkMenu = document.getElementById("dark-menu");
 const darkMenuButton = document.getElementById("dark-menu-button");
@@ -620,14 +621,17 @@ const getFileContent = async (file) => {
   return response.text();
 };
 
+// Returns the copied content, or null when the copy failed.
 const copyToClipboard = async (button, getContent) => {
   const original = button.innerHTML;
   button.disabled = true;
   let restoreDelay = 1400;
+  let copied = null;
   try {
     const { content, message } = await getContent();
     await navigator.clipboard.writeText(content);
     button.textContent = message;
+    copied = content;
   } catch (error) {
     button.textContent = "Copy failed";
     restoreDelay = 1600;
@@ -636,6 +640,23 @@ const copyToClipboard = async (button, getContent) => {
     button.innerHTML = original;
     button.disabled = false;
   }, restoreDelay);
+  return copied;
+};
+
+let plainTextRequest = null;
+const getPlainText = () =>
+  (plainTextRequest ??= getFileContent(plainTextFile).catch((error) => {
+    plainTextRequest = null;
+    throw error;
+  }));
+
+const syncMissedEdits = async () => {
+  if (!edits.size) return elementPanel.setMissed(new Set());
+  try {
+    const plainText = await getPlainText();
+    const { missed } = applyPlainTextEdits(plainText, originalHtml, edits);
+    elementPanel.setMissed(missed);
+  } catch (error) {}
 };
 
 let downloadBlobUrl = null;
@@ -659,6 +680,7 @@ const syncChangeSummary = () => {
   const count = edits.size + brandChangeCount;
   changeSummary.hidden = count === 0;
   changeCountLabel.textContent = count ? `${pluralize(count)} included` : "";
+  copyNote.hidden = true;
 };
 
 // Redraw once after a burst of picker or keyboard input.
@@ -669,6 +691,7 @@ const updateSoon = () => {
   updateTimer = setTimeout(() => {
     renderFrame();
     updateDownload();
+    syncMissedEdits();
   }, 150);
 };
 
@@ -707,12 +730,20 @@ copyHtmlMenuItem.addEventListener("click", async () => {
   }));
 });
 
-copyTextMenuItem.addEventListener("click", () => {
+copyTextMenuItem.addEventListener("click", async () => {
   copyDropdown.setOpen(false);
-  copyToClipboard(copyMenuButton, async () => ({
-    content: await getFileContent(plainTextFile),
-    message: "Text copied",
-  }));
+  let missedCount = 0;
+  const copied = await copyToClipboard(copyMenuButton, async () => {
+    const { text, missed } = applyPlainTextEdits(
+      await getPlainText(),
+      originalHtml,
+      edits,
+    );
+    missedCount = missed.size;
+    return { content: text, message: "Text copied" };
+  });
+  copyNote.textContent = `The copied text is missing ${pluralize(missedCount)}.`;
+  copyNote.hidden = copied === null || missedCount === 0;
 });
 
 const init = async () => {

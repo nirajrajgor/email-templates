@@ -181,7 +181,11 @@ test("the email can be edited before its images finish loading", async ({ page }
   await expect(page.locator("#element-title")).toHaveText(/Link|Button|Image/);
 });
 
-test("clicking a button edits it in the email and for Outlook", async ({ page }) => {
+test("clicking a button edits it in the email, for Outlook and in the plain text", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("preview.html?template=better-auth-change-email");
   const email = page.frameLocator("#template-frame");
   await email.getByText("Confirm change", { exact: true }).click();
@@ -200,6 +204,13 @@ test("clicking a button edits it in the email and for Outlook", async ({ page })
   expect(html.split("Save &lt;new&gt; email")).toHaveLength(3);
   expect(html.split('href="https://acme.com/a?b=1&amp;c=2"')).toHaveLength(3);
   expect(html).not.toContain("data-edit");
+
+  await page.locator("#copy-menu-button").click();
+  await page.locator("#copy-text-menu-item").click();
+  await expect(page.locator("#copy-menu-button")).toHaveText("Text copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    "Save <new> email:\nhttps://acme.com/a?b=1&c=2",
+  );
 });
 
 test("an edited element keeps its color when the brand color changes", async ({
@@ -285,6 +296,22 @@ test("download and copy stay in reach on a phone", async ({ page }) => {
   await expect(page.locator("#element-title")).toBeInViewport({ ratio: 1 });
   await page.locator("#copy-menu-button").click();
   await expect(page.locator("#copy-text-menu-item")).toBeInViewport({ ratio: 1 });
+});
+
+test("the panel says when an edit is not in the plain text", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("preview.html?template=password-reset");
+  const email = page.frameLocator("#template-frame");
+  await email.getByText("Reset My Password").click();
+  await page.getByLabel("Text", { exact: true }).fill("Choose a password");
+  await expect(page.getByText("Plain text not updated.")).toBeVisible();
+
+  await page.locator("#copy-menu-button").click();
+  await page.locator("#copy-text-menu-item").click();
+  await expect(page.getByText("The copied text is missing 1 change.")).toBeVisible();
 });
 
 test("copying reports a template that failed to load", async ({ page, context }) => {

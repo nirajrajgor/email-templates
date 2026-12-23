@@ -27,7 +27,7 @@ Browse templates for transactional, ecommerce, authentication, and marketing ema
 
 Open a template preview. The main heading is selected first. Click anything else in the email to select it. The panel shows what you can change for that element: its text, link, colors or image. Set the brand color once to recolor the whole email. An element you color yourself keeps its own color. Undo reverses one change, and Reset all returns the original email.
 
-When you are finished, download or copy the HTML at the bottom of the panel. Edits are not saved, so export before you leave the page.
+When you are finished, download or copy the HTML at the bottom of the panel. You can copy the plain text there too. Edits are not saved, so export before you leave the page.
 
 ## Available Templates
 

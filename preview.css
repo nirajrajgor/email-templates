@@ -250,7 +250,8 @@ body {
   margin: 8px 0 0;
 }
 
-.element-hint {
+.element-hint,
+.copy-note {
   color: #475467;
   font-size: 13px;
   line-height: 1.45;
