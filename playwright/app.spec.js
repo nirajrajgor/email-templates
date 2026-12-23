@@ -213,6 +213,20 @@ test("clicking a button edits it in the email, for Outlook and in the plain text
   );
 });
 
+test("a link without https:// gets a warning", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  await page.frameLocator("#template-frame").getByText("Open dashboard").click();
+  const link = page.getByLabel("Link", { exact: true });
+  const warning = page.getByText("Add https:// so this link works.");
+  await expect(link).toBeVisible();
+  await expect(warning).toBeHidden();
+
+  await link.fill("acme.com/pricing");
+  await expect(warning).toBeVisible();
+  await link.fill("https://acme.com/pricing");
+  await expect(warning).toBeHidden();
+});
+
 test("an edited element keeps its color when the brand color changes", async ({
   page,
 }) => {

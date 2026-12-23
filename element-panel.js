@@ -5,6 +5,7 @@ import {
   describeElement,
   describeInboxPreview,
   findMainElement,
+  getMissingScheme,
   parseEmail,
 } from "./email-edits.js";
 
@@ -63,11 +64,15 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
   };
 
   const syncFields = () => {
-    controls.forEach(({ note, noteText, undo }, key) => {
+    controls.forEach(({ note, noteText, undo, warning }, key) => {
       const lines = [noteText, missed.has(key) ? "Plain text not updated." : ""];
       note.textContent = lines.filter(Boolean).join(" ");
       note.hidden = !note.textContent;
       undo.hidden = !edits.has(key);
+      if (!warning) return;
+      const scheme = getMissingScheme(edits.get(key) ?? "");
+      warning.textContent = scheme ? `Add ${scheme} so this link works.` : "";
+      warning.hidden = !scheme;
     });
   };
 
@@ -113,10 +118,18 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
     input.id = inputId;
     text.htmlFor = inputId;
 
+    let warning = null;
+    if (field.kind === "url") {
+      warning = document.createElement("p");
+      warning.className = "customize-error";
+      warning.setAttribute("role", "status");
+      wrapper.append(warning);
+    }
+
     const note = document.createElement("p");
     note.className = "field-note";
     wrapper.append(note);
-    controls.set(field.key, { note, noteText: field.note, undo });
+    controls.set(field.key, { note, noteText: field.note, undo, warning });
     return wrapper;
   };
 

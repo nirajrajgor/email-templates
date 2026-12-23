@@ -11,6 +11,7 @@ import {
   describeElement,
   describeInboxPreview,
   findMainElement,
+  getMissingScheme,
   parseEmail,
 } from "../email-edits.js";
 
@@ -228,6 +229,32 @@ test("a quote in a link cannot end the attribute", () => {
     applyEdits(html, new Map([[`${id}:href`, `https://a.com/"onclick="x`]])),
     `<body><a href="https://a.com/&quot;onclick=&quot;x">Go</a></body>`,
   );
+});
+
+test("a link needs a scheme or a placeholder", () => {
+  for (const link of ["acme.com/pricing", "www.acme.com", "/pricing", "acme.com:8080"]) {
+    assert.equal(getMissingScheme(link), "https://", link);
+  }
+  assert.equal(getMissingScheme("me@acme.com"), "mailto:");
+  for (const link of [
+    "https://acme.com",
+    " HTTP://acme.com",
+    "mailto:me@acme.com",
+    "tel:+15550100",
+    "data:image/png;base64,AA",
+    "//acme.com",
+    "#",
+    "",
+    "htt",
+    "{{ .ConfirmationURL }}",
+    "${url}",
+    "[add URL]",
+    "%recipient.url%",
+    "*|URL|*",
+    "<%= url %>",
+  ]) {
+    assert.equal(getMissingScheme(link), null, link);
+  }
 });
 
 test("a link that looks like another attribute is left whole", () => {
