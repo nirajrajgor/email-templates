@@ -1,6 +1,5 @@
 :root {
   --bar-height: 64px;
-  --pane-height: calc(100vh - var(--bar-height));
   --focus-ring: 3px solid rgba(37, 99, 235, 0.35);
   --border: #e6e8ec;
   --text: #172033;
@@ -10,26 +9,15 @@
   --accent-hover: #1d4ed8;
 }
 
-/* Phone browsers cover part of 100vh with their own bars, which would hide the
-   download button. */
-@supports (height: 100dvh) {
-  :root {
-    --pane-height: calc(100dvh - var(--bar-height));
-  }
-}
-
 * {
   box-sizing: border-box;
 }
 
-html,
+/* The header sits over the email only, so the panel runs the full height. */
 body {
-  height: 100%;
-}
-
-body {
-  background: #f6f5f3;
+  background: #eef0f3;
   color: var(--text);
+  display: grid;
   font-family:
     "Inter",
     ui-sans-serif,
@@ -38,6 +26,12 @@ body {
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100vh;
+  /* Phone browsers cover part of 100vh with their own bars, which would hide
+     the download button. */
+  height: 100dvh;
   margin: 0;
   overflow: hidden;
   text-rendering: optimizeLegibility;
@@ -46,27 +40,26 @@ body {
 
 .preview-toolbar {
   align-items: center;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 16px;
   height: var(--bar-height);
   padding: 0 24px;
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 10;
-  backdrop-filter: blur(12px);
 }
 
 .toolbar-left {
   align-items: center;
+  color: #475467;
   display: flex;
-  gap: 10px;
+  font-size: 14px;
+  gap: 8px;
   min-width: 0;
 }
 
-.back-link,
 .action-button {
   align-items: center;
   border-radius: 8px;
@@ -81,10 +74,15 @@ body {
 }
 
 .back-link {
-  border: 1px solid var(--border);
-  color: #344054;
+  align-items: center;
+  border-radius: 6px;
+  color: inherit;
+  display: inline-flex;
   flex: 0 0 auto;
-  padding: 0 12px;
+  font-weight: 500;
+  gap: 8px;
+  height: 40px;
+  text-decoration: none;
 }
 
 .back-link:focus-visible {
@@ -92,7 +90,10 @@ body {
   outline-offset: 2px;
 }
 
-.back-link:hover,
+.back-link:hover {
+  color: var(--text);
+}
+
 .action-button.secondary:hover {
   background: #f9fafb;
   border-color: #d0d5dd;
@@ -108,8 +109,7 @@ body {
 
 .template-title {
   color: var(--text);
-  font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   display: block;
   min-width: 0;
   overflow: hidden;
@@ -186,24 +186,14 @@ body {
   outline: none;
 }
 
-.preview-body {
-  display: flex;
-  align-items: stretch;
-  height: var(--pane-height);
-}
-
-.preview-body > .preview-stage {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
 .customize-rail {
   background: var(--surface);
   border-left: 1px solid var(--border);
   display: flex;
-  flex: 0 0 300px;
   flex-direction: column;
-  height: var(--pane-height);
+  grid-column: 2;
+  grid-row: 1 / 3;
+  min-height: 0;
 }
 
 .rail-body {
@@ -397,7 +387,6 @@ body {
 /* Keep the canvas neutral so the template remains visually distinct. */
 .preview-stage {
   background: #eef0f3;
-  height: var(--pane-height);
   overflow: auto;
   padding: 0;
   transition: background-color 180ms ease;
@@ -436,7 +425,7 @@ body {
   background: var(--template-bg, #ffffff);
   border: 0;
   display: block;
-  height: var(--pane-height);
+  height: calc(100vh - var(--bar-height));
   margin: 0;
   width: var(--frame-width, 600px);
 }
@@ -532,24 +521,19 @@ body {
   width: 16px;
 }
 
-/* The rail is 300px wide, so a fourth column of that width, less the grid gap,
-   centers the view menus over the email instead of the window. */
+/* Centers the view menus over the email once the title has room beside them. */
 @media (min-width: 80rem) {
   .preview-toolbar {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 284px;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   }
 }
 
 @media (max-width: 760px) {
   .preview-toolbar {
-    grid-template-columns: minmax(0, 1fr) auto;
     padding: 0 12px;
   }
 
-  .template-title {
-    min-width: 0;
-  }
-
+  .title-divider,
   .back-link-text {
     display: none;
   }
@@ -581,21 +565,16 @@ body {
 /* Stacks under the preview rather than overlaying it: a fixed sheet would cover
    the email permanently. Both panes scroll internally, the page never does. */
 @media (max-width: 60rem) {
-  .preview-body {
-    flex-direction: column;
-  }
-
-  .preview-stage {
-    flex: 1 1 auto;
-    height: auto;
-    min-height: 0;
+  body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
 
   .customize-rail {
     border-left: 0;
     border-top: 1px solid var(--border);
-    flex: 0 0 auto;
-    height: auto;
+    grid-column: 1;
+    grid-row: 3;
     max-height: 45vh;
   }
 }

@@ -325,7 +325,7 @@ const renderFrame = () => {
 };
 
 document.title = `${template.title} | Email Template Preview`;
-titleNode.textContent = template.title;
+titleNode.textContent = template.title.replace(/ Emailer$/, "");
 backLink.href = template.back || "./index.html";
 backLink.setAttribute(
   "aria-label",
