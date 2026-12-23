@@ -275,6 +275,7 @@ test("the focus ring stays inside the frame on a full-width element", async ({
   await page.keyboard.press("Tab");
   await expect(table).toBeFocused();
   await expect(table).toHaveCSS("outline-offset", "-3px");
+  await expect(table).toHaveCSS("box-shadow", /inset/);
 });
 
 test("an element can be edited with the keyboard alone", async ({ page }) => {
@@ -307,7 +308,24 @@ test("an element can be edited with the keyboard alone", async ({ page }) => {
   await expect(text).toHaveValue("Open dashboard");
 });
 
-test("closing the panel on a phone returns the focus to the element", async ({
+test("a held key does not type into the field it opens", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const heading = page.frameLocator("#template-frame").locator("h1");
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(heading).toHaveAttribute("tabindex", "0");
+
+  for (const key of ["Enter", "Space"]) {
+    await heading.focus();
+    // Each press after the first is a repeat.
+    for (let press = 0; press < 3; press += 1) await page.keyboard.down(key);
+    await page.keyboard.up(key);
+    await expect(text).toBeFocused();
+    await expect(text).toHaveValue(/^8,420 visitors, up\s12%$/);
+  }
+  await expect(page.locator("#change-summary")).toBeHidden();
+});
+
+test("Escape closes the panel on a phone and returns the focus to the element", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 664 });
@@ -323,14 +341,9 @@ test("closing the panel on a phone returns the focus to the element", async ({
   await expect(text).toBeHidden();
   await expect(heading).toBeFocused();
 
+  // The panel's own button keeps the focus.
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Hide" }).press("Enter");
-  await expect(heading).toBeFocused();
-
-  // Opened from its own button, the panel leaves the focus there.
-  await page.getByRole("button", { name: "Edit this email" }).press("Enter");
-  const hide = page.getByRole("button", { name: "Hide" });
-  await hide.press("Enter");
   await expect(page.getByRole("button", { name: "Edit this email" })).toBeFocused();
 });
 
