@@ -16,6 +16,7 @@ export const hexToRgba = (hex) => {
   };
 };
 
+const NAMED_COLORS = { white: "#ffffff", black: "#000000" };
 const HEX_TOKEN =
   "#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{4}|[0-9a-f]{3})(?![0-9a-f])";
 const RGB_TOKEN =
@@ -26,6 +27,13 @@ export const parseColorToken = (token) => {
   if (token.startsWith("#")) return hexToRgba(token);
   const numbers = token.match(/[\d.]+/g).map(Number);
   return { r: numbers[0], g: numbers[1], b: numbers[2], a: numbers[3] ?? 1 };
+};
+
+// The first color in a CSS value, or null for values such as "transparent".
+export const parseColor = (value) => {
+  const token =
+    NAMED_COLORS[value.trim().toLowerCase()] ?? value.match(COLOR_TOKEN_RE)?.[0];
+  return token ? parseColorToken(token) : null;
 };
 
 export const rgbToHex = ({ r, g, b }) =>
