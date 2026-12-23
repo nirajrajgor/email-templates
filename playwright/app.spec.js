@@ -246,6 +246,26 @@ test("a reset can be undone until the next change", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Undo reset" })).toBeHidden();
 });
 
+test("the panel shows the page color after the card changes", async ({ page }) => {
+  await page.goto("preview.html?template=better-auth-change-email");
+  const email = page.frameLocator("#template-frame");
+  const background = page.getByLabel("Background hex value");
+  const clickPage = () =>
+    email.locator("body").click({ position: { x: 6, y: 200 } });
+  const clickCard = () =>
+    email.locator(".content-cell").first().click({ position: { x: 6, y: 6 } });
+
+  await clickCard();
+  await background.fill("#fff7ed");
+  await expect.poll(() => readDownload(page)).toContain("#fff7ed");
+  await clickPage();
+  await expect(background).toHaveValue("#ffffff");
+  await expect(email.locator("table").first()).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+});
+
 test("a deleted text can be clicked and restored", async ({ page }) => {
   await page.goto("preview.html?template=weekly-report");
   const email = page.frameLocator("#template-frame");
