@@ -12,30 +12,6 @@ import {
 
 const SATURATION_MIN = 0.3;
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
-const SWATCHES = [
-  ["original", "Original"],
-  ["#4f46e5", "Indigo"],
-  ["#0ea5e9", "Sky"],
-  ["#059669", "Emerald"],
-  ["#d97706", "Amber"],
-  ["#e11d48", "Rose"],
-  ["#7c3aed", "Violet"],
-];
-
-const renderSwatches = (section) => {
-  const colorRole = section.dataset.colorControl;
-  section.querySelector(".swatch-row").innerHTML = SWATCHES.map(
-    ([value, name]) => `
-      <button class="swatch" type="button" aria-pressed="false"
-        data-swatch="${value}" title="${name}"
-        aria-label="${value === "original" ? `Original ${colorRole} color` : name}"
-        ${value === "original" ? "" : `style="--swatch: ${value}"`}>
-        <span class="swatch-dot" aria-hidden="true"></span>
-        <span class="swatch-name">${name}</span>
-      </button>`,
-  ).join("");
-};
-
 // Shift hue by delta and scale saturation/lightness relative to the brand color,
 // preserving tint and shade relationships without clipping.
 const remapHsl = (hsl, from, to) => {
@@ -124,21 +100,24 @@ export const rethemeCssColor = (color, pairs, overrides) => {
   );
 };
 
-const initColorControl = (section, original, onPick) => {
-  renderSwatches(section);
-  const swatches = Array.from(section.querySelectorAll("[data-swatch]"));
-  const colorInput = section.querySelector('input[type="color"]');
-  const hexInput = section.querySelector('input[type="text"]');
-  const originalSwatch = section.querySelector('[data-swatch="original"]');
-  originalSwatch.style.setProperty("--swatch", original);
+// A color picker and a hex field that stay in step.
+export const createColorInput = ({ label, value, onInput }) => {
+  const row = document.createElement("div");
+  row.className = "color-row";
+  const colorInput = document.createElement("input");
+  colorInput.type = "color";
+  colorInput.setAttribute("aria-label", `Pick a ${label.toLowerCase()}`);
+  const hexInput = document.createElement("input");
+  hexInput.type = "text";
+  hexInput.spellcheck = false;
+  hexInput.maxLength = 7;
+  hexInput.setAttribute("aria-label", `${label} hex value`);
+  row.append(colorInput, hexInput);
 
   const error = document.createElement("p");
   error.className = "customize-error";
   error.hidden = true;
   error.textContent = "Enter a 6-digit hex color, like #2563eb.";
-  hexInput.parentElement.insertAdjacentElement("afterend", error);
-
-  const state = { value: original };
 
   const setError = (isInvalid) => {
     error.hidden = !isInvalid;
@@ -146,72 +125,63 @@ const initColorControl = (section, original, onPick) => {
     hexInput.setAttribute("aria-invalid", String(isInvalid));
   };
 
-  const setActiveSwatch = (predicate) => {
-    swatches.forEach((swatch) => {
-      const isActive = predicate(swatch);
-      swatch.classList.toggle("is-active", isActive);
-      swatch.setAttribute("aria-pressed", String(isActive));
-    });
-  };
-
-  const setValue = (hex, activeSwatch = null) => {
-    state.value = hex;
+  let current;
+  const setValue = (hex) => {
+    current = hex;
     colorInput.value = hex;
     hexInput.value = hex;
     setError(false);
-    setActiveSwatch((swatch) => swatch === activeSwatch);
   };
-  setValue(original, originalSwatch);
-
-  swatches.forEach((swatch) => {
-    swatch.addEventListener("click", () => {
-      setValue(
-        swatch.dataset.swatch === "original" ? original : swatch.dataset.swatch,
-        swatch,
-      );
-      onPick();
-    });
-  });
-
-  // Re-theme once after a burst of picker or keyboard input.
-  let debounceTimer;
-  const applySoon = () => {
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(onPick, 150);
-  };
+  setValue(value);
 
   colorInput.addEventListener("input", () => {
     setValue(colorInput.value);
-    applySoon();
+    onInput(current);
   });
 
   const normalize = (raw) => raw.trim().replace(/^#?([0-9a-f]{6})$/i, "#$1");
 
   hexInput.addEventListener("input", () => {
-    const value = normalize(hexInput.value);
-    if (!HEX_COLOR_RE.test(value)) {
+    const next = normalize(hexInput.value);
+    if (!HEX_COLOR_RE.test(next)) {
       setError(hexInput.value.trim().length > 0);
       return;
     }
-    state.value = value;
-    colorInput.value = value;
+    current = next;
+    colorInput.value = next;
     setError(false);
-    setActiveSwatch(
-      (swatch) =>
-        (swatch.dataset.swatch || "").toLowerCase() === value.toLowerCase(),
-    );
-    applySoon();
+    onInput(current);
   });
 
   // Restore the last good value if the field is left in an invalid state.
   hexInput.addEventListener("blur", () => {
-    if (!HEX_COLOR_RE.test(normalize(hexInput.value))) {
-      hexInput.value = state.value;
-      setError(false);
-    }
+    if (!HEX_COLOR_RE.test(normalize(hexInput.value))) setValue(current);
   });
 
-  return { state };
+  return { row, error, setValue, focus: () => hexInput.focus() };
+};
+
+// A field's label, with an Undo button that shows once the field is changed.
+export const createFieldHead = ({ tag = "p", label, onUndo }) => {
+  const head = document.createElement("div");
+  head.className = "field-head";
+  const text = document.createElement(tag);
+  text.className = "field-label";
+  text.textContent = label;
+
+  const undo = document.createElement("button");
+  undo.type = "button";
+  undo.className = "text-button";
+  undo.textContent = "Undo";
+  undo.setAttribute("aria-label", `Undo ${label.toLowerCase()}`);
+  undo.hidden = true;
+  undo.addEventListener("click", (event) => {
+    // The button is about to hide, so a keyboard user would lose their place.
+    onUndo({ isKeyboard: event.detail === 0 });
+  });
+
+  head.append(text, undo);
+  return { head, text, undo };
 };
 
 export const initCustomizer = ({
@@ -220,41 +190,60 @@ export const initCustomizer = ({
   background,
   pinned,
   themedExtra,
-  loadHtml,
+  html,
   onApply,
 }) => {
-  const panel = document.getElementById("customize-panel");
-  const brandSection = panel.querySelector('[data-color-control="brand"]');
-  const accentSection = panel.querySelector('[data-color-control="accent"]');
+  const container = document.getElementById("brand-colors");
+  const colors = [
+    { label: "Brand color", from: brand },
+    ...(accent ? [{ label: "Accent color", from: accent }] : []),
+  ].map((color) => ({ ...color, to: color.from }));
 
-  // The markup ships hidden, so templates that never call this skip the rail.
-  panel.hidden = false;
+  const isChanged = ({ from, to }) => from.toLowerCase() !== to.toLowerCase();
 
-  let originalHtml = null;
-  const ensureHtml = async () => (originalHtml ??= await loadHtml());
-
-  const applyTheme = async () => {
-    const html = await ensureHtml();
-    const pairs = [{ from: brand, to: brandControl.state.value }];
-    if (accentControl) {
-      pairs.push({ from: accent, to: accentControl.state.value });
-    }
-    const isOriginal = pairs.every(
-      ({ from, to }) => from.toLowerCase() === to.toLowerCase(),
-    );
+  const applyTheme = () => {
     const overrides = { pinned, themedExtra };
+    const changeCount = colors.filter(isChanged).length;
     onApply({
-      html: isOriginal ? html : rethemeHtml(html, pairs, overrides),
-      background: isOriginal
-        ? background
-        : rethemeCssColor(background, pairs, overrides),
+      html: changeCount ? rethemeHtml(html, colors, overrides) : html,
+      background: changeCount
+        ? rethemeCssColor(background, colors, overrides)
+        : background,
+      changeCount,
     });
   };
 
-  const brandControl = initColorControl(brandSection, brand, applyTheme);
-  let accentControl = null;
-  if (accent) {
-    accentSection.hidden = false;
-    accentControl = initColorControl(accentSection, accent, applyTheme);
-  }
+  colors.forEach((color) => {
+    const setColor = (value) => {
+      color.to = value;
+      undo.hidden = !isChanged(color);
+      applyTheme();
+    };
+    const input = createColorInput({
+      label: color.label,
+      value: color.from,
+      onInput: setColor,
+    });
+    color.restore = () => {
+      input.setValue(color.from);
+      setColor(color.from);
+    };
+    const { head, undo } = createFieldHead({
+      label: color.label,
+      onUndo: ({ isKeyboard }) => {
+        color.restore();
+        if (isKeyboard) input.focus();
+      },
+    });
+
+    const section = document.createElement("div");
+    section.className = "field";
+    section.append(head, input.row, input.error);
+    container.append(section);
+  });
+  container.hidden = false;
+
+  return {
+    reset: () => colors.filter(isChanged).forEach(({ restore }) => restore()),
+  };
 };

@@ -1,0 +1,178 @@
+// Lets people click an element in the preview and edit it in the side panel.
+
+import { createColorInput, createFieldHead } from "./customizer.js";
+import { describeElement, findMainElement, parseEmail } from "./email-edits.js";
+
+// Without the pointer cursor, Safari on iPhone ignores taps on plain text.
+const HIGHLIGHT_CSS = `
+  [data-edit-id] { cursor: pointer; }
+  [data-edit-hover] { outline: 1px solid #2563eb; outline-offset: 2px; }
+  [data-edit-selected] { outline: 2px solid #2563eb; outline-offset: 2px; }
+`;
+
+const createLineInput = ({ source, value, kind, onInput }) => {
+  const isText = kind === "text";
+  // An embedded image is thousands of characters that nobody can edit.
+  const isEmbedded = source.startsWith("data:");
+  const input = document.createElement(isText ? "textarea" : "input");
+  if (isText) input.rows = 1;
+  else input.type = "text";
+  if (kind === "url") input.spellcheck = false;
+  if (isEmbedded) {
+    input.placeholder = "Paste a link to replace it";
+  }
+  input.value = value.startsWith("data:") ? "" : value;
+  input.addEventListener("input", () =>
+    onInput(isEmbedded && !input.value ? source : input.value),
+  );
+  return input;
+};
+
+export const initElementPanel = ({ edits, onChange, onSelect }) => {
+  const panel = document.getElementById("element-panel");
+  const scroller = document.getElementById("rail-body");
+  const title = document.getElementById("element-title");
+  const fieldList = document.getElementById("element-fields");
+  const hint = document.getElementById("element-hint");
+
+  let source = null;
+  let frameDocument = null;
+  let selected = null;
+  const controls = new Map();
+
+  const mark = (attribute, id) => {
+    frameDocument
+      ?.querySelectorAll(`[${attribute}]`)
+      .forEach((element) => element.removeAttribute(attribute));
+    if (id === null) return;
+    frameDocument
+      ?.querySelector(`[data-edit-id="${id}"]`)
+      ?.setAttribute(attribute, "");
+  };
+
+  const syncFields = () => {
+    controls.forEach((undo, key) => {
+      undo.hidden = !edits.has(key);
+    });
+  };
+
+  const setEdit = (field, value) => {
+    // A chosen color is kept even when it matches, so a later brand color
+    // change leaves it alone.
+    if (field.kind !== "color" && value === field.source) edits.delete(field.key);
+    else edits.set(field.key, value);
+    onChange();
+    syncFields();
+  };
+
+  const renderField = (field) => {
+    const inputId = `field-${field.key.replace(":", "-")}`;
+    const { head, text, undo } = createFieldHead({
+      tag: "label",
+      label: field.label,
+      onUndo: ({ isKeyboard }) => {
+        edits.delete(field.key);
+        onChange();
+        refresh();
+        if (isKeyboard) document.getElementById(inputId)?.focus();
+      },
+    });
+    const wrapper = document.createElement("div");
+    wrapper.className = "field";
+    wrapper.append(head);
+
+    const onInput = (value) => setEdit(field, value);
+    let input;
+    if (field.kind === "color") {
+      const color = createColorInput({ ...field, onInput });
+      input = color.row.querySelector('input[type="text"]');
+      wrapper.append(color.row, color.error);
+    } else {
+      input = createLineInput({ ...field, onInput });
+      wrapper.append(input);
+    }
+    input.id = inputId;
+    text.htmlFor = inputId;
+
+    if (field.note) {
+      const note = document.createElement("p");
+      note.className = "field-note";
+      note.textContent = field.note;
+      wrapper.append(note);
+    }
+    controls.set(field.key, undo);
+    return wrapper;
+  };
+
+  const select = (element) => {
+    selected = element;
+    controls.clear();
+    panel.hidden = false;
+    title.hidden = !selected;
+    // Writing the same title again would make a screen reader repeat it.
+    const label = selected?.label ?? "";
+    if (title.textContent !== label) title.textContent = label;
+    fieldList.replaceChildren(...(selected?.fields ?? []).map(renderField));
+    hint.textContent = selected
+      ? "Click anything else in the email to edit it."
+      : "Click anything in the email to edit it.";
+    mark("data-edit-selected", selected?.id ?? null);
+    syncFields();
+  };
+
+  // Shows the current values after an undo or a brand color changed them.
+  const refresh = () => {
+    if (selected) select(describeElement(source, selected.id, edits));
+  };
+
+  const findElement = (target) => {
+    const marked = target.closest?.("[data-edit-id]");
+    return marked && source
+      ? describeElement(source, Number(marked.dataset.editId), edits)
+      : null;
+  };
+
+  const deselect = () => {
+    if (selected) select(null);
+  };
+  const onKeydown = (event) => {
+    if (event.key === "Escape") deselect();
+  };
+  panel.addEventListener("keydown", onKeydown);
+
+  return {
+    deselect,
+    refresh,
+    selectMainElement: () => select(findMainElement(source)),
+    setSource: (html) => {
+      source = parseEmail(html);
+      refresh();
+    },
+    // Each render replaces the document in the frame, so this runs every time.
+    attach: (doc) => {
+      frameDocument = doc;
+      const sheet = new doc.defaultView.CSSStyleSheet();
+      sheet.replaceSync(HIGHLIGHT_CSS);
+      doc.adoptedStyleSheets = [sheet];
+
+      doc.addEventListener("click", (event) => {
+        // The email's own links would replace the preview.
+        event.preventDefault();
+        onSelect();
+        const element = findElement(event.target);
+        if (!element) return;
+        select(element);
+        // On a short panel the brand colors can push the fields out of view.
+        scroller.scrollTop = panel.offsetTop;
+      });
+      doc.addEventListener("mouseover", (event) =>
+        mark("data-edit-hover", findElement(event.target)?.id ?? null),
+      );
+      doc.documentElement.addEventListener("mouseleave", () =>
+        mark("data-edit-hover", null),
+      );
+      doc.addEventListener("keydown", onKeydown);
+      mark("data-edit-selected", selected?.id ?? null);
+    },
+  };
+};

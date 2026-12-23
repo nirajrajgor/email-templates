@@ -137,12 +137,10 @@ test("old homepage filter links open the matching category page", async ({
 test("customization updates the preview and downloaded HTML", async ({ page }) => {
   await page.goto("preview.html?template=gift-decor");
 
-  const controls = page.locator(
-    "#customize-panel [data-color-control]:not([hidden])",
-  );
+  const controls = page.locator("#brand-colors .field");
   await expect(controls).toHaveCount(2);
-  await controls.first().locator('input[type="text"]').fill("#123456");
-  await controls.nth(1).locator('[data-swatch="#7c3aed"]').click();
+  await page.getByLabel("Brand color hex value").fill("#123456");
+  await page.getByLabel("Accent color hex value").fill("#7c3aed");
 
   const frame = page.locator("#template-frame");
   await expect.poll(() => frame.getAttribute("srcdoc")).toContain("#123456");
@@ -157,8 +155,135 @@ test("customization updates the preview and downloaded HTML", async ({ page }) =
   expect(downloaded).toContain("#123456");
   expect(downloaded).toContain("#7c3aed");
 
-  await controls.first().locator('[data-swatch="original"]').click();
+  await page.getByRole("button", { name: "Undo brand color" }).click();
   await expect.poll(() => frame.getAttribute("srcdoc")).not.toContain("#123456");
+});
+
+const readDownload = (page) =>
+  page.evaluate(async () => {
+    const response = await fetch(document.getElementById("download-link").href);
+    return response.text();
+  });
+
+test("the email can be edited before its images finish loading", async ({ page }) => {
+  // Never answered, so the frame never reaches its load event.
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) =>
+    route.request().resourceType() === "image" ? undefined : route.continue(),
+  );
+  await page.goto("preview.html?template=gift-decor", { waitUntil: "commit" });
+  const link = page.frameLocator("#template-frame").locator("a[data-edit-id]").first();
+  await link.waitFor({ state: "attached" });
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  await link.dispatchEvent("click");
+
+  await expect(page.locator("#element-title")).toHaveText(/Link|Button|Image/);
+});
+
+test("clicking a button edits it in the email and for Outlook", async ({ page }) => {
+  await page.goto("preview.html?template=better-auth-change-email");
+  const email = page.frameLocator("#template-frame");
+  await email.getByText("Confirm change", { exact: true }).click();
+
+  await expect(page.getByRole("heading", { name: "Button" })).toBeVisible();
+  await page.getByLabel("Text", { exact: true }).fill("Save <new> email");
+  await page.getByLabel("Link", { exact: true }).fill("https://acme.com/a?b=1&c=2");
+  await page.getByLabel("Background hex value").fill("#0f6b4f");
+  await expect(email.getByText("Save <new> email")).toBeVisible();
+  // Typing must not lose focus when the email is redrawn.
+  await expect(page.getByLabel("Background hex value")).toBeFocused();
+
+  await expect.poll(() => readDownload(page)).toContain('fillcolor="#0f6b4f"');
+  const html = await readDownload(page);
+  // Once for Outlook's copy of the button and once for every other client.
+  expect(html.split("Save &lt;new&gt; email")).toHaveLength(3);
+  expect(html.split('href="https://acme.com/a?b=1&amp;c=2"')).toHaveLength(3);
+  expect(html).not.toContain("data-edit");
+});
+
+test("an edited element keeps its color when the brand color changes", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=weekly-report");
+  const email = page.frameLocator("#template-frame");
+  const button = email.getByText("Open dashboard");
+  const cell = button.locator("xpath=..");
+  const review = email.getByText("Review", { exact: true });
+  const brand = page.getByLabel("Brand color hex value");
+
+  await brand.fill("#cc0000");
+  await expect(cell).toHaveCSS("background-color", "rgb(204, 0, 0)");
+
+  await button.click();
+  await page.getByLabel("Background hex value").fill("#0000cc");
+  await expect(cell).toHaveCSS("background-color", "rgb(0, 0, 204)");
+
+  await brand.fill("#660066");
+  await expect(review).toHaveCSS("color", "rgb(102, 0, 102)");
+  await expect(cell).toHaveCSS("background-color", "rgb(0, 0, 204)");
+
+  // The field shows the brand color again, not the one from when it was opened.
+  await page.getByRole("button", { name: "Undo background" }).click();
+  await expect(cell).toHaveCSS("background-color", "rgb(102, 0, 102)");
+  await expect(page.getByLabel("Background hex value")).toHaveValue("#660066");
+  await brand.fill("#006600");
+  await expect(page.getByLabel("Background hex value")).toHaveValue("#006600");
+});
+
+test("the page opens on the main heading, and changes can be undone", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=weekly-report");
+  const email = page.frameLocator("#template-frame");
+  const text = page.getByLabel("Text", { exact: true });
+  const brand = page.getByLabel("Brand color hex value");
+  const summary = page.locator("#change-summary");
+
+  await expect(page.getByRole("heading", { name: "Heading" })).toBeVisible();
+  await expect(text).toHaveValue(/^8,420 visitors, up\s12%$/);
+  await expect(email.locator("h1")).toHaveAttribute("data-edit-selected", "");
+  await expect(summary).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Undo/ })).toHaveCount(0);
+
+  await text.fill("9,100 visitors, up 20%");
+  await page.getByLabel("Text color hex value").fill("#aa0000");
+  await page.getByRole("button", { name: "Undo text", exact: true }).click();
+  await expect(email.locator("h1")).toHaveText("8,420 visitors, up 12%");
+  await expect(email.locator("h1")).toHaveCSS("color", "rgb(170, 0, 0)");
+  await expect(summary).toBeVisible();
+
+  await brand.fill("#123456");
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await expect(summary).toBeHidden();
+  await expect(brand).toHaveValue("#0f6b4f");
+  await expect(page.getByLabel("Text color hex value")).toHaveValue("#14181f");
+  const original = await page.evaluate(() =>
+    fetch("templates/weekly-report.html").then((response) => response.text()),
+  );
+  await expect.poll(() => readDownload(page)).toBe(original);
+
+  // A click beside the email clears the outline for a clean look.
+  await page.locator("#preview-stage").click({ position: { x: 4, y: 200 } });
+  await expect(email.locator("[data-edit-selected]")).toHaveCount(0);
+  await expect(page.getByText("Click anything in the email to edit it.")).toBeVisible();
+});
+
+test("copying reports a template that failed to load", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.route("**/templates/weekly-report.html", (route) => route.abort());
+  await page.goto("preview.html?template=weekly-report");
+  const button = page.locator("#copy-menu-button");
+
+  await button.click();
+  await page.locator("#copy-html-menu-item").click();
+  await expect(button).toHaveText("Copy failed");
+  await expect(button).toBeEnabled();
+
+  // The plain text is a separate file, so it still copies.
+  await button.click();
+  await page.locator("#copy-text-menu-item").click();
+  await expect(button).toHaveText("Text copied");
 });
 
 test("mobile, stripped-CSS, and dark preview modes remain usable", async ({

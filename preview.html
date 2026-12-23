@@ -214,7 +214,6 @@
           </div>
         </div>
       </div>
-
       <div class="toolbar-right">
         <div class="copy-menu" id="copy-menu">
           <button
@@ -341,46 +340,21 @@
         class="customize-rail"
         id="customize-panel"
         role="group"
-        aria-label="Template colors"
-        hidden
+        aria-label="Customize this email"
       >
-        <div class="customize-rail-head">
-          <h2 class="customize-rail-title">Customize</h2>
-        </div>
-        <div class="color-control" data-color-control="brand">
-          <p class="customize-label">Brand color</p>
-          <p class="customize-note">
-            Recolors this template's brand palette; neutral elements keep their
-            design.
-          </p>
-          <div class="swatch-row"></div>
-          <div class="customize-custom">
-            <input type="color" aria-label="Pick a custom brand color" />
-            <input
-              type="text"
-              spellcheck="false"
-              maxlength="7"
-              aria-label="Brand color hex value"
-            />
+        <div class="rail-body" id="rail-body">
+          <div class="rail-section" id="brand-colors" hidden></div>
+          <div class="rail-section" id="element-panel" hidden>
+            <h2 class="element-title" id="element-title" aria-live="polite"></h2>
+            <div id="element-fields"></div>
+            <p class="element-hint" id="element-hint"></p>
           </div>
         </div>
-        <div class="color-control" data-color-control="accent" hidden>
-          <p class="customize-label">Accent color</p>
-          <div class="swatch-row"></div>
-          <div class="customize-custom">
-            <input type="color" aria-label="Pick a custom accent color" />
-            <input
-              type="text"
-              spellcheck="false"
-              maxlength="7"
-              aria-label="Accent color hex value"
-            />
-          </div>
+        <div class="rail-footer" id="change-summary" hidden>
+          <button class="text-button" type="button" id="reset-all">
+            Reset all
+          </button>
         </div>
-        <p class="customize-note customize-note-images">
-          Colors baked into images stay as they are. Swap those files after
-          downloading.
-        </p>
       </aside>
     </div>
 
