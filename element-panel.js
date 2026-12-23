@@ -245,7 +245,9 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
     // On a short panel the brand colors can push the fields out of view.
     scroller.scrollTop = panel.offsetTop;
     isKeyboardEdit = isKeyboard;
-    if (isKeyboard) fieldList.querySelector("label")?.control?.focus();
+    if (!isKeyboard) return;
+    // Scrolling to a long text would hide its label and first lines.
+    fieldList.querySelector("label")?.control?.focus({ preventScroll: true });
   };
 
   // Everything a click can pick becomes a Tab stop, in the order of the email.

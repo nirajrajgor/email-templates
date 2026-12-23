@@ -334,6 +334,15 @@ test("closing the panel on a phone returns the focus to the element", async ({
   await expect(page.getByRole("button", { name: "Edit this email" })).toBeFocused();
 });
 
+test("opening a long text by keyboard shows the start of it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto("preview.html?template=music-event-promotion");
+  await page.frameLocator("#template-frame").getByText(/^\s*Coldplayyy is a British/).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Text", { exact: true })).toBeFocused();
+  await expect(page.locator("#element-title")).toBeInViewport({ ratio: 1 });
+});
+
 test("the skip link moves past the email", async ({ page }) => {
   await page.goto("preview.html?template=weekly-report");
   const brand = page.getByLabel("Pick a brand color");
