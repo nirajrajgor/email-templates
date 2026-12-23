@@ -6,9 +6,9 @@
     <meta name="robots" content="noindex, follow">
     <link rel="icon" type="image/svg+xml" href="./logo.svg">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet" preconnect="">
-    <script type="module" crossorigin="" src="/email-templates/assets/preview-BHYRKmQE.js"></script>
+    <script type="module" crossorigin="" src="/email-templates/assets/preview-DYULzj5n.js"></script>
     <link rel="modulepreload" crossorigin="" href="/email-templates/assets/modulepreload-polyfill-B5Qt9EMX.js">
-    <link rel="stylesheet" crossorigin="" href="/email-templates/assets/preview-BpHO_6Ee.css">
+    <link rel="stylesheet" crossorigin="" href="/email-templates/assets/preview-De8ObDjw.css">
   </head>
   <body>
     <nav class="preview-toolbar" aria-label="Template preview controls">
@@ -19,6 +19,7 @@
           </svg>
           <span class="back-link-text">Templates</span>
         </a>
+        <span class="title-divider" aria-hidden="true">/</span>
         <span class="template-title" id="template-title">Template</span>
       </div>
 
@@ -64,7 +65,7 @@
             <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path d="M16 11.5A6.5 6.5 0 0 1 8.5 4a6.5 6.5 0 1 0 7.5 7.5Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
             </svg>
-            <span id="dark-menu-label">Original</span>
+            <span id="dark-menu-label">Light</span>
             <svg class="chevron-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path d="M6 8l4 4 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
             </svg>
@@ -72,7 +73,7 @@
           <div class="dark-menu-list" id="dark-menu-list" role="menu" hidden="">
             <p class="dark-menu-heading">Dark mode stress test</p>
             <button class="dark-menu-item is-active" type="button" role="menuitemradio" aria-checked="true" data-dark-mode="none">
-              <span class="dark-menu-item-name">Original</span>
+              <span class="dark-menu-item-name">Light</span>
               <span class="dark-menu-item-description">
                 Source rendering, no forced transformation
               </span>
@@ -97,83 +98,71 @@
           </div>
         </div>
       </div>
-
-      <div class="toolbar-right">
-        <div class="copy-menu" id="copy-menu">
-          <button class="action-button secondary" type="button" id="copy-menu-button" aria-haspopup="menu" aria-expanded="false">
-            <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M7 7V5.5C7 4.67 7.67 4 8.5 4H14.5C15.33 4 16 4.67 16 5.5V11.5C16 12.33 15.33 13 14.5 13H13M5.5 7H11.5C12.33 7 13 7.67 13 8.5V14.5C13 15.33 12.33 16 11.5 16H5.5C4.67 16 4 15.33 4 14.5V8.5C4 7.67 4.67 7 5.5 7Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
-            </svg>
-            <span>Copy</span>
-            <svg class="icon chevron-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M6 8L10 12L14 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
-            </svg>
-          </button>
-          <div class="copy-menu-list" id="copy-menu-list" role="menu" hidden="">
-            <button class="copy-menu-item" type="button" id="copy-html-menu-item" role="menuitem">
-              <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path d="M7 7V5.5C7 4.67 7.67 4 8.5 4H14.5C15.33 4 16 4.67 16 5.5V11.5C16 12.33 15.33 13 14.5 13H13M5.5 7H11.5C12.33 7 13 7.67 13 8.5V14.5C13 15.33 12.33 16 11.5 16H5.5C4.67 16 4 15.33 4 14.5V8.5C4 7.67 4.67 7 5.5 7Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
-              </svg>
-              <span>Copy HTML</span>
-            </button>
-            <button class="copy-menu-item" type="button" id="copy-text-menu-item" role="menuitem">
-              <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path d="M6 5.5H14M6 9H14M6 12.5H11.5M4.5 3.5H15.5V16.5H4.5V3.5Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
-              </svg>
-              <span>Copy plain text</span>
-            </button>
+    </nav>
+    <main class="preview-stage" id="preview-stage">
+      <p class="preview-warning" id="overflow-warning" role="status" hidden=""></p>
+      <div class="frame-wrap">
+        <div class="frame-shell" id="frame-shell">
+          <div class="frame-scaler" id="frame-scaler">
+            <iframe class="template-frame" id="template-frame" scrolling="no" title="Email template preview"></iframe>
           </div>
         </div>
-        <a class="action-button primary" id="download-link" href="#" download="">
-          <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M10 4V12M10 12L6.5 8.5M10 12L13.5 8.5M4 15.5H16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
-          </svg>
-          <span>Download HTML</span>
-        </a>
       </div>
-    </nav>
-    <div class="preview-body">
-      <main class="preview-stage" id="preview-stage">
-        <p class="preview-warning" id="overflow-warning" role="status" hidden=""></p>
-        <div class="frame-wrap">
-          <div class="frame-shell" id="frame-shell">
-            <div class="frame-scaler" id="frame-scaler">
-              <iframe class="template-frame" id="template-frame" scrolling="no" title="Email template preview"></iframe>
+    </main>
+
+    <aside class="customize-rail" id="customize-panel" role="group" aria-label="Customize this email">
+      <button class="rail-toggle" type="button" id="rail-toggle">
+        <span id="rail-toggle-label">Edit this email</span>
+        <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M6 12L10 8L14 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </button>
+      <div class="rail-body" id="rail-body">
+        <div class="rail-section" id="email-settings" hidden="">
+          <div id="brand-colors" hidden=""></div>
+          <div id="inbox-preview"></div>
+        </div>
+        <div class="rail-section" id="element-panel" hidden="">
+          <h2 class="element-title" id="element-title" aria-live="polite"></h2>
+          <div id="element-fields"></div>
+          <p class="element-hint" id="element-hint"></p>
+        </div>
+      </div>
+      <div class="rail-footer">
+        <div class="change-summary" id="change-summary" hidden="">
+          <span id="change-count" aria-live="polite"></span>
+          <button class="text-button" type="button" id="reset-all">
+            Reset all
+          </button>
+        </div>
+        <p class="copy-note" id="copy-note" role="status" hidden=""></p>
+        <div class="export-buttons">
+          <a class="action-button primary" id="download-link" href="#" download="">Download HTML</a>
+          <div class="copy-menu" id="copy-menu">
+            <button class="action-button secondary" type="button" id="copy-menu-button" aria-haspopup="menu" aria-expanded="false">
+              <span>Copy</span>
+              <svg class="icon chevron-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M6 8L10 12L14 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </button>
+            <div class="copy-menu-list" id="copy-menu-list" role="menu" hidden="">
+              <button class="copy-menu-item" type="button" id="copy-html-menu-item" role="menuitem">
+                <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M7 7V5.5C7 4.67 7.67 4 8.5 4H14.5C15.33 4 16 4.67 16 5.5V11.5C16 12.33 15.33 13 14.5 13H13M5.5 7H11.5C12.33 7 13 7.67 13 8.5V14.5C13 15.33 12.33 16 11.5 16H5.5C4.67 16 4 15.33 4 14.5V8.5C4 7.67 4.67 7 5.5 7Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+                <span>Copy HTML</span>
+              </button>
+              <button class="copy-menu-item" type="button" id="copy-text-menu-item" role="menuitem">
+                <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M6 5.5H14M6 9H14M6 12.5H11.5M4.5 3.5H15.5V16.5H4.5V3.5Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+                <span>Copy plain text</span>
+              </button>
             </div>
           </div>
         </div>
-      </main>
-
-      <aside class="customize-rail" id="customize-panel" role="group" aria-label="Template colors" hidden="">
-        <div class="customize-rail-head">
-          <h2 class="customize-rail-title">Customize</h2>
-        </div>
-        <div class="color-control" data-color-control="brand">
-          <p class="customize-label">Brand color</p>
-          <p class="customize-note">
-            Recolors this template's brand palette; neutral elements keep their
-            design.
-          </p>
-          <div class="swatch-row"></div>
-          <div class="customize-custom">
-            <input type="color" aria-label="Pick a custom brand color">
-            <input type="text" spellcheck="false" maxlength="7" aria-label="Brand color hex value">
-          </div>
-        </div>
-        <div class="color-control" data-color-control="accent" hidden="">
-          <p class="customize-label">Accent color</p>
-          <div class="swatch-row"></div>
-          <div class="customize-custom">
-            <input type="color" aria-label="Pick a custom accent color">
-            <input type="text" spellcheck="false" maxlength="7" aria-label="Accent color hex value">
-          </div>
-        </div>
-        <p class="customize-note customize-note-images">
-          Colors baked into images stay as they are. Swap those files after
-          downloading.
-        </p>
-      </aside>
-    </div>
+      </div>
+    </aside>
 
   
 
