@@ -57,7 +57,7 @@ const encodeText = (text) =>
 const encodeAttribute = (text) => encodeText(text).replace(/"/g, "&quot;");
 const encodeContent = (text) => encodeText(text).replace(/\r?\n/g, "<br />");
 
-export const collapse = (text) => text.replace(/[ \t\r\n]+/g, " ").trim();
+const collapse = (text) => text.replace(/[ \t\r\n]+/g, " ").trim();
 const isBlank = (raw) => !/[^\s\u200c]/.test(decodeEntities(raw));
 
 // Invisible padding after the inbox preview line. It stops an inbox from
@@ -423,7 +423,7 @@ export const splice = (text, changes, from = 0, to = text.length) => {
   return result + text.slice(end, to);
 };
 
-export const splitKey = (key) => {
+const splitKey = (key) => {
   const [id, property] = key.split(":");
   return [Number(id), property];
 };
@@ -615,13 +615,4 @@ export const getPlainTextChanges = (plainText, doc, edits) => {
   });
 
   return { changes, missed };
-};
-
-export const applyPlainTextEdits = (plainText, html, edits) => {
-  const { changes, missed } = getPlainTextChanges(
-    plainText,
-    parseEmail(html),
-    edits,
-  );
-  return { text: splice(plainText, changes), missed };
 };

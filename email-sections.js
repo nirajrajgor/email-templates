@@ -15,7 +15,6 @@ import {
   isHidden,
   parseEmail,
   splice,
-  splitKey,
 } from "./email-edits.js";
 
 const BLOCK_TAGS = new Set(
@@ -114,13 +113,20 @@ export const createArrangement = () => ({
   copyCount: 0,
 });
 
-const contains = ({ first, last }, id) => first <= id && id <= last;
+export const contains = ({ first, last }, id) => first <= id && id <= last;
 
 const splitRef = (ref) => {
   const [id, copy = 0] = String(ref).split("~").map(Number);
   return { id, copy };
 };
 const joinRef = (id, copy) => (copy ? `${id}~${copy}` : String(id));
+
+// The key of an edit is the element's ref with a property: "12~1:color".
+export const parseKey = (key) => {
+  const [ref, property] = key.split(":");
+  return { ...splitRef(ref), ref, property };
+};
+export const toKey = (id, copy, property) => `${joinRef(id, copy)}:${property}`;
 
 // The same element in a duplicate of its section.
 export const toCopy = (ref, copy) => joinRef(splitRef(ref).id, copy);
@@ -147,13 +153,19 @@ export const findSection = (containers, layout, ref) => {
   return null;
 };
 
-// False for an element of a section that was removed.
+// False for an element of a section or separator that was removed.
 export const isPresent = (containers, layout, ref) => {
   const { id, copy } = splitRef(ref);
-  const isInSection = containers.some(({ items }) =>
-    items.some((item) => item.kind === "section" && contains(item, id)),
-  );
-  return isInSection ? findSection(containers, layout, ref) !== null : !copy;
+  for (const container of containers) {
+    const index = container.items.findIndex(
+      (item) => item.kind !== "group" && contains(item, id),
+    );
+    if (index < 0) continue;
+    return orderOf(container, layout).some(
+      (entry) => entry.index === index && entry.copy === copy,
+    );
+  }
+  return !copy;
 };
 
 const kindAt = ({ items }, entry) => entry && items[entry.index].kind;
@@ -198,11 +210,18 @@ export const removeSection = (layout, { container, at }) => {
   return withOrder(layout, container, order);
 };
 
-export const duplicateSection = (layout, { container, at, index }, copy) => {
-  const order = [...orderOf(container, layout)];
-  const separator = [order[at - 1], order[at + 1]].find(
+// A duplicate brings the line or gap next to its section along.
+const findSeparator = (layout, { container, at }) => {
+  const order = orderOf(container, layout);
+  return [order[at - 1], order[at + 1]].find(
     (entry) => kindAt(container, entry) === "separator",
   );
+};
+
+export const duplicateSection = (layout, section, copy) => {
+  const { container, at, index } = section;
+  const order = [...orderOf(container, layout)];
+  const separator = findSeparator(layout, section);
   order.splice(
     at + 1,
     0,
@@ -221,22 +240,26 @@ const itemOf = (containers, id) =>
 const viewEdits = (edits, item, copy) => {
   const view = new Map();
   edits.forEach((value, key) => {
-    const [ref, property] = key.split(":");
-    const edit = splitRef(ref);
+    const edit = parseKey(key);
     const isOwn = copy > 0 && contains(item, edit.id);
-    if (edit.copy === (isOwn ? copy : 0)) view.set(`${edit.id}:${property}`, value);
+    if (edit.copy === (isOwn ? copy : 0)) {
+      view.set(toKey(edit.id, 0, edit.property), value);
+    }
   });
   return view;
 };
 
-// A duplicate starts with the edits of the section it was made from.
-export const copyEdits = (edits, { container, index, copy }, newCopy) => {
+// A duplicate starts with the edits of the section it was made from. The layout
+// is the one before the duplicate was added.
+export const copyEdits = (edits, layout, section, newCopy) => {
+  const { items } = section.container;
+  const originals = [section, findSeparator(layout, section)].filter(Boolean);
   [...edits].forEach(([key, value]) => {
-    const [ref, property] = key.split(":");
-    const edit = splitRef(ref);
-    if (edit.copy === copy && contains(container.items[index], edit.id)) {
-      edits.set(`${joinRef(edit.id, newCopy)}:${property}`, value);
-    }
+    const { id, copy, property } = parseKey(key);
+    const isCopied = originals.some(
+      (entry) => entry.copy === copy && contains(items[entry.index], id),
+    );
+    if (isCopied) edits.set(toKey(id, newCopy, property), value);
   });
 };
 
@@ -246,13 +269,13 @@ export const describeRef = (doc, containers, ref, edits) => {
   const item = itemOf(containers, id);
   const element = describeElement(doc, id, viewEdits(edits, item, copy));
   if (!element || !copy) return element && { ...element, id: String(element.id) };
-  const toRef = (nodeId) => joinRef(nodeId, contains(item, nodeId) ? copy : 0);
+  const copyOf = (nodeId) => (contains(item, nodeId) ? copy : 0);
   return {
     ...element,
-    id: toRef(element.id),
+    id: joinRef(element.id, copyOf(element.id)),
     fields: element.fields.map((field) => {
-      const [nodeId, property] = splitKey(field.key);
-      return { ...field, key: `${toRef(nodeId)}:${property}` };
+      const { id: nodeId, property } = parseKey(field.key);
+      return { ...field, key: toKey(nodeId, copyOf(nodeId), property) };
     }),
   };
 };
@@ -348,5 +371,5 @@ export const listSectionChanges = (containers, layout) =>
 export const countChanges = (containers, layout, edits) =>
   listSectionChanges(containers, layout).length +
   [...edits.keys()].filter((key) =>
-    isPresent(containers, layout, key.split(":")[0]),
+    isPresent(containers, layout, parseKey(key).ref),
   ).length;

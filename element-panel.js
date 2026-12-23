@@ -150,11 +150,9 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
 
   const setLayout = (layout, nextTarget, message) => {
     arrangement.layout = layout;
-    select(nextTarget);
-    sectionMessage = message;
     needsReveal = true;
+    select(nextTarget, message);
     onChange();
-    syncSection();
   };
 
   const changeSection = (action, isKeyboard) => {
@@ -167,7 +165,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
       const copy = arrangement.copyCount + 1;
       next = duplicateSection(layout, section, copy);
       arrangement.copyCount = copy;
-      copyEdits(edits, section, copy);
+      copyEdits(edits, layout, section, copy);
       nextTarget = toCopy(target, copy);
     } else if (action === "remove") {
       next = removeSection(layout, section);
@@ -259,12 +257,12 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     emailSettings.hidden = false;
   };
 
-  const select = (ref) => {
+  const select = (ref, message = "") => {
     const { layout } = arrangement;
     target = ref !== null && isPresent(containers, layout, ref) ? ref : null;
     selected = target && describeRef(source, containers, target, edits);
     section = target && findSection(containers, layout, target);
-    sectionMessage = "";
+    sectionMessage = message;
     controls.forEach((_, key) => {
       if (key !== inboxPreviewKey) controls.delete(key);
     });

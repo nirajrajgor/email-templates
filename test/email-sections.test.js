@@ -173,7 +173,7 @@ test("a duplicate starts with the edits so far and then changes on its own", () 
   const edits = new Map([[`${two}:text0`, "Edited"]]);
   const section = at(ORIGINAL, two);
   const layout = duplicateSection(ORIGINAL, section, 1);
-  copyEdits(edits, section, 1);
+  copyEdits(edits, ORIGINAL, section, 1);
   edits.set(`${two}~1:color`, "#ff0000");
   edits.set(`${two}:text0`, "First");
   assert.deepEqual(wordsOf(buildEmail(SMALL, edits, layout)), ["One", "First", "Edited", "Three"]);
@@ -222,6 +222,32 @@ test("lines between sections stay between sections", () => {
   assert.equal(tags(removeSection(ORIGINAL, b)), "A-C");
   assert.equal(tags(removeSection(ORIGINAL, c)), "A-B");
   assert.equal(tags(duplicateSection(ORIGINAL, b, 1)), "A-B-B-C");
+});
+
+test("a duplicated line keeps its color and can be edited on its own", async () => {
+  const html = await read("reengagement.html");
+  const doc = parseEmail(html);
+  const containers = findSections(doc);
+  const { items } = containers[0];
+  const line = items.findIndex(({ kind }) => kind === "separator");
+  const { id } = describeRef(doc, containers, String(items[line].last), NO_EDITS);
+  const edits = new Map([[`${id}:background`, "#ff0000"]]);
+
+  const section = findSection(containers, ORIGINAL, items[line + 1].first);
+  const first = duplicateSection(ORIGINAL, section, 1);
+  copyEdits(edits, ORIGINAL, section, 1);
+  edits.set(`${id}~1:background`, "#00ff00");
+  // A duplicate of the duplicate takes the color of the line next to it.
+  const copy = findSection(containers, first, `${section.ref}~1`);
+  const second = duplicateSection(first, copy, 2);
+  copyEdits(edits, first, copy, 2);
+
+  const $ = load(buildEmail(html, edits, second, { withIds: true }));
+  const colorOf = (ref) => $(`[data-edit-id="${ref}"]`).attr("style").match(/background-color:\s*(#\w+)/)[1];
+  assert.deepEqual([id, `${id}~1`, `${id}~2`].map(colorOf), ["#ff0000", "#00ff00", "#00ff00"]);
+  assert.equal(isPresent(containers, second, `${id}~2`), true);
+  assert.equal(isPresent(containers, first, `${id}~2`), false);
+  assert.equal(countChanges(containers, second, edits), 5);
 });
 
 test("Outlook's wrappers stay around whatever is moved between them", () => {

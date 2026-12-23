@@ -459,6 +459,24 @@ test("a section keeps its place when the brand color changes", async ({ page }) 
   await colorOf(1).toHaveCSS("background-color", "rgb(170, 0, 0)");
 });
 
+test("the line above a duplicated section can be edited on its own", async ({ page }) => {
+  await page.goto("preview.html?template=reengagement");
+  const email = page.frameLocator("#template-frame");
+  const color = page.getByLabel("Background hex value");
+  const line = email.locator("[data-edit-id='32']");
+  const copy = email.locator("[data-edit-id='32~1']");
+
+  await line.click();
+  await color.fill("#ff0000");
+  await email.getByText("What's new", { exact: true }).click();
+  await page.getByRole("button", { name: "Duplicate" }).click();
+  await expect(copy).toHaveCSS("background-color", "rgb(255, 0, 0)");
+  await copy.click();
+  await color.fill("#0000ff");
+  await expect(copy).toHaveCSS("background-color", "rgb(0, 0, 255)");
+  await expect(line).toHaveCSS("background-color", "rgb(255, 0, 0)");
+});
+
 test("the inbox preview is editable whatever is selected", async ({ page }) => {
   await page.goto("preview.html?template=weekly-report");
   const field = page.getByLabel("Inbox preview", { exact: true });

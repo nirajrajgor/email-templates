@@ -15,11 +15,14 @@ import {
   splice,
 } from "./email-edits.js";
 import {
+  contains,
   createCopyCache,
   findSections,
   isPresent,
   listSectionChanges,
+  parseKey,
   renderLayout,
+  toKey,
 } from "./email-sections.js";
 
 const PARAGRAPH_RE = /\S(?:.|\r?\n(?!\s*(?:\n|$)))*/g;
@@ -133,6 +136,7 @@ export const mapPlainText = (plainText, doc, containers) => {
     const own = paragraphs.filter((_, p) => assigned[p] === index);
     return {
       first: item.first,
+      last: item.last,
       start: own[0]?.start ?? null,
       end: own.at(-1)?.end ?? null,
       phrase: toPhrase(own.map(({ text }) => text).join("\n")),
@@ -185,11 +189,11 @@ export const buildPlainText = (plainText, html, edits, layout) => {
   const missed = new Set();
   const changesFor = createCopyCache(edits, (view, item, copy) => {
     const result = getPlainTextChanges(plainText, doc, view);
-    result.missed.forEach((key) => {
-      const [id, property] = key.split(":");
-      const isOwn = !copy || (item.first <= id && id <= item.last);
-      const ref = copy ? `${id}~${copy}` : id;
-      if (isOwn && isPresent(containers, layout, ref)) missed.add(`${ref}:${property}`);
+    result.missed.forEach((viewKey) => {
+      const { id, property } = parseKey(viewKey);
+      if (copy && !contains(item, id)) return;
+      const key = toKey(id, copy, property);
+      if (isPresent(containers, layout, parseKey(key).ref)) missed.add(key);
     });
     return result.changes;
   });

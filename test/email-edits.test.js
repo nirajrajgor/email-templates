@@ -6,7 +6,6 @@ import { load } from "cheerio";
 
 import {
   applyEdits,
-  applyPlainTextEdits,
   decodeEntities,
   describeElement,
   describeInboxPreview,
@@ -14,6 +13,7 @@ import {
   getMissingScheme,
   parseEmail,
 } from "../email-edits.js";
+import { buildPlainText } from "../plain-text-sections.js";
 
 const TEMPLATES = new URL("../templates/", import.meta.url);
 const files = (await readdir(TEMPLATES)).filter((file) => file.endsWith(".html"));
@@ -24,6 +24,8 @@ const emails = await Promise.all(
   ]),
 );
 
+const applyPlainTextEdits = (plainText, html, edits) =>
+  buildPlainText(plainText, html, edits, new Map());
 const squash = (text) => text.replace(/[\s\u200c]+/g, " ").trim();
 const findByText = (html, text) => {
   const { nodes } = parseEmail(html);
