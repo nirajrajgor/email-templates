@@ -333,6 +333,77 @@ test("the panel says when an edit is not in the plain text", async ({
   await expect(page.getByText("The copied text is missing 1 change.")).toBeVisible();
 });
 
+test("leaving with edits asks first, and downloading clears that", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=weekly-report");
+  await page.frameLocator("#template-frame").getByText("Top pages").click();
+  await page.getByLabel("Text", { exact: true }).fill("Popular pages");
+
+  let dialogs = 0;
+  page.on("dialog", (dialog) => {
+    dialogs += 1;
+    return dialog.dismiss();
+  });
+  await page.locator("#back-link").click();
+  await expect.poll(() => dialogs).toBe(1);
+  await expect(page).toHaveURL(/preview\.html/);
+
+  const download = page.waitForEvent("download");
+  await page.locator("#download-link").click();
+  expect((await download).suggestedFilename()).toBe("weekly-report.html");
+  await page.locator("#back-link").click();
+  await expect(page).toHaveURL(/index\.html$/);
+  expect(dialogs).toBe(1);
+});
+
+test("a brand color or an edit made during a copy still warns on leaving", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () =>
+      new Promise((resolve) => {
+        window.finishCopy = resolve;
+      });
+  });
+  let dialogs = 0;
+  page.on("dialog", (dialog) => {
+    dialogs += 1;
+    return dialog.dismiss();
+  });
+  const copyHtml = async () => {
+    await page.locator("#copy-menu-button").click();
+    await page.locator("#copy-html-menu-item").click();
+    await page.waitForFunction(() => window.finishCopy);
+  };
+  const finishCopy = async () => {
+    await page.evaluate(() => {
+      window.finishCopy();
+      window.finishCopy = null;
+    });
+    await expect(page.locator("#copy-menu-button")).toHaveText("HTML copied");
+    await expect(page.locator("#copy-menu-button")).toBeEnabled();
+  };
+  await page.goto("preview.html?template=weekly-report");
+  const brand = page.getByLabel("Brand color hex value");
+
+  await brand.fill("#123456");
+  await page.locator("#back-link").click();
+  await expect.poll(() => dialogs).toBe(1);
+
+  await copyHtml();
+  await brand.fill("#654321");
+  await finishCopy();
+  await page.locator("#back-link").click();
+  await expect.poll(() => dialogs).toBe(2);
+
+  await copyHtml();
+  await finishCopy();
+  await page.locator("#back-link").click();
+  await expect(page).toHaveURL(/index\.html$/);
+  expect(dialogs).toBe(2);
+});
+
 test("copying reports a template that failed to load", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.route("**/templates/weekly-report.html", (route) => route.abort());

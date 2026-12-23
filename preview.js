@@ -663,6 +663,15 @@ let downloadBlobUrl = null;
 
 const getEmailHtml = () => applyEdits(themedHtml, edits);
 
+// Edits live only in this page, so warn before leaving when the email differs
+// from both the original and the version last copied or downloaded.
+let savedHtml = null;
+window.addEventListener("beforeunload", (event) => {
+  if (themedHtml === null) return;
+  const html = getEmailHtml();
+  if (html !== originalHtml && html !== savedHtml) event.preventDefault();
+});
+
 const updateDownload = () => {
   if (themedHtml === null) return;
   if (downloadBlobUrl) URL.revokeObjectURL(downloadBlobUrl);
@@ -716,11 +725,12 @@ stage.addEventListener("click", () => {
 // The last keystroke may still be waiting for the redraw.
 downloadLink.addEventListener("click", () => {
   updateDownload();
+  if (themedHtml !== null) savedHtml = getEmailHtml();
 });
 
 copyHtmlMenuItem.addEventListener("click", async () => {
   copyDropdown.setOpen(false);
-  await copyToClipboard(copyMenuButton, async () => ({
+  const copied = await copyToClipboard(copyMenuButton, async () => ({
     // The template may still be loading, or may have failed to load.
     content:
       themedHtml === null
@@ -728,6 +738,7 @@ copyHtmlMenuItem.addEventListener("click", async () => {
         : getEmailHtml(),
     message: "HTML copied",
   }));
+  savedHtml = copied ?? savedHtml;
 });
 
 copyTextMenuItem.addEventListener("click", async () => {
