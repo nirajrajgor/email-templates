@@ -368,6 +368,97 @@ test("the page opens on the main heading, and changes can be undone", async ({
   await expect(page.getByText("Click anything in the email to edit it.")).toBeVisible();
 });
 
+test("sections can be moved, duplicated and removed", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("preview.html?template=weekly-report");
+  const email = page.frameLocator("#template-frame");
+  const summary = page.locator("#change-summary");
+  const text = page.getByLabel("Text", { exact: true });
+  const action = (name) => page.getByRole("button", { name, exact: true });
+  const original = await readDownload(page);
+  const orderOf = async (...texts) => {
+    const html = await readDownload(page);
+    return texts.toSorted((a, b) => html.indexOf(a) - html.indexOf(b));
+  };
+
+  await email.getByText("Top pages").click();
+  await text.fill("Popular pages");
+  await action("Move down").click();
+  await expect(page.getByText("Section moved down.")).toBeVisible();
+  await expect(text).toHaveValue("Popular pages");
+  await expect(email.locator("[data-edit-selected]")).toHaveText("Popular pages");
+  await expect
+    .poll(() => orderOf("Popular pages", "To do this week"))
+    .toEqual(["To do this week", "Popular pages"]);
+
+  await action("Duplicate").click();
+  await expect(email.getByText("Popular pages")).toHaveCount(2);
+  await text.fill("Slow pages");
+  await expect(email.getByText("Popular pages")).toHaveCount(1);
+  await expect(email.getByText("Slow pages")).toHaveCount(1);
+
+  await email.getByText("To do this week").click();
+  await action("Remove").click();
+  await expect(email.getByText("To do this week")).toHaveCount(0);
+  await expect(action("Remove")).toBeHidden();
+  await page.locator("#copy-menu-button").click();
+  await page.locator("#copy-text-menu-item").click();
+  await expect(page.locator("#copy-menu-button")).toHaveText("Text copied");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toMatch(/Popular pages\n[\s\S]*Slow pages\n[\s\S]*Open dashboard/);
+  expect(copied).not.toContain("To do this week");
+
+  await page.getByRole("button", { name: "Undo remove section" }).click();
+  await expect(email.getByText("To do this week")).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo duplicate section" }).click();
+  await expect(email.getByText("Slow pages")).toHaveCount(0);
+
+  await expect(summary).toContainText("2 changes included");
+  const changed = await readDownload(page);
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await expect.poll(() => readDownload(page)).toBe(original);
+  await expect(page.getByRole("button", { name: /^Undo .* section$/ })).toBeHidden();
+  await page.getByRole("button", { name: "Undo reset" }).click();
+  await expect.poll(() => readDownload(page)).toBe(changed);
+  await expect(page.getByRole("button", { name: "Undo move section" })).toBeVisible();
+});
+
+test("section buttons work from the keyboard and stop at the ends", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=order-cancelled");
+  const email = page.frameLocator("#template-frame");
+  await email.getByText("#6200600").click();
+  const up = page.getByRole("button", { name: "Move up" });
+  await expect(up).toHaveAttribute("aria-disabled", "true");
+  await page.getByRole("button", { name: "Move down" }).press("Enter");
+  await expect(up).toHaveAttribute("aria-disabled", "false");
+  await up.press("Enter");
+  await expect(up).toBeFocused();
+  await expect(page.locator("#change-summary")).toBeHidden();
+
+  await page.getByRole("button", { name: "Remove", exact: true }).press("Enter");
+  await expect(email.getByText("#6200600")).toHaveCount(0);
+  const undo = page.getByRole("button", { name: "Undo remove section" });
+  await expect(undo).toBeFocused();
+  await undo.press("Enter");
+  await expect(email.getByText("#6200600")).toHaveCount(1);
+});
+
+test("a section keeps its place when the brand color changes", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const email = page.frameLocator("#template-frame");
+  await email.getByText("Open dashboard").click();
+  await page.getByRole("button", { name: "Duplicate" }).click();
+  await page.getByLabel("Background hex value").fill("#aa0000");
+  await page.getByLabel("Brand color hex value").fill("#123456");
+  const buttons = email.getByText("Open dashboard");
+  await expect(buttons).toHaveCount(2);
+  const colorOf = (index) => expect(buttons.nth(index).locator("xpath=.."));
+  await colorOf(0).toHaveCSS("background-color", "rgb(18, 52, 86)");
+  await colorOf(1).toHaveCSS("background-color", "rgb(170, 0, 0)");
+});
+
 test("the inbox preview is editable whatever is selected", async ({ page }) => {
   await page.goto("preview.html?template=weekly-report");
   const field = page.getByLabel("Inbox preview", { exact: true });

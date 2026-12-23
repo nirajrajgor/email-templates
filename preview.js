@@ -1,7 +1,8 @@
 import { initCustomizer } from "./customizer.js";
 import { applyDarkSimulation } from "./dark-mode.js";
 import { initElementPanel } from "./element-panel.js";
-import { applyEdits, applyPlainTextEdits } from "./email-edits.js";
+import { buildEmail, createArrangement } from "./email-sections.js";
+import { buildPlainText } from "./plain-text-sections.js";
 
 const supabaseTemplate = (title) => ({
   title: `Supabase ${title}`,
@@ -284,10 +285,12 @@ const MOBILE_FRAME_WIDTH = 375;
 let frameResizeObserver = null;
 let viewportMode = "desktop";
 // The email is always rebuilt in one direction: the file, then the brand color,
-// then the edits. An edited element therefore keeps its own color.
+// then the edits and the order of the sections. An edited element therefore
+// keeps its own color.
 let originalHtml = null;
 let themedHtml = null;
 const edits = new Map();
+const arrangement = createArrangement();
 
 const getFallbackFrameHeight = () => window.innerHeight - toolbar.offsetHeight;
 
@@ -318,7 +321,9 @@ const attachWhenParsed = () => {
 
 const renderFrame = () => {
   if (themedHtml === null) return;
-  const html = applyEdits(themedHtml, edits, { withIds: true });
+  const html = buildEmail(themedHtml, edits, arrangement.layout, {
+    withIds: true,
+  });
   frame.srcdoc = stripsEmbeddedCss(viewportMode)
     ? removeStyleBlocks(html)
     : html;
@@ -440,6 +445,9 @@ const syncPreviewSize = () => {
     updateOverflowWarning(0);
   }
 
+  // Some emails are at least as tall as the frame, so an earlier, taller email
+  // would keep it from shrinking.
+  frame.style.height = "";
   const frameHeight = getFrameContentHeight();
   const available = Math.max(
     0,
@@ -477,6 +485,7 @@ frame.addEventListener("load", () => {
   syncFrameDarkSimulation();
   // Animation frames stop in a background tab, so the load attaches it too.
   if (attachPanel()) cancelAnimationFrame(attachRequest);
+  elementPanel.revealSection();
 });
 window.addEventListener("resize", syncToolbarHeight);
 new ResizeObserver(syncToolbarHeight).observe(toolbar);
@@ -652,17 +661,25 @@ const getPlainText = () =>
   }));
 
 const syncMissedEdits = async () => {
-  if (!edits.size) return elementPanel.setMissed(new Set());
+  if (!edits.size && !arrangement.layout.size) {
+    return elementPanel.setMissed(new Set());
+  }
   try {
     const plainText = await getPlainText();
-    const { missed } = applyPlainTextEdits(plainText, originalHtml, edits);
+    const { missed } = buildPlainText(
+      plainText,
+      originalHtml,
+      edits,
+      arrangement.layout,
+    );
     elementPanel.setMissed(missed);
   } catch (error) {}
 };
 
 let downloadBlobUrl = null;
 
-const getEmailHtml = () => applyEdits(themedHtml, edits);
+const getEmailHtml = () =>
+  buildEmail(themedHtml, edits, arrangement.layout);
 
 // Edits live only in this page, so warn before leaving when the email differs
 // from both the original and the version last copied or downloaded.
@@ -689,8 +706,11 @@ const pluralize = (count) => `${count} ${count === 1 ? "change" : "changes"}`;
 // Set by "Reset all" until the next change, so the reset can be undone.
 let lastReset = null;
 
+const countAllChanges = () =>
+  elementPanel.countChanges() + brandChangeCount;
+
 const syncChangeSummary = () => {
-  const count = lastReset?.count ?? edits.size + brandChangeCount;
+  const count = lastReset?.count ?? countAllChanges();
   changeSummary.hidden = count === 0;
   changeCountLabel.textContent = count
     ? `${pluralize(count)} ${lastReset ? "removed" : "included"}`
@@ -714,20 +734,24 @@ const updateSoon = () => {
 
 const elementPanel = initElementPanel({
   edits,
+  arrangement,
   onChange: updateSoon,
   onSelect: closeDropdowns,
 });
 
 const resetAll = () => {
-  const count = edits.size + brandChangeCount;
+  const count = countAllChanges();
   const previousEdits = [...edits];
+  const previousArrangement = { ...arrangement };
   edits.clear();
+  Object.assign(arrangement, { layout: new Map(), history: [] });
   const restoreColors = customizer?.reset();
   elementPanel.refresh();
   updateSoon();
 
   const undo = () => {
     previousEdits.forEach(([key, value]) => edits.set(key, value));
+    Object.assign(arrangement, previousArrangement);
     restoreColors?.();
     elementPanel.refresh();
     updateSoon();
@@ -769,10 +793,11 @@ copyTextMenuItem.addEventListener("click", async () => {
   copyDropdown.setOpen(false);
   let missedCount = 0;
   const copied = await copyToClipboard(copyMenuButton, async () => {
-    const { text, missed } = applyPlainTextEdits(
+    const { text, missed } = buildPlainText(
       await getPlainText(),
       originalHtml,
       edits,
+      arrangement.layout,
     );
     missedCount = missed.size;
     return { content: text, message: "Text copied" };

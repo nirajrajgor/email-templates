@@ -1,0 +1,220 @@
+// Carries section changes over to the plain-text copy of an email.
+//
+// The plain-text files are written by hand and follow the order of the email,
+// with some lines added and some left out. Each paragraph is given to the
+// section it shares the most words with, without ever going back in the order.
+
+import {
+  findInboxPreview,
+  getAttribute,
+  getPlainTextChanges,
+  locateInboxPreview,
+  parseEmail,
+  readText,
+  sourceTag,
+  splice,
+} from "./email-edits.js";
+import {
+  createCopyCache,
+  findSections,
+  isPresent,
+  listSectionChanges,
+  renderLayout,
+} from "./email-sections.js";
+
+const PARAGRAPH_RE = /\S(?:.|\r?\n(?!\s*(?:\n|$)))*/g;
+const PLACEHOLDER_LINK_RE = /\[add [^\]\n]*\]/g;
+// A link is written as "Label:" with its target on the next line.
+const LINK_LINE_RE = /(:[ \t]*\r?\n[ \t]*)(?:\{\{[^}\n]+\}\}|\$\{[^}\n]+\}|https?:\S+)/g;
+// A section without a link can still mention what a link says.
+const NO_LINK_PENALTY = 0.2;
+const FILLED_IN_WEIGHT = 2;
+
+// A value that the email tool fills in, such as {{ .Token }}, counts as a word.
+const WORD_RE = /\{\{[^}\n]+\}\}|\$\{[^}\n]+\}|[\p{L}\p{N}]+/gu;
+const toWords = (text) => text.toLowerCase().match(WORD_RE) ?? [];
+const toPhrase = (text) => ` ${toWords(text).join(" ")} `;
+
+const readSection = (doc, item) => {
+  const nodes = doc.nodes.slice(item.first, item.last + 1);
+  const texts = nodes.flatMap((node) =>
+    node.texts.map((range) => readText(doc, range)),
+  );
+  const alts = nodes
+    .filter(({ tag }) => tag === "img")
+    .map((node) => getAttribute(sourceTag(doc, node), "alt") ?? "");
+  return {
+    item,
+    phrases: texts.map(toPhrase).filter((phrase) => phrase.trim()),
+    phrase: toPhrase([...texts, ...alts].join(" ")),
+    words: new Set([...texts, ...alts].flatMap(toWords)),
+    hasLink: nodes.some(({ tag }) => tag === "a"),
+  };
+};
+
+const readParagraphs = (plainText, from) =>
+  [...plainText.slice(from).matchAll(PARAGRAPH_RE)].map((match) => {
+    const text = match[0].trimEnd();
+    const start = from + match.index;
+    const words = text
+      .replace(PLACEHOLDER_LINK_RE, "")
+      .replace(LINK_LINE_RE, "$1");
+    return {
+      start,
+      end: start + text.length,
+      text,
+      words: new Set(toWords(words)),
+      isLink: words !== text,
+    };
+  });
+
+// A title that only the plain text has, such as "Cart items", belongs to the
+// paragraph below it.
+const isOwnTitle = ({ text }, sections) =>
+  /^[^\d\n:]*[^\d\n:.!?]$/.test(text) &&
+  !sections.some(({ phrase }) => phrase.includes(toPhrase(text)));
+
+const assignParagraphs = (paragraphs, sections) => {
+  const countSections = (word) =>
+    sections.filter(({ words }) => words.has(word)).length;
+  const getScore = (paragraph, { words, hasLink }) => {
+    const score = [...paragraph.words]
+      .filter((word) => words.has(word))
+      .reduce((sum, word) => {
+        const weight = /^[{$]/.test(word) ? FILLED_IN_WEIGHT : 1;
+        return sum + weight / countSections(word) ** 2;
+      }, 0);
+    return paragraph.isLink && !hasLink ? score * NO_LINK_PENALTY : score;
+  };
+
+  // best[p][s] is the highest total for the paragraphs from p on, when they can
+  // only go to the sections from s on.
+  const best = paragraphs.map(() => []);
+  best.push(sections.map(() => 0));
+  const isHere = paragraphs.map(() => []);
+  for (let p = paragraphs.length - 1; p >= 0; p -= 1) {
+    for (let s = sections.length - 1; s >= 0; s -= 1) {
+      const score = getScore(paragraphs[p], sections[s]);
+      const here = score + best[p + 1][s];
+      const later = best[p][s + 1] ?? -1;
+      isHere[p][s] = score > 0 ? here >= later : here > later;
+      best[p][s] = Math.max(here, later);
+    }
+  }
+
+  let s = 0;
+  const assigned = paragraphs.map((_, p) => {
+    while (!isHere[p][s]) s += 1;
+    return s;
+  });
+  for (let p = paragraphs.length - 2; p >= 0; p -= 1) {
+    if (isOwnTitle(paragraphs[p], sections)) assigned[p] = assigned[p + 1];
+  }
+  return assigned;
+};
+
+// Returns the part of the plain text that belongs to each section, by the id of
+// its first element. isShared marks a part that also has text of another
+// section, or a section whose text ended up elsewhere.
+export const mapPlainText = (plainText, doc, containers) => {
+  const preview = findInboxPreview(doc);
+  const from =
+    (preview &&
+      locateInboxPreview(plainText, readText(doc, preview.texts[0]))?.end) ??
+    0;
+  const sections = containers
+    .flatMap(({ items }) => items.filter(({ kind }) => kind === "section"))
+    .sort((a, b) => a.start - b.start)
+    .map((item) => readSection(doc, item));
+  const paragraphs = readParagraphs(plainText, from);
+  const assigned = assignParagraphs(paragraphs, sections);
+
+  const parts = sections.map(({ item, phrases }, index) => {
+    const own = paragraphs.filter((_, p) => assigned[p] === index);
+    return {
+      first: item.first,
+      start: own[0]?.start ?? null,
+      end: own.at(-1)?.end ?? null,
+      phrase: toPhrase(own.map(({ text }) => text).join("\n")),
+      isShared: phrases.length > 0 && !own.length,
+    };
+  });
+  // Short texts such as "View order" can be in several sections.
+  sections.forEach(({ phrases }, index) =>
+    phrases
+      .filter((phrase) => toWords(phrase).length > 1)
+      .filter((phrase) => !parts[index].phrase.includes(phrase))
+      .forEach((phrase) => {
+        const other = parts.find((part, at) =>
+          part.phrase.includes(phrase) && !sections[at].phrase.includes(phrase),
+        );
+        if (!other) return;
+        other.isShared = true;
+        parts[index].isShared = true;
+      }),
+  );
+  return { from, parts: new Map(parts.map((part) => [part.first, part])) };
+};
+
+// A removed section whose text is shared goes back to where it was, below the
+// item that it follows in the file.
+const restoreShared = (layout, containers, isShared) => {
+  const next = new Map(layout);
+  containers.forEach(({ id, items }) => {
+    if (!layout.has(id)) return;
+    const order = layout
+      .get(id)
+      .filter(({ index, copy }) => !copy || !isShared(items[index]));
+    items.forEach((item, index) => {
+      if (!isShared(item)) return;
+      if (order.some((entry) => entry.index === index && !entry.copy)) return;
+      const at = order.findLastIndex((entry) => entry.index < index && !entry.copy);
+      order.splice(at + 1, 0, { index, copy: 0 });
+    });
+    next.set(id, order);
+  });
+  return next;
+};
+
+// missed holds the keys of the edits, and "section:id" for each section change,
+// that the plain text does not have.
+export const buildPlainText = (plainText, html, edits, layout) => {
+  if (!edits.size && !layout.size) return { text: plainText, missed: new Set() };
+  const doc = parseEmail(html);
+  const containers = findSections(doc);
+  const missed = new Set();
+  const changesFor = createCopyCache(edits, (view, item, copy) => {
+    const result = getPlainTextChanges(plainText, doc, view);
+    result.missed.forEach((key) => {
+      const [id, property] = key.split(":");
+      const isOwn = !copy || (item.first <= id && id <= item.last);
+      const ref = copy ? `${id}~${copy}` : id;
+      if (isOwn && isPresent(containers, layout, ref)) missed.add(`${ref}:${property}`);
+    });
+    return result.changes;
+  });
+  const changes = changesFor(null, 0);
+  if (!layout.size) return { text: splice(plainText, changes), missed };
+
+  const { from, parts } = mapPlainText(plainText, doc, containers);
+  const isShared = ({ first }) => parts.get(first)?.isShared ?? false;
+  listSectionChanges(containers, layout)
+    .filter(({ item }) => isShared(item))
+    .forEach(({ ref }) => missed.add(`section:${ref}`));
+
+  const join = (texts) => texts.filter((text) => text.trim()).join("\n\n");
+  const sections = renderLayout({
+    containers,
+    layout: restoreShared(layout, containers, isShared),
+    join,
+    render: (item, copy, renderInner) => {
+      if (renderInner) return renderInner();
+      const part = parts.get(item.first);
+      return part && part.start !== null
+        ? splice(plainText, changesFor(item, copy), part.start, part.end)
+        : "";
+    },
+  });
+  const text = join([splice(plainText, changes, 0, from), sections]);
+  return { text: `${text}\n`, missed };
+};

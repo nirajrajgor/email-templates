@@ -1,19 +1,32 @@
-// Lets people click an element in the preview and edit it in the side panel.
+// Lets people click an element in the preview, and edit it or the section around
+// it in the side panel.
 
 import { createColorInput, createFieldHead } from "./customizer.js";
 import {
-  describeElement,
   describeInboxPreview,
   findMainElement,
   getMissingScheme,
   parseEmail,
 } from "./email-edits.js";
+import {
+  copyEdits,
+  countChanges,
+  describeRef,
+  duplicateSection,
+  findSection,
+  findSections,
+  isPresent,
+  moveSection,
+  removeSection,
+  toCopy,
+} from "./email-sections.js";
 
 // Without the pointer cursor, Safari on iPhone ignores taps on plain text.
 const HIGHLIGHT_CSS = `
   [data-edit-id] { cursor: pointer; }
   [data-edit-empty] { outline: 1px dashed #98a2b3; outline-offset: 2px; }
   [data-edit-empty]::after { content: "Empty text"; font: 500 13px/1.4 Arial, sans-serif; opacity: 0.7; }
+  [data-edit-section] { outline: 1px dashed #2563eb; outline-offset: -1px; scroll-margin: 16px; }
   [data-edit-hover] { outline: 1px solid #2563eb; outline-offset: 2px; }
   [data-edit-selected] { outline: 2px solid #2563eb; outline-offset: 2px; scroll-margin: 16px; }
 `;
@@ -36,7 +49,14 @@ const createLineInput = ({ source, value, kind, onInput }) => {
   return input;
 };
 
-export const initElementPanel = ({ edits, onChange, onSelect }) => {
+const SECTION_ACTIONS = {
+  up: { name: "move", done: "Section moved up." },
+  down: { name: "move", done: "Section moved down." },
+  duplicate: { name: "duplicate", done: "Section duplicated." },
+  remove: { name: "remove", done: "Section removed." },
+};
+
+export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => {
   const emailSettings = document.getElementById("email-settings");
   const inboxPreview = document.getElementById("inbox-preview");
   const panel = document.getElementById("element-panel");
@@ -47,10 +67,20 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
   const title = document.getElementById("element-title");
   const fieldList = document.getElementById("element-fields");
   const hint = document.getElementById("element-hint");
+  const sectionControls = document.getElementById("section-controls");
+  const sectionButtons = document.getElementById("section-buttons");
+  const sectionNote = document.getElementById("section-note");
 
   let source = null;
+  let containers = [];
   let frameDocument = null;
+  // target is what was clicked. The selected element can be one behind it, such
+  // as the card, while the section is still the one around the target.
+  let target = null;
   let selected = null;
+  let section = null;
+  let sectionMessage = "";
+  let needsReveal = false;
   let missed = new Set();
   let inboxPreviewKey = null;
   const controls = new Map();
@@ -77,6 +107,93 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
       warning.hidden = !scheme;
     });
   };
+
+  const sectionHead = createFieldHead({
+    label: "Section",
+    onUndo: ({ isKeyboard }) => undoSectionChange(isKeyboard),
+  });
+  sectionControls.prepend(sectionHead.head);
+
+  const actionButton = (action) =>
+    sectionButtons.querySelector(`[data-section-action="${action}"]`);
+
+  const syncSection = () => {
+    const last = arrangement.history.at(-1);
+    sectionControls.hidden = !section && !last;
+    sectionButtons.hidden = !section;
+    sectionHead.undo.hidden = !last;
+    if (last) {
+      sectionHead.undo.setAttribute("aria-label", `Undo ${last.name} section`);
+    }
+    if (section) {
+      const { layout } = arrangement;
+      const isPossible = {
+        up: moveSection(layout, section, -1),
+        down: moveSection(layout, section, 1),
+        duplicate: true,
+        remove: removeSection(layout, section),
+      };
+      // A disabled button would drop the keyboard focus after the last move.
+      Object.entries(isPossible).forEach(([action, result]) =>
+        actionButton(action).setAttribute("aria-disabled", String(!result)),
+      );
+    }
+    const isMissed =
+      (section && missed.has(`section:${section.ref}`)) ||
+      (last?.name === "remove" && missed.has(`section:${last.ref}`));
+    const note = [sectionMessage, isMissed ? "Plain text not updated." : ""]
+      .filter(Boolean)
+      .join(" ");
+    if (sectionNote.textContent !== note) sectionNote.textContent = note;
+    sectionNote.hidden = !note;
+  };
+
+  const setLayout = (layout, nextTarget, message) => {
+    arrangement.layout = layout;
+    select(nextTarget);
+    sectionMessage = message;
+    needsReveal = true;
+    onChange();
+    syncSection();
+  };
+
+  const changeSection = (action, isKeyboard) => {
+    const { layout, history } = arrangement;
+    const { name, done } = SECTION_ACTIONS[action];
+    const before = { layout, target, name, ref: section.ref };
+    let next;
+    let nextTarget = target;
+    if (action === "duplicate") {
+      const copy = arrangement.copyCount + 1;
+      next = duplicateSection(layout, section, copy);
+      arrangement.copyCount = copy;
+      copyEdits(edits, section, copy);
+      nextTarget = toCopy(target, copy);
+    } else if (action === "remove") {
+      next = removeSection(layout, section);
+      nextTarget = null;
+    } else {
+      next = moveSection(layout, section, action === "up" ? -1 : 1);
+    }
+    if (!next) return;
+    arrangement.history = [...history, before];
+    setLayout(next, nextTarget, done);
+    // The buttons are gone, so a keyboard user would lose their place.
+    if (action === "remove" && isKeyboard) sectionHead.undo.focus();
+  };
+
+  const undoSectionChange = (isKeyboard) => {
+    const last = arrangement.history.at(-1);
+    arrangement.history = arrangement.history.slice(0, -1);
+    setLayout(last.layout, last.target, "Section change undone.");
+    if (isKeyboard && sectionHead.undo.hidden) actionButton("duplicate").focus();
+  };
+
+  sectionButtons.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-section-action]");
+    if (!button || button.getAttribute("aria-disabled") === "true") return;
+    changeSection(button.dataset.sectionAction, event.detail === 0);
+  });
 
   const setEdit = (field, value) => {
     // A chosen color is kept even when it matches, so a later brand color
@@ -142,8 +259,12 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
     emailSettings.hidden = false;
   };
 
-  const select = (element) => {
-    selected = element;
+  const select = (ref) => {
+    const { layout } = arrangement;
+    target = ref !== null && isPresent(containers, layout, ref) ? ref : null;
+    selected = target && describeRef(source, containers, target, edits);
+    section = target && findSection(containers, layout, target);
+    sectionMessage = "";
     controls.forEach((_, key) => {
       if (key !== inboxPreviewKey) controls.delete(key);
     });
@@ -153,18 +274,20 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
     const label = selected?.label ?? "";
     if (title.textContent !== label) title.textContent = label;
     fieldList.replaceChildren(...(selected?.fields ?? []).map(renderField));
-    hint.textContent = selected
+    hint.textContent = selected || section
       ? "Click anything else in the email to edit it."
       : "Click anything in the email to edit it.";
+    mark("data-edit-section", section?.ref ?? null);
     mark("data-edit-selected", selected?.id ?? null);
     syncFields();
+    syncSection();
   };
 
   // Shows the current values after an undo or a brand color changed them.
   const refresh = () => {
     renderInboxPreview();
     syncFields();
-    if (selected) select(describeElement(source, selected.id, edits));
+    select(target);
   };
 
   // On a narrow screen the panel shares the height with the email, so it can be
@@ -178,15 +301,16 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
     scroller.scrollTop = 0;
   });
 
-  const findElement = (target) => {
-    const marked = target.closest?.("[data-edit-id]");
-    return marked && source
-      ? describeElement(source, Number(marked.dataset.editId), edits)
-      : null;
+  const findRef = (element) =>
+    (source && element.closest?.("[data-edit-id]")?.dataset.editId) || null;
+
+  const findHovered = (element) => {
+    const ref = findRef(element);
+    return ref && (describeRef(source, containers, ref, edits)?.id ?? null);
   };
 
   const deselect = () => {
-    if (selected) select(null);
+    if (target) select(null);
   };
   const onKeydown = (event) => {
     if (event.key === "Escape") deselect();
@@ -196,14 +320,28 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
   return {
     deselect,
     refresh,
-    selectMainElement: () => select(findMainElement(source)),
+    countChanges: () => countChanges(containers, arrangement.layout, edits),
+    selectMainElement: () => {
+      const main = findMainElement(source);
+      select(main && String(main.id));
+    },
+    // Runs once the email has its new height, or there may be nowhere to scroll.
+    revealSection: () => {
+      if (!needsReveal) return;
+      needsReveal = false;
+      frameDocument
+        ?.querySelector("[data-edit-section]")
+        ?.scrollIntoView({ block: "nearest" });
+    },
     setSource: (html) => {
       source = parseEmail(html);
+      containers = findSections(source);
       refresh();
     },
     setMissed: (keys) => {
       missed = keys;
       syncFields();
+      syncSection();
     },
     // Each render replaces the document in the frame, so this runs every time.
     attach: (doc) => {
@@ -216,9 +354,10 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
         // The email's own links would replace the preview.
         event.preventDefault();
         onSelect();
-        const element = findElement(event.target);
-        if (!element) return;
-        select(element);
+        const ref = findRef(event.target);
+        if (!ref) return;
+        select(ref);
+        if (!target || (!selected && !section)) return;
         const wasHidden = !scroller.offsetHeight;
         setOpen(true);
         // The panel has just covered the lower part of the email.
@@ -231,12 +370,13 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
         scroller.scrollTop = panel.offsetTop;
       });
       doc.addEventListener("mouseover", (event) =>
-        mark("data-edit-hover", findElement(event.target)?.id ?? null),
+        mark("data-edit-hover", findHovered(event.target)),
       );
       doc.documentElement.addEventListener("mouseleave", () =>
         mark("data-edit-hover", null),
       );
       doc.addEventListener("keydown", onKeydown);
+      mark("data-edit-section", section?.ref ?? null);
       mark("data-edit-selected", selected?.id ?? null);
     },
   };

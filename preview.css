@@ -362,6 +362,46 @@ body {
   outline: var(--focus-ring);
 }
 
+.section-controls {
+  border-top: 1px solid var(--border);
+  margin: 0 0 14px;
+  padding-top: 8px;
+}
+
+.element-title[hidden] ~ .section-controls {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.section-buttons {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.section-buttons[hidden] {
+  display: none;
+}
+
+.section-buttons .action-button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  height: 36px;
+  padding: 0 8px;
+}
+
+.section-buttons .action-button:focus-visible {
+  outline: var(--focus-ring);
+}
+
+.section-buttons .action-button[aria-disabled="true"] {
+  background: var(--surface);
+  border-color: var(--border);
+  cursor: default;
+  opacity: 0.5;
+}
+
 .change-summary {
   align-items: center;
   color: #344054;

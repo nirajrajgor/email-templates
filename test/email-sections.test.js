@@ -1,0 +1,344 @@
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import test from "node:test";
+
+import { load } from "cheerio";
+
+import { applyEdits, parseEmail, readText } from "../email-edits.js";
+import {
+  buildEmail,
+  copyEdits,
+  countChanges,
+  describeRef,
+  duplicateSection,
+  findSection,
+  findSections,
+  isPresent,
+  moveSection,
+  removeSection,
+} from "../email-sections.js";
+import { buildPlainText, mapPlainText } from "../plain-text-sections.js";
+
+const TEMPLATES = new URL("../templates/", import.meta.url);
+const files = (await readdir(TEMPLATES)).filter((file) => file.endsWith(".html"));
+const read = (file) => readFile(new URL(file, TEMPLATES), "utf8");
+const emails = await Promise.all(
+  files.map(async (file) => {
+    const html = await read(file);
+    const doc = parseEmail(html);
+    return {
+      file,
+      html,
+      doc,
+      plain: await read(file.replace(/html$/, "txt")),
+      containers: findSections(doc),
+    };
+  }),
+);
+
+const NO_EDITS = new Map();
+const ORIGINAL = new Map();
+const VOID_TAGS = /^(?:area|base|br|col|hr|img|input|link|meta|source|wbr)$/i;
+
+const sectionsOf = (containers, layout = ORIGINAL) =>
+  containers.flatMap(({ items }) =>
+    items
+      .filter(({ kind }) => kind === "section")
+      .map(({ first }) => findSection(containers, layout, first)),
+  );
+const textsOf = (doc, { container, index }) => {
+  const { first, last } = container.items[index];
+  return doc.nodes
+    .slice(first, last + 1)
+    .flatMap((node) => node.texts.map((range) => readText(doc, range)));
+};
+
+// What Outlook reads, and what every other client reads.
+const forOutlook = (html) =>
+  html
+    .replace(/<!--\[if !mso\]>(?:<!-->| -->)[\s\S]*?<!--<!\[endif\]-->/g, "")
+    .replace(/<!--\[if [^\]]*\]>([\s\S]*?)<!\[endif\]-->/g, "$1");
+const withoutComments = (html) => html.replace(/<!--[\s\S]*?-->/g, "");
+
+const findUnbalanced = (html) => {
+  const open = [];
+  const tags = withoutComments(html)
+    .replace(/<(style|script|title|xml)\b[\s\S]*?<\/\1>/gi, "")
+    .matchAll(/<(\/?)([a-z][\w:-]*)(?:"[^"]*"|'[^']*'|[^"'>])*>/gi);
+  for (const [tag, slash, name] of tags) {
+    if (VOID_TAGS.test(name) || tag.endsWith("/>")) continue;
+    if (!slash) open.push(name);
+    else if (open.pop() !== name) return tag;
+  }
+  return open[0] ?? null;
+};
+
+// Every row must sit in a table, and every cell in a row, for every client.
+const assertValid = (html, message) => {
+  for (const view of [withoutComments(html), forOutlook(html)]) {
+    assert.equal(findUnbalanced(view), null, message);
+    assert.doesNotMatch(view, /<\/tr>\s*<td\b|<\/table>\s*<tr\b(?![\s\S]*<\/table>)/, message);
+  }
+};
+
+const actionsOf = (section) => ({
+  remove: removeSection(ORIGINAL, section),
+  duplicate: duplicateSection(ORIGINAL, section, 1),
+  up: moveSection(ORIGINAL, section, -1),
+  down: moveSection(ORIGINAL, section, 1),
+});
+
+test("every template has sections that follow each other without gaps", () => {
+  for (const { file, html, containers } of emails) {
+    assert.ok(sectionsOf(containers).length >= 3, file);
+    for (const { items, start, end } of containers) {
+      assert.equal(items[0].start, start, file);
+      assert.equal(items.at(-1).end, end, file);
+      items.slice(1).forEach((item, index) => {
+        assert.equal(item.start, items[index].end, file);
+      });
+    }
+    assert.equal(buildEmail(html, NO_EDITS, ORIGINAL), html, file);
+  }
+});
+
+test("every action on every section leaves a valid email", () => {
+  let count = 0;
+  for (const { file, html, doc, containers } of emails) {
+    assertValid(html, file);
+    for (const section of sectionsOf(containers)) {
+      const text = textsOf(doc, section).join(" ");
+      for (const [action, layout] of Object.entries(actionsOf(section))) {
+        if (!layout) continue;
+        count += 1;
+        const message = `${action} "${text.slice(0, 40)}" in ${file}`;
+        const next = buildEmail(html, NO_EDITS, layout);
+        assertValid(next, message);
+        assert.doesNotMatch(next, /data-edit/, message);
+        const difference = { remove: -1, duplicate: 1 }[action] ?? 0;
+        const size = section.container.items[section.index];
+        const separators = section.container.items.some(
+          ({ kind }) => kind === "separator",
+        );
+        if (!separators) {
+          assert.equal(
+            next.length - html.length,
+            difference * (size.end - size.start),
+            message,
+          );
+        }
+        assert.equal(countChanges(containers, layout, NO_EDITS), 1, message);
+      }
+    }
+  }
+  assert.ok(count > 1000, `${count} actions`);
+});
+
+test("moving a section back restores the exact file", () => {
+  for (const { file, html, containers } of emails) {
+    for (const section of sectionsOf(containers)) {
+      const down = moveSection(ORIGINAL, section, 1);
+      if (!down) continue;
+      const moved = findSection(containers, down, section.ref);
+      const back = moveSection(down, moved, -1);
+      assert.equal(back.size, 0, file);
+      assert.equal(buildEmail(html, NO_EDITS, back), html, file);
+    }
+  }
+});
+
+const SMALL = `<body><table><tr><td><h1>One</h1></td></tr><tr><td><p style="color: #111111">Two</p></td></tr><tr><td><a href="#" bgcolor="#eeeeee">Three</a></td></tr></table></body>`;
+const small = findSections(parseEmail(SMALL));
+const idOf = (text) =>
+  parseEmail(SMALL).nodes.find(({ start, end }) => SMALL.slice(end).startsWith(`${text}<`) && start).id;
+const at = (layout, ref) => findSection(small, layout, ref);
+const wordsOf = (html) => load(html)("td").toArray().map((cell) => load(html)(cell).text());
+
+test("edits stay on their section when it moves or others are removed", () => {
+  const [one, two, three] = ["One", "Two", "Three"].map(idOf);
+  const edits = new Map([
+    [`${two}:text0`, "Edited"],
+    [`${three}:href`, "https://acme.com"],
+  ]);
+  let layout = moveSection(ORIGINAL, at(ORIGINAL, two), -1);
+  assert.deepEqual(wordsOf(buildEmail(SMALL, edits, layout)), ["Edited", "One", "Three"]);
+  layout = removeSection(layout, at(layout, one));
+  const html = buildEmail(SMALL, edits, layout);
+  assert.deepEqual(wordsOf(html), ["Edited", "Three"]);
+  assert.match(html, /href="https:\/\/acme\.com"[^>]*>Three/);
+});
+
+test("a duplicate starts with the edits so far and then changes on its own", () => {
+  const two = idOf("Two");
+  const edits = new Map([[`${two}:text0`, "Edited"]]);
+  const section = at(ORIGINAL, two);
+  const layout = duplicateSection(ORIGINAL, section, 1);
+  copyEdits(edits, section, 1);
+  edits.set(`${two}~1:color`, "#ff0000");
+  edits.set(`${two}:text0`, "First");
+  assert.deepEqual(wordsOf(buildEmail(SMALL, edits, layout)), ["One", "First", "Edited", "Three"]);
+
+  const html = buildEmail(SMALL, edits, layout, { withIds: true });
+  const $ = load(html);
+  assert.equal($(`[data-edit-id="${two}"]`).css("color"), "#111111");
+  assert.equal($(`[data-edit-id="${two}~1"]`).css("color"), "#ff0000");
+  const ids = $("[data-edit-id]").toArray().map((item) => $(item).attr("data-edit-id"));
+  assert.equal(new Set(ids).size, ids.length);
+
+  const element = describeRef(parseEmail(SMALL), small, `${two}~1`, edits);
+  assert.equal(element.id, `${two}~1`);
+  assert.deepEqual(
+    element.fields.map(({ key, value }) => [key, value]),
+    [[`${two}~1:text0`, "Edited"], [`${two}~1:color`, "#ff0000"]],
+  );
+
+  // The first one can go while the duplicate stays.
+  const removed = removeSection(layout, at(layout, two));
+  assert.deepEqual(wordsOf(buildEmail(SMALL, edits, removed)), ["One", "Edited", "Three"]);
+  assert.equal(isPresent(small, removed, String(two)), false);
+  assert.equal(isPresent(small, removed, `${two}~1`), true);
+  // One removed, one duplicated, and two edits that are still in the email.
+  assert.equal(countChanges(small, removed, edits), 4);
+});
+
+test("a card's last section cannot be removed", () => {
+  let layout = ORIGINAL;
+  for (const text of ["One", "Two"]) {
+    layout = removeSection(layout, at(layout, idOf(text)));
+  }
+  assert.equal(removeSection(layout, at(layout, idOf("Three"))), null);
+  assert.equal(moveSection(ORIGINAL, at(ORIGINAL, idOf("One")), -1), null);
+  assert.equal(moveSection(ORIGINAL, at(ORIGINAL, idOf("Three")), 1), null);
+});
+
+test("lines between sections stay between sections", () => {
+  const html = `<body><h1>A</h1><hr><p>B</p><hr><p>C</p></body>`;
+  const containers = findSections(parseEmail(html));
+  const [a, b, c] = sectionsOf(containers);
+  const tags = (layout) =>
+    buildEmail(html, NO_EDITS, layout).replace(/<\/?(?:body|h1|p)>/g, "").replace(/<hr>/g, "-");
+  assert.equal(tags(moveSection(ORIGINAL, c, -1)), "A-C-B");
+  assert.equal(tags(removeSection(ORIGINAL, a)), "B-C");
+  assert.equal(tags(removeSection(ORIGINAL, b)), "A-C");
+  assert.equal(tags(removeSection(ORIGINAL, c)), "A-B");
+  assert.equal(tags(duplicateSection(ORIGINAL, b, 1)), "A-B-B-C");
+});
+
+test("Outlook's wrappers stay around whatever is moved between them", () => {
+  const wrap = (html) => `<!--[if mso]><table><tr><td><![endif]-->${html}<!--[if mso]></td></tr></table><![endif]-->`;
+  const html = (a, b) => `<body>${wrap(a)}${wrap(b)}</body>`;
+  const [a, b] = ["<p>A</p>", "<p>B</p>"];
+  const source = html(a, b);
+  const [first] = sectionsOf(findSections(parseEmail(source)));
+  assert.equal(buildEmail(source, NO_EDITS, moveSection(ORIGINAL, first, 1)), html(b, a));
+  assert.equal(buildEmail(source, NO_EDITS, removeSection(ORIGINAL, first)), html("", b));
+});
+
+test("an Outlook button keeps its own copy in a duplicate", async () => {
+  const html = await read("password-reset.html");
+  const doc = parseEmail(html);
+  const containers = findSections(doc);
+  const button = doc.nodes.find((node) => node.outlook);
+  const layout = duplicateSection(ORIGINAL, findSection(containers, ORIGINAL, button.id), 1);
+  const edited = buildEmail(html, new Map([[`${button.id}~1:text0`, "Second"]]), layout);
+  const copies = edited.match(/<v:roundrect[\s\S]*?<\/v:roundrect>/g);
+  assert.equal(copies.length, 2);
+  assert.doesNotMatch(copies[0], /Second/);
+  assert.match(copies[1], /Second/);
+});
+
+test("without section changes the plain text is the file with its edits", () => {
+  for (const { file, html, plain } of emails) {
+    assert.equal(buildPlainText(plain, html, NO_EDITS, ORIGINAL).text, plain, file);
+  }
+});
+
+const squash = (text) => text.replace(/\s+/g, " ").trim();
+
+test("each paragraph of the plain text belongs to one section", () => {
+  const shared = [];
+  for (const { file, doc, plain, containers } of emails) {
+    const { from, parts } = mapPlainText(plain, doc, containers);
+    const texts = [...parts.values()]
+      .filter(({ start }) => start !== null)
+      .map(({ start, end }) => plain.slice(start, end));
+    assert.equal(squash(texts.join(" ")), squash(plain.slice(from)), file);
+    if ([...parts.values()].some((part) => part.isShared && part.start !== null)) {
+      shared.push(file);
+    }
+  }
+  // Its plain text lists the location with the date and time.
+  assert.deepEqual(shared, ["appointment-reminder.html"]);
+});
+
+test("section changes reach the plain text of every template", () => {
+  for (const { file, html, doc, plain, containers } of emails) {
+    const { from, parts } = mapPlainText(plain, doc, containers);
+    for (const section of sectionsOf(containers)) {
+      const { first } = section.container.items[section.index];
+      const part = parts.get(first);
+      const { remove, duplicate, up } = actionsOf(section);
+      const key = `section:${first}`;
+      for (const [layout, missedKey] of [[remove, key], [duplicate, `${key}~1`]]) {
+        if (!layout) continue;
+        const { missed } = buildPlainText(plain, html, NO_EDITS, layout);
+        assert.equal(missed.has(missedKey), part.isShared, `${missedKey} in ${file}`);
+      }
+      if (part.isShared || part.start === null) continue;
+
+      const own = plain.slice(part.start, part.end);
+      const without = squash(plain.slice(from, part.start) + plain.slice(part.end));
+      const preview = squash(plain.slice(0, from));
+      const textOf = (layout) =>
+        squash(buildPlainText(plain, html, NO_EDITS, layout).text);
+      if (remove) assert.equal(textOf(remove), squash(`${preview} ${without}`), file);
+      assert.equal(
+        textOf(duplicate),
+        squash(`${plain.slice(0, part.end)} ${own} ${plain.slice(part.end)}`),
+        file,
+      );
+      if (up) {
+        const sort = (text) => squash(text).split(" ").sort();
+        assert.deepEqual(sort(textOf(up)), sort(plain), file);
+      }
+    }
+  }
+});
+
+test("the plain text follows moves, duplicates and their edits", () => {
+  const plain = "One\n\nTwo\n\nThree:\n[add URL]\n";
+  const two = idOf("Two");
+  const section = at(ORIGINAL, two);
+  const edits = new Map([[`${two}~1:text0`, "Again"]]);
+  let layout = duplicateSection(ORIGINAL, section, 1);
+  layout = moveSection(layout, at(layout, idOf("Three")), -1);
+  assert.deepEqual(buildPlainText(plain, SMALL, edits, layout), {
+    text: "One\n\nTwo\n\nThree:\n[add URL]\n\nAgain\n",
+    missed: new Set(),
+  });
+});
+
+test("a removed section stays in the plain text when its lines are shared", () => {
+  const html = `<body><h1>Your visit</h1><p>Main street office</p><p>Bye now</p></body>`;
+  const plain = "Your visit\nMain street office\n\nBye now\n";
+  const containers = findSections(parseEmail(html));
+  const [, place] = sectionsOf(containers);
+  const { text, missed } = buildPlainText(plain, html, NO_EDITS, removeSection(ORIGINAL, place));
+  assert.equal(text, plain);
+  assert.deepEqual([...missed], [`section:${place.ref}`]);
+});
+
+test("the edits of a removed section are not reported as missing", () => {
+  const two = idOf("Two");
+  const edits = new Map([[`${two}:text0`, "New"]]);
+  const plain = "One\n\nOther words\n\nThree\n";
+  assert.equal(buildPlainText(plain, SMALL, edits, ORIGINAL).missed.size, 1);
+  const layout = removeSection(ORIGINAL, at(ORIGINAL, two));
+  assert.equal(buildPlainText(plain, SMALL, edits, layout).missed.has(`${two}:text0`), false);
+});
+
+test("an email in its original order is built as before", () => {
+  const { html } = emails[0];
+  const edits = new Map([["14:text0", "New"]]);
+  assert.equal(buildEmail(html, edits, ORIGINAL), applyEdits(html, edits));
+});
