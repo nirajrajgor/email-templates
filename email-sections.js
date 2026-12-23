@@ -192,7 +192,7 @@ export const moveSection = (layout, { container, at }, step) => {
   return withOrder(layout, container, order);
 };
 
-export const removeSection = (layout, { container, at }) => {
+export const removeSection = (layout, { container, at, copy }) => {
   const order = [...orderOf(container, layout)];
   const isSeparator = (entry) => kindAt(container, entry) === "separator";
   // An empty table can still take up space, so its last section stays.
@@ -201,8 +201,10 @@ export const removeSection = (layout, { container, at }) => {
   }
   const [before, after] = [order[at - 1], order[at + 1]];
   order.splice(at, 1);
-  // Leaves no double line, and none at the start or end.
-  if (isSeparator(before) && (isSeparator(after) || !after)) {
+  // Leaves no double line, and none at the start or end. A duplicate also takes
+  // the line that came with it.
+  const isOwnLine = copy > 0 && before?.copy === copy;
+  if (isSeparator(before) && (isOwnLine || isSeparator(after) || !after)) {
     order.splice(at - 1, 1);
   } else if (isSeparator(after) && !before) {
     order.splice(at, 1);

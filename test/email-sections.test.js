@@ -250,6 +250,17 @@ test("a duplicated line keeps its color and can be edited on its own", async () 
   assert.equal(countChanges(containers, second, edits), 5);
 });
 
+test("removing a duplicate gives back the exact file", () => {
+  for (const { file, html, containers } of emails) {
+    for (const section of sectionsOf(containers)) {
+      const layout = duplicateSection(ORIGINAL, section, 1);
+      const copy = findSection(containers, layout, `${section.ref}~1`);
+      const back = removeSection(layout, copy);
+      assert.equal(buildEmail(html, NO_EDITS, back), html, `${section.ref} in ${file}`);
+    }
+  }
+});
+
 test("Outlook's wrappers stay around whatever is moved between them", () => {
   const wrap = (html) => `<!--[if mso]><table><tr><td><![endif]-->${html}<!--[if mso]></td></tr></table><![endif]-->`;
   const html = (a, b) => `<body>${wrap(a)}${wrap(b)}</body>`;
