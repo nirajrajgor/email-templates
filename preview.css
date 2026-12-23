@@ -51,6 +51,28 @@ body {
   z-index: 10;
 }
 
+/* A long email has many Tab stops between the toolbar and the panel. */
+.skip-link {
+  background: var(--surface);
+  border-radius: 8px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  left: 16px;
+  padding: 10px 14px;
+  position: absolute;
+  top: calc(var(--bar-height) + 12px);
+  z-index: 5;
+}
+
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+}
+
+.skip-link:focus-visible {
+  outline: 3px solid var(--accent);
+}
+
 .toolbar-left {
   align-items: center;
   color: #475467;

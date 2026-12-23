@@ -25,7 +25,7 @@ Browse templates for transactional, ecommerce, authentication, and marketing ema
 
 ## Customize to Your Brand
 
-Open a template preview. The main heading is selected first. Click anything else in the email to select it. The panel shows what you can change for that element: its text, link, colors or image. Set the brand color once to recolor the whole email. Inbox preview is the hidden line that an inbox shows after the subject. An element you color yourself keeps its own color. Undo reverses one change, and Reset all returns the original email. You can undo a reset until your next change.
+Open a template preview. The main heading is selected first. Click anything else in the email to select it. With a keyboard, press Tab to move through the email, Enter to edit an element, and Escape to go back to it. The panel shows what you can change for that element: its text, link, colors or image. Set the brand color once to recolor the whole email. Inbox preview is the hidden line that an inbox shows after the subject. An element you color yourself keeps its own color. Undo reverses one change, and Reset all returns the original email. You can undo a reset until your next change.
 
 When you are finished, download or copy the HTML at the bottom of the panel. You can copy the plain text there too. Edits are not saved, so export before you leave the page.
 
