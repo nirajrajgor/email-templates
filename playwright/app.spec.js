@@ -213,6 +213,39 @@ test("clicking a button edits it in the email, for Outlook and in the plain text
   );
 });
 
+test("a reset can be undone until the next change", async ({ page }) => {
+  await page.goto("preview.html?template=gift-decor");
+  const summary = page.locator("#change-summary");
+  const text = page.getByLabel("Text", { exact: true });
+  const brand = page.getByLabel("Brand color hex value");
+  const accent = page.getByLabel("Accent color hex value");
+  const original = await brand.inputValue();
+  await text.fill("Hello");
+  await page.getByLabel("Inbox preview", { exact: true }).fill("New line");
+  await brand.fill("#123456");
+  await accent.fill("#7c3aed");
+  await expect.poll(() => readDownload(page)).toContain("#7c3aed");
+  const edited = await readDownload(page);
+
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await expect(summary).toContainText("4 changes removed");
+  await expect(brand).toHaveValue(original);
+  await expect.poll(() => readDownload(page)).not.toContain("#7c3aed");
+
+  // Selecting something is not a change.
+  await page.locator("#preview-stage").click({ position: { x: 4, y: 200 } });
+  await page.getByRole("button", { name: "Undo reset" }).click();
+  await expect(summary).toContainText("4 changes included");
+  await expect(brand).toHaveValue("#123456");
+  await expect(accent).toHaveValue("#7c3aed");
+  await expect.poll(() => readDownload(page)).toBe(edited);
+
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await brand.fill("#654321");
+  await expect(summary).toContainText("1 change included");
+  await expect(page.getByRole("button", { name: "Undo reset" })).toBeHidden();
+});
+
 test("a deleted text can be clicked and restored", async ({ page }) => {
   await page.goto("preview.html?template=weekly-report");
   const email = page.frameLocator("#template-frame");
@@ -300,7 +333,7 @@ test("the page opens on the main heading, and changes can be undone", async ({
   await brand.fill("#123456");
   await expect(summary).toContainText("2 changes included");
   await page.getByRole("button", { name: "Reset all" }).click();
-  await expect(summary).toBeHidden();
+  await expect(summary).toContainText("2 changes removed");
   await expect(brand).toHaveValue("#0f6b4f");
   await expect(page.getByLabel("Text color hex value")).toHaveValue("#14181f");
   const original = await page.evaluate(() =>

@@ -224,14 +224,14 @@ export const initCustomizer = ({
       value: color.from,
       onInput: setColor,
     });
-    color.restore = () => {
-      input.setValue(color.from);
-      setColor(color.from);
+    color.set = (value) => {
+      input.setValue(value);
+      setColor(value);
     };
     const { head, undo } = createFieldHead({
       label: color.label,
       onUndo: ({ isKeyboard }) => {
-        color.restore();
+        color.set(color.from);
         if (isKeyboard) input.focus();
       },
     });
@@ -244,6 +244,11 @@ export const initCustomizer = ({
   container.hidden = false;
 
   return {
-    reset: () => colors.filter(isChanged).forEach(({ restore }) => restore()),
+    // Returns a function that brings the colors back.
+    reset: () => {
+      const changed = colors.filter(isChanged).map(({ set, from, to }) => ({ set, from, to }));
+      changed.forEach(({ set, from }) => set(from));
+      return () => changed.forEach(({ set, to }) => set(to));
+    },
   };
 };

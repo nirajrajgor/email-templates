@@ -265,6 +265,7 @@ const copyHtmlMenuItem = document.getElementById("copy-html-menu-item");
 const copyTextMenuItem = document.getElementById("copy-text-menu-item");
 const changeSummary = document.getElementById("change-summary");
 const changeCountLabel = document.getElementById("change-count");
+const resetButton = document.getElementById("reset-all");
 const copyNote = document.getElementById("copy-note");
 const overflowWarning = document.getElementById("overflow-warning");
 const darkMenu = document.getElementById("dark-menu");
@@ -685,16 +686,23 @@ let customizer = null;
 let brandChangeCount = 0;
 const pluralize = (count) => `${count} ${count === 1 ? "change" : "changes"}`;
 
+// Set by "Reset all" until the next change, so the reset can be undone.
+let lastReset = null;
+
 const syncChangeSummary = () => {
-  const count = edits.size + brandChangeCount;
+  const count = lastReset?.count ?? edits.size + brandChangeCount;
   changeSummary.hidden = count === 0;
-  changeCountLabel.textContent = count ? `${pluralize(count)} included` : "";
+  changeCountLabel.textContent = count
+    ? `${pluralize(count)} ${lastReset ? "removed" : "included"}`
+    : "";
+  resetButton.textContent = lastReset ? "Undo reset" : "Reset all";
   copyNote.hidden = true;
 };
 
 // Redraw once after a burst of picker or keyboard input.
 let updateTimer;
 const updateSoon = () => {
+  lastReset = null;
   syncChangeSummary();
   clearTimeout(updateTimer);
   updateTimer = setTimeout(() => {
@@ -710,11 +718,27 @@ const elementPanel = initElementPanel({
   onSelect: closeDropdowns,
 });
 
-document.getElementById("reset-all").addEventListener("click", () => {
+const resetAll = () => {
+  const count = edits.size + brandChangeCount;
+  const previousEdits = [...edits];
   edits.clear();
-  customizer?.reset();
+  const restoreColors = customizer?.reset();
   elementPanel.refresh();
   updateSoon();
+
+  const undo = () => {
+    previousEdits.forEach(([key, value]) => edits.set(key, value));
+    restoreColors?.();
+    elementPanel.refresh();
+    updateSoon();
+  };
+  lastReset = { count, undo };
+  syncChangeSummary();
+};
+
+resetButton.addEventListener("click", () => {
+  if (lastReset) lastReset.undo();
+  else resetAll();
 });
 
 // Clicking beside the email clears the outline, for a clean look at the email.
