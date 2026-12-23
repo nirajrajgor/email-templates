@@ -2,8 +2,10 @@
 
 import {
   clamp01,
+  COLOR_TOKEN_RE,
   hexToRgba,
   hslToRgb,
+  parseColorToken,
   rgbToHex,
   rgbToHsl,
 } from "./color.js";
@@ -47,22 +49,10 @@ const remapHsl = (hsl, from, to) => {
   return { h, s, l };
 };
 
-const HEX_TOKEN =
-  "#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{4}|[0-9a-f]{3})(?![0-9a-f])";
-const RGB_TOKEN =
-  "rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*(?:,\\s*(?:\\d*\\.)?\\d+\\s*)?\\)";
-const COLOR_TOKEN_RE = new RegExp(`${HEX_TOKEN}|${RGB_TOKEN}`, "gi");
-
 // Limit replacements to style, SVG, and Outlook VML contexts so hex-like text
 // such as order numbers is never modified.
 const STYLE_CONTEXT_RE =
   /<style\b[\s\S]*?<\/style>|\b(?:style|bgcolor|color|fillcolor|strokecolor|fill|stroke)\s*=\s*(?:"[^"]*"|'[^']*')/gi;
-
-const parseColorToken = (token) => {
-  if (token.startsWith("#")) return hexToRgba(token);
-  const numbers = token.match(/[\d.]+/g).map(Number);
-  return { r: numbers[0], g: numbers[1], b: numbers[2], a: numbers[3] ?? 1 };
-};
 
 const rgbKey = ({ r, g, b }) => `${r},${g},${b}`;
 

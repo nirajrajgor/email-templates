@@ -16,6 +16,18 @@ export const hexToRgba = (hex) => {
   };
 };
 
+const HEX_TOKEN =
+  "#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{4}|[0-9a-f]{3})(?![0-9a-f])";
+const RGB_TOKEN =
+  "rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*(?:,\\s*(?:\\d*\\.)?\\d+\\s*)?\\)";
+export const COLOR_TOKEN_RE = new RegExp(`${HEX_TOKEN}|${RGB_TOKEN}`, "gi");
+
+export const parseColorToken = (token) => {
+  if (token.startsWith("#")) return hexToRgba(token);
+  const numbers = token.match(/[\d.]+/g).map(Number);
+  return { r: numbers[0], g: numbers[1], b: numbers[2], a: numbers[3] ?? 1 };
+};
+
 export const rgbToHex = ({ r, g, b }) =>
   "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
 
