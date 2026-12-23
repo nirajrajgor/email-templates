@@ -70,6 +70,7 @@ const isOpenKey = ({ key, ctrlKey, metaKey, altKey }) =>
 export const initElementPanel = ({ edits, onChange, onSelect }) => {
   const emailSettings = document.getElementById("email-settings");
   const inboxPreview = document.getElementById("inbox-preview");
+  const frame = document.getElementById("template-frame");
   const panel = document.getElementById("element-panel");
   const scroller = document.getElementById("rail-body");
   const rail = document.getElementById("customize-panel");
@@ -225,7 +226,10 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
   panel.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !selected) return;
     setOpen(false);
-    // Deselecting removes the field that has the focus.
+    // Deselecting removes the field that has the focus. While the email is being
+    // redrawn only the frame can take it, and attach passes it on.
+    focusedId = selected.id;
+    frame.focus();
     findMarked(selected.id)?.focus();
     deselect();
   });
@@ -243,8 +247,10 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
     // On a short panel the brand colors can push the fields out of view.
     scroller.scrollTop = panel.offsetTop;
     if (!isKeyboard) return;
-    // Scrolling to a long text would hide its label and first lines.
-    fieldList.querySelector("label")?.control?.focus({ preventScroll: true });
+    const label = fieldList.querySelector("label");
+    label?.control?.focus();
+    // Focusing scrolls to the end of a long text, past its label and first lines.
+    label?.scrollIntoView({ block: "nearest" });
   };
 
   // Everything a click can pick becomes a Tab stop, in the order of the email.
@@ -313,7 +319,6 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
 
       addTabStops(doc);
       // A redraw right after leaving the panel would drop the focus.
-      const frame = doc.defaultView.frameElement;
       if (focusedId !== null && document.activeElement === frame) {
         findMarked(focusedId)?.focus({ preventScroll: true });
       }

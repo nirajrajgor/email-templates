@@ -353,7 +353,45 @@ test("opening a long text by keyboard shows the start of it", async ({ page }) =
   await page.frameLocator("#template-frame").getByText(/^\s*Coldplayyy is a British/).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Text", { exact: true })).toBeFocused();
-  await expect(page.locator("#element-title")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#element-fields label").first()).toBeInViewport({ ratio: 0.9 });
+});
+
+test("the field opened by keyboard is in view on a short screen", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("preview.html?template=weekly-report");
+  const heading = page.frameLocator("#template-frame").locator("h1");
+  await expect(heading).toHaveAttribute("tabindex", "0");
+  await heading.focus();
+  await page.keyboard.press("Enter");
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(text).toBeFocused();
+  // The panel is shorter than the label and the field together.
+  await expect(text).toBeInViewport({ ratio: 0.8 });
+});
+
+test("Escape returns the focus while the email is being redrawn", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const heading = page.frameLocator("#template-frame").locator("h1");
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(heading).toHaveAttribute("tabindex", "0");
+  await heading.focus();
+  await page.keyboard.press("Enter");
+  await expect(text).toBeFocused();
+
+  // Leaves the field at the moment the redraw replaces the email.
+  await text.evaluate((field) => {
+    new MutationObserver((_, observer) => {
+      observer.disconnect();
+      setTimeout(() =>
+        field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+      );
+    }).observe(document.getElementById("template-frame"), {
+      attributeFilter: ["srcdoc"],
+    });
+  });
+  await text.fill("Redrawn");
+  await expect(heading).toHaveText("Redrawn");
+  await expect(heading).toBeFocused();
 });
 
 test("the skip link moves past the email", async ({ page }) => {
