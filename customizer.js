@@ -215,6 +215,8 @@ export const initCustomizer = ({
 
   colors.forEach((color) => {
     const setColor = (value) => {
+      // Typing the same color again is not a change, so a reset can still be undone.
+      if (value.toLowerCase() === color.to.toLowerCase()) return;
       color.to = value;
       undo.hidden = !isChanged(color);
       applyTheme();

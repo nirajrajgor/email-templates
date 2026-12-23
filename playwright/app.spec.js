@@ -232,7 +232,8 @@ test("a reset can be undone until the next change", async ({ page }) => {
   await expect(brand).toHaveValue(original);
   await expect.poll(() => readDownload(page)).not.toContain("#7c3aed");
 
-  // Selecting something is not a change.
+  // Selecting something is not a change, nor is typing the same color again.
+  await brand.fill(original.toUpperCase());
   await page.locator("#preview-stage").click({ position: { x: 4, y: 200 } });
   await page.getByRole("button", { name: "Undo reset" }).click();
   await expect(summary).toContainText("4 changes included");
