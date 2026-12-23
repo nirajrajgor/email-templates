@@ -284,6 +284,25 @@ test("the page opens on the main heading, and changes can be undone", async ({
   await expect(page.getByText("Click anything in the email to edit it.")).toBeVisible();
 });
 
+test("the inbox preview is editable whatever is selected", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const field = page.getByLabel("Inbox preview", { exact: true });
+  await expect(field).toHaveValue(/^312 signups, .* need a look\.$/);
+  await field.fill("450 signups\nthis week");
+  await expect(page.locator("#change-summary")).toContainText("1 change included");
+
+  await page.frameLocator("#template-frame").getByText("Top pages").click();
+  await expect(field).toHaveValue(/^450 signups/);
+  await expect
+    .poll(() => readDownload(page))
+    .toMatch(/>\s*450 signups this week\s*&zwnj;&nbsp;/);
+  expect(await readDownload(page)).not.toContain("312 signups");
+
+  await page.getByRole("button", { name: "Undo inbox preview" }).click();
+  await expect(field).toHaveValue(/^312 signups/);
+  await expect(page.locator("#change-summary")).toBeHidden();
+});
+
 test("download and copy stay in reach on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("preview.html?template=better-auth-change-email");

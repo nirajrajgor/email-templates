@@ -1,7 +1,12 @@
 // Lets people click an element in the preview and edit it in the side panel.
 
 import { createColorInput, createFieldHead } from "./customizer.js";
-import { describeElement, findMainElement, parseEmail } from "./email-edits.js";
+import {
+  describeElement,
+  describeInboxPreview,
+  findMainElement,
+  parseEmail,
+} from "./email-edits.js";
 
 // Without the pointer cursor, Safari on iPhone ignores taps on plain text.
 const HIGHLIGHT_CSS = `
@@ -29,6 +34,8 @@ const createLineInput = ({ source, value, kind, onInput }) => {
 };
 
 export const initElementPanel = ({ edits, onChange, onSelect }) => {
+  const emailSettings = document.getElementById("email-settings");
+  const inboxPreview = document.getElementById("inbox-preview");
   const panel = document.getElementById("element-panel");
   const scroller = document.getElementById("rail-body");
   const title = document.getElementById("element-title");
@@ -39,6 +46,7 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
   let frameDocument = null;
   let selected = null;
   let missed = new Set();
+  let inboxPreviewKey = null;
   const controls = new Map();
 
   const mark = (attribute, id) => {
@@ -85,7 +93,11 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
     wrapper.className = "field";
     wrapper.append(head);
 
-    const onInput = (value) => setEdit(field, value);
+    const onInput = (value) =>
+      setEdit(
+        field,
+        field.key === inboxPreviewKey ? value.replace(/\s*\n\s*/g, " ") : value,
+      );
     let input;
     if (field.kind === "color") {
       const color = createColorInput({ ...field, onInput });
@@ -105,9 +117,18 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
     return wrapper;
   };
 
+  const renderInboxPreview = () => {
+    const field = describeInboxPreview(source, edits);
+    inboxPreviewKey = field?.key ?? null;
+    inboxPreview.replaceChildren(...(field ? [renderField(field)] : []));
+    emailSettings.hidden = false;
+  };
+
   const select = (element) => {
     selected = element;
-    controls.clear();
+    controls.forEach((_, key) => {
+      if (key !== inboxPreviewKey) controls.delete(key);
+    });
     panel.hidden = false;
     title.hidden = !selected;
     // Writing the same title again would make a screen reader repeat it.
@@ -123,6 +144,8 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
 
   // Shows the current values after an undo or a brand color changed them.
   const refresh = () => {
+    renderInboxPreview();
+    syncFields();
     if (selected) select(describeElement(source, selected.id, edits));
   };
 

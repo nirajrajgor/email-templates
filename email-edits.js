@@ -60,6 +60,10 @@ const encodeContent = (text) => encodeText(text).replace(/\r?\n/g, "<br />");
 const collapse = (text) => text.replace(/[ \t\r\n]+/g, " ").trim();
 const isBlank = (raw) => !/[^\s\u200c]/.test(decodeEntities(raw));
 
+// Invisible padding after the inbox preview line. It stops an inbox from
+// showing the email's first words there, so it stays when the line is edited.
+const PADDING_RE = /(?:\s|&nbsp;|&zwnj;)+$/;
+
 export const parseEmail = (html) => {
   const nodes = [];
   const stack = [];
@@ -71,7 +75,8 @@ export const parseEmail = (html) => {
     const raw = html.slice(from, to);
     if (!isBody || !stack.length || isBlank(raw)) return;
     const start = from + raw.search(/\S/);
-    stack.at(-1).texts.push({ start, end: start + raw.trim().length });
+    const textEnd = from + raw.replace(PADDING_RE, "").length;
+    stack.at(-1).texts.push({ start, end: textEnd });
     outlook = null;
   };
 
@@ -338,6 +343,28 @@ export const findMainElement = (doc) => {
   return elements.find(({ label }) => label === "Heading") ?? elements[0] ?? null;
 };
 
+const findInboxPreview = (doc) =>
+  doc.nodes.find(
+    (node) => node.isBody && node.texts.length && isHidden(doc, node),
+  ) ?? null;
+
+// The hidden line that an inbox shows after the subject. Nobody can click it,
+// so the panel always offers it.
+export const describeInboxPreview = (doc, edits = new Map()) => {
+  const node = findInboxPreview(doc);
+  if (!node) return null;
+  const key = `${node.id}:text0`;
+  const source = readText(doc, node.texts[0]);
+  return {
+    key,
+    kind: "text",
+    label: "Inbox preview",
+    source,
+    value: edits.get(key) ?? source,
+    note: "Shown after the subject in an inbox. Not visible in the email.",
+  };
+};
+
 const editOutlookCopy = (copy, property, value) => {
   if (property === "href") {
     return copy.replace(/<v:roundrect(?:"[^"]*"|[^">])*>/, (tag) =>
@@ -490,9 +517,27 @@ const locateLink = (plainText, text) => {
   };
 };
 
+// Most plain-text files open with the inbox preview as their whole first line.
+const locateInboxPreview = (plainText, text) => {
+  const start = plainText.search(/\S/);
+  const line = plainText.slice(start).split(/\r?\n/, 1)[0].trimEnd();
+  return text && collapse(line) === text
+    ? { start, end: start + line.length }
+    : null;
+};
+
 export const applyPlainTextEdits = (plainText, html, edits) => {
   if (!edits.size) return { text: plainText, missed: new Set() };
   const doc = parseEmail(html);
+  const inboxPreview = findInboxPreview(doc);
+  const firstLine =
+    inboxPreview &&
+    locateInboxPreview(plainText, readText(doc, inboxPreview.texts[0]));
+  // That line changes only with the inbox preview, as it does in the HTML, so
+  // the other edits search below it.
+  const below = firstLine
+    ? " ".repeat(firstLine.end) + plainText.slice(firstLine.end)
+    : plainText;
   const allTexts = doc.nodes.flatMap((node) =>
     node.texts.map((range) => readText(doc, range)),
   );
@@ -509,11 +554,18 @@ export const applyPlainTextEdits = (plainText, html, edits) => {
     const node = doc.nodes[id];
     const texts = node.texts.map((range) => readText(doc, range));
     const text = isText ? texts[Number(property.slice(4))] : texts.join(" ");
+
+    // A file without the line has nothing to miss.
+    if (node === inboxPreview) {
+      if (firstLine) changes.push({ ...firstLine, value });
+      return;
+    }
+
     let range = null;
     if (text && !isRepeated(text)) {
-      const link = node.tag === "a" ? locateLink(plainText, text) : null;
+      const link = node.tag === "a" ? locateLink(below, text) : null;
       range = isText
-        ? (link?.label ?? locateText(plainText, text))
+        ? (link?.label ?? locateText(below, text))
         : link?.target;
     }
 

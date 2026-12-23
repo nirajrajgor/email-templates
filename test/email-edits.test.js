@@ -9,6 +9,7 @@ import {
   applyPlainTextEdits,
   decodeEntities,
   describeElement,
+  describeInboxPreview,
   findMainElement,
   parseEmail,
 } from "../email-edits.js";
@@ -161,6 +162,54 @@ test("a border follows the background only when it had the same color", () => {
   ]) {
     assert.equal(recolor(style), style);
   }
+});
+
+test("the inbox preview can be edited without losing its padding", () => {
+  for (const [file, html] of emails) {
+    const field = describeInboxPreview(parseEmail(html));
+    assert.ok(field.source, file);
+    assert.doesNotMatch(field.source, /[\u200c\u00a0\n]/, file);
+    const edited = applyEdits(html, new Map([[field.key, "New line"]]));
+    const count = (text) => text.split("&zwnj;").length;
+    assert.equal(count(edited), count(html), file);
+    assert.equal(describeInboxPreview(parseEmail(edited)).source, "New line", file);
+  }
+  assert.equal(describeInboxPreview(parseEmail("<body><p>Hi</p></body>")), null);
+});
+
+test("the inbox preview changes only the first line of the plain text", () => {
+  const html = `<body><div style="display: none">Your code</div><p>Hello</p></body>`;
+  const edit = (plain) =>
+    applyPlainTextEdits(plain, html, new Map([["1:text0", "Hi there"]]));
+  assert.deepEqual(edit("Your code\n\nHello\n"), {
+    text: "Hi there\n\nHello\n",
+    missed: new Set(),
+  });
+  assert.equal(edit("Your code\n\nYour code\n").text, "Hi there\n\nYour code\n");
+  for (const other of [
+    "Hello\nYour code\n",
+    "Your code expires soon\n",
+    "Your\n\ncode\n",
+    "",
+  ]) {
+    assert.deepEqual(edit(other), { text: other, missed: new Set() });
+  }
+});
+
+test("other edits never change the inbox preview in the plain text", () => {
+  const html = `<body><div style="display: none">Visa for $5</div><b>Visa</b><i>$5</i></body>`;
+  const plain = "Visa for $5\n\nTotal: $5\n";
+  const edits = [["1:text0", "Update now."], ["2:text0", "Amex"], ["3:text0", "$9"]];
+  for (const order of [edits, edits.toReversed()]) {
+    assert.deepEqual(applyPlainTextEdits(plain, html, new Map(order)), {
+      text: "Update now.\n\nTotal: $9\n",
+      missed: new Set(["2:text0"]),
+    });
+  }
+  assert.deepEqual(applyPlainTextEdits(plain, html, new Map([edits[1]])), {
+    text: plain,
+    missed: new Set(["2:text0"]),
+  });
 });
 
 test("an edit touches nothing else in the file", () => {
