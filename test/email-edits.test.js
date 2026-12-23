@@ -222,6 +222,21 @@ test("an edit touches nothing else in the file", () => {
   );
 });
 
+test("only an element without text left is marked as empty in the preview", () => {
+  const html = `<body><div style="display: none">Line</div><h1>Hi</h1><p>One<br>Two</p><p>Dear <b>Sam</b></p></body>`;
+  const empty = (...keys) => {
+    const edits = new Map(keys.map((key) => [key, " "]));
+    assert.doesNotMatch(applyEdits(html, edits), /data-edit/);
+    const $ = load(applyEdits(html, edits, { withIds: true }));
+    return $("[data-edit-empty]").toArray().map(({ name }) => name);
+  };
+  assert.deepEqual(empty("2:text0"), ["h1"]);
+  assert.deepEqual(empty("3:text0"), []);
+  assert.deepEqual(empty("3:text0", "3:text1"), ["p"]);
+  assert.deepEqual(empty("5:text0"), []);
+  assert.deepEqual(empty("1:text0"), []);
+});
+
 test("a quote in a link cannot end the attribute", () => {
   const html = `<body><a href='#'>Go</a></body>`;
   const { id } = findByText(html, "Go");

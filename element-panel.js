@@ -12,6 +12,8 @@ import {
 // Without the pointer cursor, Safari on iPhone ignores taps on plain text.
 const HIGHLIGHT_CSS = `
   [data-edit-id] { cursor: pointer; }
+  [data-edit-empty] { outline: 1px dashed #98a2b3; outline-offset: 2px; }
+  [data-edit-empty]::after { content: "Empty text"; font: 500 13px/1.4 Arial, sans-serif; opacity: 0.7; }
   [data-edit-hover] { outline: 1px solid #2563eb; outline-offset: 2px; }
   [data-edit-selected] { outline: 2px solid #2563eb; outline-offset: 2px; scroll-margin: 16px; }
 `;

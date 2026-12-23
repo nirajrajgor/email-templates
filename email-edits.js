@@ -421,8 +421,13 @@ const splitKey = (key) => {
   return [Number(id), property];
 };
 
+const isEmptied = (doc, node, edits) =>
+  node.texts.length > 0 &&
+  node.texts.every((_, index) => edits.get(`${node.id}:text${index}`)?.trim() === "") &&
+  countContent(doc, node) === node.texts.length;
+
 // withIds marks each element for the preview, so a click can be traced back to
-// the source. Copied and downloaded HTML never carries the marks.
+// the source, and an element without text left so it stays clickable. Copied and downloaded HTML never carries the marks.
 export const applyEdits = (html, edits, { withIds = false } = {}) => {
   if (!edits.size && !withIds) return html;
   const doc = parseEmail(html);
@@ -481,6 +486,11 @@ export const applyEdits = (html, edits, { withIds = false } = {}) => {
       .filter((node) => node.isBody)
       .forEach((node) =>
         editTag(node, (tag) => setAttribute(tag, "data-edit-id", node.id)),
+      );
+    nodes
+      .filter((node) => isEmptied(doc, node, edits))
+      .forEach((node) =>
+        editTag(node, (tag) => setAttribute(tag, "data-edit-empty", "")),
       );
   }
 

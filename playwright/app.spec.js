@@ -213,6 +213,22 @@ test("clicking a button edits it in the email, for Outlook and in the plain text
   );
 });
 
+test("a deleted text can be clicked and restored", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const email = page.frameLocator("#template-frame");
+  const text = page.getByLabel("Text", { exact: true });
+  await text.fill("");
+  await expect.poll(() => readDownload(page)).toMatch(/<h1[^>]*>\s*<\/h1>/);
+  expect(await readDownload(page)).not.toContain("data-edit");
+
+  await email.getByText("Top pages").click();
+  await expect(text).toHaveValue("Top pages");
+  await email.locator("h1").click();
+  await expect(text).toHaveValue("");
+  await page.getByRole("button", { name: "Undo text", exact: true }).click();
+  await expect(email.locator("h1")).toHaveText("8,420 visitors, up 12%");
+});
+
 test("a link without https:// gets a warning", async ({ page }) => {
   await page.goto("preview.html?template=weekly-report");
   await page.frameLocator("#template-frame").getByText("Open dashboard").click();
