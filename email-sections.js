@@ -199,17 +199,32 @@ export const removeSection = (layout, { container, at, copy }) => {
   if (order.filter((entry) => isMovable(kindAt(container, entry))).length < 2) {
     return null;
   }
-  const [before, after] = [order[at - 1], order[at + 1]];
-  order.splice(at, 1);
-  // Leaves no double line, and none at the start or end. A duplicate also takes
-  // the line that came with it.
-  const isOwnLine = copy > 0 && before?.copy === copy;
-  if (isSeparator(before) && (isOwnLine || isSeparator(after) || !after)) {
-    order.splice(at - 1, 1);
-  } else if (isSeparator(after) && !before) {
-    order.splice(at, 1);
+  // A duplicate goes with the line it came with. If they were moved apart, the
+  // sections between them close up, so every other line stays where it was.
+  const ownLineAt = order.findIndex(
+    (entry) => copy > 0 && entry.copy === copy && isSeparator(entry),
+  );
+  if (ownLineAt >= 0) {
+    const step = Math.sign(ownLineAt - at);
+    let gap = at;
+    for (let from = at + step; from !== ownLineAt; from += step) {
+      if (!isMovable(kindAt(container, order[from]))) continue;
+      order[gap] = order[from];
+      gap = from;
+    }
+    const kept = order.filter((_, index) => index !== gap && index !== ownLineAt);
+    return withOrder(layout, container, kept);
   }
-  return withOrder(layout, container, order);
+  // Otherwise leaves no double line, and none at the start or end.
+  const [before, removed, after] = [order[at - 1], order[at], order[at + 1]];
+  const lines = [before, after].filter(isSeparator);
+  const isBetween = lines.length === 1 && before && after;
+  const extraLine = isBetween ? null : (lines.find((line) => line.copy) ?? lines[0]);
+  return withOrder(
+    layout,
+    container,
+    order.filter((entry) => entry !== removed && entry !== extraLine),
+  );
 };
 
 // A duplicate brings the line or gap next to its section along.

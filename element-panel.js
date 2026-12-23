@@ -114,6 +114,8 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   let needsReveal = false;
   // The element that has the keyboard focus in the email, or had it last.
   let focusedRef = null;
+  // Where Enter or Space went down in the email. A release alone opens nothing.
+  let pressed = null;
   let missed = new Set();
   let inboxPreviewKey = null;
   const controls = new Map();
@@ -240,6 +242,11 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     setLayout(last.layout, last.target, "Section change undone.");
     if (isKeyboard && sectionHead.undo.hidden) actionButton("duplicate").focus();
   };
+
+  // Holding Enter would press the button again, or the one that gets the focus.
+  sectionControls.addEventListener("keydown", (event) => {
+    if (event.repeat && isOpenKey(event)) event.preventDefault();
+  });
 
   sectionButtons.addEventListener("click", (event) => {
     const button = event.target.closest("[data-section-action]");
@@ -450,11 +457,14 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
       doc.addEventListener("keydown", (event) => {
         if (event.key === "Escape") deselect();
         // Enter would also click a link, and Space would scroll the page.
-        if (isOpenKey(event)) event.preventDefault();
+        if (!isOpenKey(event)) return;
+        event.preventDefault();
+        pressed = event.target;
       });
       // Opening on the key press would let a held key repeat into the field.
       doc.addEventListener("keyup", (event) => {
-        const ref = isOpenKey(event) ? findRef(event.target) : null;
+        const isPress = isOpenKey(event) && event.target === pressed;
+        const ref = isPress ? findRef(event.target) : null;
         if (!ref) return;
         onSelect();
         openElement(ref, { isKeyboard: true });

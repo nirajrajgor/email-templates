@@ -649,6 +649,30 @@ test("section buttons work from the keyboard and stop at the ends", async ({
   await expect(email.getByText("#6200600")).toHaveCount(1);
 });
 
+test("a held key presses a section button once", async ({ page }) => {
+  await page.goto("preview.html?template=order-cancelled");
+  const headings = page.frameLocator("#template-frame").locator("h1");
+  await headings.click();
+  await page.getByRole("button", { name: "Remove", exact: true }).focus();
+  for (let press = 0; press < 4; press += 1) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(headings).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Undo remove section" })).toBeFocused();
+});
+
+test("a key released on an element opens it only when it was pressed there", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=weekly-report");
+  const heading = page.frameLocator("#template-frame").locator("h1");
+  await expect(heading).toHaveAttribute("tabindex", "0");
+  await heading.focus();
+  await heading.dispatchEvent("keyup", { key: "Enter" });
+  await expect(heading).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Text", { exact: true })).toBeFocused();
+});
+
 test("Tab follows the order of the page, also through a duplicate", async ({ page }) => {
   await page.goto("preview.html?template=order-cancelled");
   const email = page.frameLocator("#template-frame");

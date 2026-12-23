@@ -261,6 +261,22 @@ test("removing a duplicate gives back the exact file", () => {
   }
 });
 
+test("removing a moved duplicate keeps the original's own line", () => {
+  const html = `<body><h1>A</h1><hr class="1"><p>B</p><hr class="2"><p>C</p></body>`;
+  const containers = findSections(parseEmail(html));
+  for (const section of sectionsOf(containers)) {
+    const duplicated = duplicateSection(ORIGINAL, section, 1);
+    const copy = `${section.ref}~1`;
+    for (const step of [-1, 1]) {
+      const moved = moveSection(duplicated, findSection(containers, duplicated, copy), step);
+      if (!moved) continue;
+      const back = removeSection(moved, findSection(containers, moved, copy));
+      const lines = buildEmail(html, NO_EDITS, back).match(/<hr[^>]*>/g);
+      assert.deepEqual(lines, ['<hr class="1">', '<hr class="2">'], `${copy} moved ${step}`);
+    }
+  }
+});
+
 test("Outlook's wrappers stay around whatever is moved between them", () => {
   const wrap = (html) => `<!--[if mso]><table><tr><td><![endif]-->${html}<!--[if mso]></td></tr></table><![endif]-->`;
   const html = (a, b) => `<body>${wrap(a)}${wrap(b)}</body>`;
