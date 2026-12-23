@@ -1,5 +1,7 @@
 import { initCustomizer } from "./customizer.js";
 import { applyDarkSimulation } from "./dark-mode.js";
+import { initElementPanel } from "./element-panel.js";
+import { applyEdits, applyPlainTextEdits } from "./email-edits.js";
 
 const supabaseTemplate = (title) => ({
   title: `Supabase ${title}`,
@@ -261,6 +263,10 @@ const copyMenuButton = document.getElementById("copy-menu-button");
 const copyMenuList = document.getElementById("copy-menu-list");
 const copyHtmlMenuItem = document.getElementById("copy-html-menu-item");
 const copyTextMenuItem = document.getElementById("copy-text-menu-item");
+const changeSummary = document.getElementById("change-summary");
+const changeCountLabel = document.getElementById("change-count");
+const resetButton = document.getElementById("reset-all");
+const copyNote = document.getElementById("copy-note");
 const overflowWarning = document.getElementById("overflow-warning");
 const darkMenu = document.getElementById("dark-menu");
 const darkMenuButton = document.getElementById("dark-menu-button");
@@ -277,7 +283,11 @@ const FRAME_MIN_WIDTH = 624;
 const MOBILE_FRAME_WIDTH = 375;
 let frameResizeObserver = null;
 let viewportMode = "desktop";
-let currentHtml = null;
+// The email is always rebuilt in one direction: the file, then the brand color,
+// then the edits. An edited element therefore keeps its own color.
+let originalHtml = null;
+let themedHtml = null;
+const edits = new Map();
 
 const getFallbackFrameHeight = () => window.innerHeight - toolbar.offsetHeight;
 
@@ -287,36 +297,36 @@ const stripsEmbeddedCss = (mode) => mode === "mobile-nocss";
 const removeStyleBlocks = (html) =>
   html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
 
-const getActiveHtml = async () => currentHtml ?? (await getRawHtml());
-
-// srcdoc wins over src, so it has to be cleared before falling back to the file.
-const showFile = () => {
-  frame.removeAttribute("srcdoc");
-  frame.src = template.file;
+// The email can be clicked long before its images finish and the frame loads.
+// Until the panel is attached, a click would follow the email's own link.
+let attachedDocument = null;
+let attachRequest;
+const attachPanel = () => {
+  const doc = frame.contentDocument;
+  if (doc?.URL !== "about:srcdoc" || doc.readyState === "loading") return false;
+  if (doc === attachedDocument) return false;
+  attachedDocument = doc;
+  elementPanel.attach(doc);
+  return true;
+};
+const attachWhenParsed = () => {
+  cancelAnimationFrame(attachRequest);
+  attachRequest = requestAnimationFrame(() => {
+    if (!attachPanel()) attachWhenParsed();
+  });
 };
 
-// Prevent a stale async CSS-stripped render from replacing a newer mode.
-let renderToken = 0;
-
-const renderFrame = async () => {
-  const token = ++renderToken;
-
-  if (!stripsEmbeddedCss(viewportMode)) {
-    if (currentHtml) frame.srcdoc = currentHtml;
-    else showFile();
-    return;
-  }
-
-  try {
-    const html = removeStyleBlocks(await getActiveHtml());
-    if (token === renderToken) frame.srcdoc = html;
-  } catch (error) {
-    if (token === renderToken) showFile();
-  }
+const renderFrame = () => {
+  if (themedHtml === null) return;
+  const html = applyEdits(themedHtml, edits, { withIds: true });
+  frame.srcdoc = stripsEmbeddedCss(viewportMode)
+    ? removeStyleBlocks(html)
+    : html;
+  attachWhenParsed();
 };
 
 document.title = `${template.title} | Email Template Preview`;
-titleNode.textContent = template.title;
+titleNode.textContent = template.title.replace(/ Emailer$/, "");
 backLink.href = template.back || "./index.html";
 backLink.setAttribute(
   "aria-label",
@@ -465,6 +475,8 @@ frame.addEventListener("load", () => {
   bindFrameContentResize();
   syncPreviewSize();
   syncFrameDarkSimulation();
+  // Animation frames stop in a background tab, so the load attaches it too.
+  if (attachPanel()) cancelAnimationFrame(attachRequest);
 });
 window.addEventListener("resize", syncToolbarHeight);
 new ResizeObserver(syncToolbarHeight).observe(toolbar);
@@ -554,7 +566,7 @@ viewportButtons.forEach((button) => {
 let darkMode = "none";
 
 const DARK_MODE_LABELS = {
-  none: "Original",
+  none: "Light",
   partial: "Partial inversion",
   full: "Full inversion",
 };
@@ -610,18 +622,17 @@ const getFileContent = async (file) => {
   return response.text();
 };
 
-// Share one template request across clipping, viewport, and customization.
-let rawHtmlRequest = null;
-const getRawHtml = () => (rawHtmlRequest ??= getFileContent(template.file));
-
-const copyFileToClipboard = async (button, getContent, successText) => {
+// Returns the copied content, or null when the copy failed.
+const copyToClipboard = async (button, getContent) => {
   const original = button.innerHTML;
   button.disabled = true;
   let restoreDelay = 1400;
+  let copied = null;
   try {
-    const content = await getContent();
+    const { content, message } = await getContent();
     await navigator.clipboard.writeText(content);
-    button.textContent = successText;
+    button.textContent = message;
+    copied = content;
   } catch (error) {
     button.textContent = "Copy failed";
     restoreDelay = 1600;
@@ -630,47 +641,174 @@ const copyFileToClipboard = async (button, getContent, successText) => {
     button.innerHTML = original;
     button.disabled = false;
   }, restoreDelay);
+  return copied;
 };
 
-copyHtmlMenuItem.addEventListener("click", () => {
-  copyDropdown.setOpen(false);
-  copyFileToClipboard(
-    copyMenuButton,
-    () => currentHtml ?? getRawHtml(),
-    "HTML copied",
-  );
-});
+let plainTextRequest = null;
+const getPlainText = () =>
+  (plainTextRequest ??= getFileContent(plainTextFile).catch((error) => {
+    plainTextRequest = null;
+    throw error;
+  }));
 
-copyTextMenuItem.addEventListener("click", () => {
-  copyDropdown.setOpen(false);
-  copyFileToClipboard(
-    copyMenuButton,
-    () => getFileContent(plainTextFile),
-    "Text copied",
-  );
-});
+const syncMissedEdits = async () => {
+  if (!edits.size) return elementPanel.setMissed(new Set());
+  try {
+    const plainText = await getPlainText();
+    const { missed } = applyPlainTextEdits(plainText, originalHtml, edits);
+    elementPanel.setMissed(missed);
+  } catch (error) {}
+};
 
 let downloadBlobUrl = null;
 
-if (template.brand) {
-  initCustomizer({
+const getEmailHtml = () => applyEdits(themedHtml, edits);
+
+// Edits live only in this page, so warn before leaving when the email differs
+// from both the original and the version last copied or downloaded.
+let savedHtml = null;
+window.addEventListener("beforeunload", (event) => {
+  if (themedHtml === null) return;
+  const html = getEmailHtml();
+  if (html !== originalHtml && html !== savedHtml) event.preventDefault();
+});
+
+const updateDownload = () => {
+  if (themedHtml === null) return;
+  if (downloadBlobUrl) URL.revokeObjectURL(downloadBlobUrl);
+  downloadBlobUrl = URL.createObjectURL(
+    new Blob([getEmailHtml()], { type: "text/html" }),
+  );
+  downloadLink.href = downloadBlobUrl;
+};
+
+let customizer = null;
+let brandChangeCount = 0;
+const pluralize = (count) => `${count} ${count === 1 ? "change" : "changes"}`;
+
+// Set by "Reset all" until the next change, so the reset can be undone.
+let lastReset = null;
+
+const syncChangeSummary = () => {
+  const count = lastReset?.count ?? edits.size + brandChangeCount;
+  changeSummary.hidden = count === 0;
+  changeCountLabel.textContent = count
+    ? `${pluralize(count)} ${lastReset ? "removed" : "included"}`
+    : "";
+  resetButton.textContent = lastReset ? "Undo reset" : "Reset all";
+  copyNote.hidden = true;
+};
+
+// Redraw once after a burst of picker or keyboard input.
+let updateTimer;
+const updateSoon = () => {
+  lastReset = null;
+  syncChangeSummary();
+  clearTimeout(updateTimer);
+  updateTimer = setTimeout(() => {
+    renderFrame();
+    updateDownload();
+    syncMissedEdits();
+  }, 150);
+};
+
+const elementPanel = initElementPanel({
+  edits,
+  onChange: updateSoon,
+  onSelect: closeDropdowns,
+});
+
+const resetAll = () => {
+  const count = edits.size + brandChangeCount;
+  const previousEdits = [...edits];
+  edits.clear();
+  const restoreColors = customizer?.reset();
+  elementPanel.refresh();
+  updateSoon();
+
+  const undo = () => {
+    previousEdits.forEach(([key, value]) => edits.set(key, value));
+    restoreColors?.();
+    elementPanel.refresh();
+    updateSoon();
+  };
+  lastReset = { count, undo };
+  syncChangeSummary();
+};
+
+resetButton.addEventListener("click", () => {
+  if (lastReset) lastReset.undo();
+  else resetAll();
+});
+
+// Clicking beside the email clears the outline, for a clean look at the email.
+stage.addEventListener("click", () => {
+  if (!dropdowns.some((menu) => menu.isOpen())) elementPanel.deselect();
+});
+
+// The last keystroke may still be waiting for the redraw.
+downloadLink.addEventListener("click", () => {
+  updateDownload();
+  if (themedHtml !== null) savedHtml = getEmailHtml();
+});
+
+copyHtmlMenuItem.addEventListener("click", async () => {
+  copyDropdown.setOpen(false);
+  const copied = await copyToClipboard(copyMenuButton, async () => ({
+    // The template may still be loading, or may have failed to load.
+    content:
+      themedHtml === null
+        ? await getFileContent(template.file)
+        : getEmailHtml(),
+    message: "HTML copied",
+  }));
+  savedHtml = copied ?? savedHtml;
+});
+
+copyTextMenuItem.addEventListener("click", async () => {
+  copyDropdown.setOpen(false);
+  let missedCount = 0;
+  const copied = await copyToClipboard(copyMenuButton, async () => {
+    const { text, missed } = applyPlainTextEdits(
+      await getPlainText(),
+      originalHtml,
+      edits,
+    );
+    missedCount = missed.size;
+    return { content: text, message: "Text copied" };
+  });
+  copyNote.textContent = `The copied text is missing ${pluralize(missedCount)}.`;
+  copyNote.hidden = copied === null || missedCount === 0;
+});
+
+const init = async () => {
+  try {
+    originalHtml = await getFileContent(template.file);
+  } catch (error) {
+    frame.src = template.file;
+    return;
+  }
+  themedHtml = originalHtml;
+  elementPanel.setSource(themedHtml);
+  elementPanel.selectMainElement();
+  renderFrame();
+
+  if (!template.brand) return;
+  customizer = initCustomizer({
     brand: template.brand,
     accent: template.accent,
     background: template.background,
     pinned: template.pinned,
     themedExtra: template.themedExtra,
-    loadHtml: getRawHtml,
-    onApply: ({ html, background }) => {
-      currentHtml = html;
-      renderFrame();
+    html: originalHtml,
+    onApply: ({ html, background, changeCount }) => {
+      brandChangeCount = changeCount;
+      themedHtml = html;
+      elementPanel.setSource(html);
       stage.style.setProperty("--template-bg", background);
-      if (downloadBlobUrl) URL.revokeObjectURL(downloadBlobUrl);
-      downloadBlobUrl = URL.createObjectURL(
-        new Blob([html], { type: "text/html" }),
-      );
-      downloadLink.href = downloadBlobUrl;
+      updateSoon();
     },
   });
-}
+};
 
-renderFrame();
+init();

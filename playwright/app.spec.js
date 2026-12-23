@@ -137,12 +137,10 @@ test("old homepage filter links open the matching category page", async ({
 test("customization updates the preview and downloaded HTML", async ({ page }) => {
   await page.goto("preview.html?template=gift-decor");
 
-  const controls = page.locator(
-    "#customize-panel [data-color-control]:not([hidden])",
-  );
+  const controls = page.locator("#brand-colors .field");
   await expect(controls).toHaveCount(2);
-  await controls.first().locator('input[type="text"]').fill("#123456");
-  await controls.nth(1).locator('[data-swatch="#7c3aed"]').click();
+  await page.getByLabel("Brand color hex value").fill("#123456");
+  await page.getByLabel("Accent color hex value").fill("#7c3aed");
 
   const frame = page.locator("#template-frame");
   await expect.poll(() => frame.getAttribute("srcdoc")).toContain("#123456");
@@ -157,8 +155,366 @@ test("customization updates the preview and downloaded HTML", async ({ page }) =
   expect(downloaded).toContain("#123456");
   expect(downloaded).toContain("#7c3aed");
 
-  await controls.first().locator('[data-swatch="original"]').click();
+  await page.getByRole("button", { name: "Undo brand color" }).click();
   await expect.poll(() => frame.getAttribute("srcdoc")).not.toContain("#123456");
+});
+
+const readDownload = (page) =>
+  page.evaluate(async () => {
+    const response = await fetch(document.getElementById("download-link").href);
+    return response.text();
+  });
+
+test("the email can be edited before its images finish loading", async ({ page }) => {
+  // Never answered, so the frame never reaches its load event.
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) =>
+    route.request().resourceType() === "image" ? undefined : route.continue(),
+  );
+  await page.goto("preview.html?template=gift-decor", { waitUntil: "commit" });
+  const link = page.frameLocator("#template-frame").locator("a[data-edit-id]").first();
+  await link.waitFor({ state: "attached" });
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  await link.dispatchEvent("click");
+
+  await expect(page.locator("#element-title")).toHaveText(/Link|Button|Image/);
+});
+
+test("clicking a button edits it in the email, for Outlook and in the plain text", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("preview.html?template=better-auth-change-email");
+  const email = page.frameLocator("#template-frame");
+  await email.getByText("Confirm change", { exact: true }).click();
+
+  await expect(page.getByRole("heading", { name: "Button" })).toBeVisible();
+  await page.getByLabel("Text", { exact: true }).fill("Save <new> email");
+  await page.getByLabel("Link", { exact: true }).fill("https://acme.com/a?b=1&c=2");
+  await page.getByLabel("Background hex value").fill("#0f6b4f");
+  await expect(email.getByText("Save <new> email")).toBeVisible();
+  // Typing must not lose focus when the email is redrawn.
+  await expect(page.getByLabel("Background hex value")).toBeFocused();
+
+  await expect.poll(() => readDownload(page)).toContain('fillcolor="#0f6b4f"');
+  const html = await readDownload(page);
+  // Once for Outlook's copy of the button and once for every other client.
+  expect(html.split("Save &lt;new&gt; email")).toHaveLength(3);
+  expect(html.split('href="https://acme.com/a?b=1&amp;c=2"')).toHaveLength(3);
+  expect(html).not.toContain("data-edit");
+
+  await page.locator("#copy-menu-button").click();
+  await page.locator("#copy-text-menu-item").click();
+  await expect(page.locator("#copy-menu-button")).toHaveText("Text copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    "Save <new> email:\nhttps://acme.com/a?b=1&c=2",
+  );
+});
+
+test("a reset can be undone until the next change", async ({ page }) => {
+  await page.goto("preview.html?template=gift-decor");
+  const summary = page.locator("#change-summary");
+  const text = page.getByLabel("Text", { exact: true });
+  const brand = page.getByLabel("Brand color hex value");
+  const accent = page.getByLabel("Accent color hex value");
+  const original = await brand.inputValue();
+  await text.fill("Hello");
+  await page.getByLabel("Inbox preview", { exact: true }).fill("New line");
+  await brand.fill("#123456");
+  await accent.fill("#7c3aed");
+  await expect.poll(() => readDownload(page)).toContain("#7c3aed");
+  const edited = await readDownload(page);
+
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await expect(summary).toContainText("4 changes removed");
+  await expect(brand).toHaveValue(original);
+  await expect.poll(() => readDownload(page)).not.toContain("#7c3aed");
+
+  // Selecting something is not a change.
+  await page.locator("#preview-stage").click({ position: { x: 4, y: 200 } });
+  await page.getByRole("button", { name: "Undo reset" }).click();
+  await expect(summary).toContainText("4 changes included");
+  await expect(brand).toHaveValue("#123456");
+  await expect(accent).toHaveValue("#7c3aed");
+  await expect.poll(() => readDownload(page)).toBe(edited);
+
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await brand.fill("#654321");
+  await expect(summary).toContainText("1 change included");
+  await expect(page.getByRole("button", { name: "Undo reset" })).toBeHidden();
+});
+
+test("a deleted text can be clicked and restored", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const email = page.frameLocator("#template-frame");
+  const text = page.getByLabel("Text", { exact: true });
+  await text.fill("");
+  await expect.poll(() => readDownload(page)).toMatch(/<h1[^>]*>\s*<\/h1>/);
+  expect(await readDownload(page)).not.toContain("data-edit");
+
+  await email.getByText("Top pages").click();
+  await expect(text).toHaveValue("Top pages");
+  await email.locator("h1").click();
+  await expect(text).toHaveValue("");
+  await page.getByRole("button", { name: "Undo text", exact: true }).click();
+  await expect(email.locator("h1")).toHaveText("8,420 visitors, up 12%");
+});
+
+test("a link without https:// gets a warning", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  await page.frameLocator("#template-frame").getByText("Open dashboard").click();
+  const link = page.getByLabel("Link", { exact: true });
+  const warning = page.getByText("Add https:// so this link works.");
+  await expect(link).toBeVisible();
+  await expect(warning).toBeHidden();
+
+  await link.fill("acme.com/pricing");
+  await expect(warning).toBeVisible();
+  await link.fill("https://acme.com/pricing");
+  await expect(warning).toBeHidden();
+});
+
+test("an edited element keeps its color when the brand color changes", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=weekly-report");
+  const email = page.frameLocator("#template-frame");
+  const button = email.getByText("Open dashboard");
+  const cell = button.locator("xpath=..");
+  const review = email.getByText("Review", { exact: true });
+  const brand = page.getByLabel("Brand color hex value");
+
+  await brand.fill("#cc0000");
+  await expect(cell).toHaveCSS("background-color", "rgb(204, 0, 0)");
+
+  await button.click();
+  await page.getByLabel("Background hex value").fill("#0000cc");
+  await expect(cell).toHaveCSS("background-color", "rgb(0, 0, 204)");
+  // The brand color and the button's own color.
+  await expect(page.getByText("2 changes included")).toBeVisible();
+
+  await brand.fill("#660066");
+  await expect(review).toHaveCSS("color", "rgb(102, 0, 102)");
+  await expect(cell).toHaveCSS("background-color", "rgb(0, 0, 204)");
+
+  // The field shows the brand color again, not the one from when it was opened.
+  await page.getByRole("button", { name: "Undo background" }).click();
+  await expect(cell).toHaveCSS("background-color", "rgb(102, 0, 102)");
+  await expect(page.getByLabel("Background hex value")).toHaveValue("#660066");
+  await brand.fill("#006600");
+  await expect(page.getByLabel("Background hex value")).toHaveValue("#006600");
+});
+
+test("the page opens on the main heading, and changes can be undone", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=weekly-report");
+  const email = page.frameLocator("#template-frame");
+  const text = page.getByLabel("Text", { exact: true });
+  const brand = page.getByLabel("Brand color hex value");
+  const summary = page.locator("#change-summary");
+
+  await expect(page.getByRole("heading", { name: "Heading" })).toBeVisible();
+  await expect(text).toHaveValue(/^8,420 visitors, up\s12%$/);
+  await expect(email.locator("h1")).toHaveAttribute("data-edit-selected", "");
+  await expect(summary).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Undo/ })).toHaveCount(0);
+
+  await text.fill("9,100 visitors, up 20%");
+  await page.getByLabel("Text color hex value").fill("#aa0000");
+  await expect(summary).toContainText("2 changes included");
+  await page.getByRole("button", { name: "Undo text", exact: true }).click();
+  await expect(email.locator("h1")).toHaveText("8,420 visitors, up 12%");
+  await expect(email.locator("h1")).toHaveCSS("color", "rgb(170, 0, 0)");
+  await expect(summary).toContainText("1 change included");
+
+  await brand.fill("#123456");
+  await expect(summary).toContainText("2 changes included");
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await expect(summary).toContainText("2 changes removed");
+  await expect(brand).toHaveValue("#0f6b4f");
+  await expect(page.getByLabel("Text color hex value")).toHaveValue("#14181f");
+  const original = await page.evaluate(() =>
+    fetch("templates/weekly-report.html").then((response) => response.text()),
+  );
+  await expect.poll(() => readDownload(page)).toBe(original);
+
+  // A click beside the email clears the outline for a clean look.
+  await page.locator("#preview-stage").click({ position: { x: 4, y: 200 } });
+  await expect(email.locator("[data-edit-selected]")).toHaveCount(0);
+  await expect(page.getByText("Click anything in the email to edit it.")).toBeVisible();
+});
+
+test("the inbox preview is editable whatever is selected", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const field = page.getByLabel("Inbox preview", { exact: true });
+  await expect(field).toHaveValue(/^312 signups, .* need a look\.$/);
+  await field.fill("450 signups\nthis week");
+  await expect(page.locator("#change-summary")).toContainText("1 change included");
+
+  await page.frameLocator("#template-frame").getByText("Top pages").click();
+  await expect(field).toHaveValue(/^450 signups/);
+  await expect
+    .poll(() => readDownload(page))
+    .toMatch(/>\s*450 signups this week\s*&zwnj;&nbsp;/);
+  expect(await readDownload(page)).not.toContain("312 signups");
+
+  await page.getByRole("button", { name: "Undo inbox preview" }).click();
+  await expect(field).toHaveValue(/^312 signups/);
+  await expect(page.locator("#change-summary")).toBeHidden();
+});
+
+test("download and copy stay in reach on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("preview.html?template=better-auth-change-email");
+  await page
+    .frameLocator("#template-frame")
+    .getByText("Confirm change", { exact: true })
+    .click();
+
+  await expect(page.locator("#download-link")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#element-title")).toBeInViewport({ ratio: 1 });
+  await page.locator("#copy-menu-button").click();
+  await expect(page.locator("#copy-text-menu-item")).toBeInViewport({ ratio: 1 });
+});
+
+test("on a phone the panel stays closed until something is edited", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("preview.html?template=weekly-report");
+  const brand = page.getByLabel("Brand color hex value");
+  const selected = page.frameLocator("#template-frame").locator("[data-edit-selected]");
+  await expect(selected).toHaveText("8,420 visitors, up 12%");
+  await expect(brand).toBeHidden();
+  await expect(page.locator("#download-link")).toBeInViewport({ ratio: 1 });
+
+  await page.getByRole("button", { name: "Edit this email" }).click();
+  await expect(brand).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Hide" }).click();
+  await expect(brand).toBeHidden();
+
+  // Just above the closed panel, where the open one would cover it.
+  const text = page.frameLocator("#template-frame").getByText("Top pages");
+  await text.scrollIntoViewIfNeeded();
+  await page.locator("#preview-stage").evaluate((stage) => {
+    const frame = stage.querySelector("iframe");
+    const scale = frame.getBoundingClientRect().height / frame.offsetHeight;
+    const target = [...frame.contentDocument.querySelectorAll("*")].find(
+      (element) => !element.children.length && element.textContent.trim() === "Top pages",
+    );
+    const top = frame.getBoundingClientRect().top + target.getBoundingClientRect().top * scale;
+    stage.scrollTop += top - stage.getBoundingClientRect().bottom + 40;
+  });
+  await text.click();
+  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Top pages");
+  await expect(text).toBeInViewport({ ratio: 1 });
+});
+
+test("the panel says when an edit is not in the plain text", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("preview.html?template=password-reset");
+  const email = page.frameLocator("#template-frame");
+  await email.getByText("Reset My Password").click();
+  await page.getByLabel("Text", { exact: true }).fill("Choose a password");
+  await expect(page.getByText("Plain text not updated.")).toBeVisible();
+
+  await page.locator("#copy-menu-button").click();
+  await page.locator("#copy-text-menu-item").click();
+  await expect(page.getByText("The copied text is missing 1 change.")).toBeVisible();
+});
+
+test("leaving with edits asks first, and downloading clears that", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=weekly-report");
+  await page.frameLocator("#template-frame").getByText("Top pages").click();
+  await page.getByLabel("Text", { exact: true }).fill("Popular pages");
+
+  let dialogs = 0;
+  page.on("dialog", (dialog) => {
+    dialogs += 1;
+    return dialog.dismiss();
+  });
+  await page.locator("#back-link").click();
+  await expect.poll(() => dialogs).toBe(1);
+  await expect(page).toHaveURL(/preview\.html/);
+
+  const download = page.waitForEvent("download");
+  await page.locator("#download-link").click();
+  expect((await download).suggestedFilename()).toBe("weekly-report.html");
+  await page.locator("#back-link").click();
+  await expect(page).toHaveURL(/index\.html$/);
+  expect(dialogs).toBe(1);
+});
+
+test("a brand color or an edit made during a copy still warns on leaving", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () =>
+      new Promise((resolve) => {
+        window.finishCopy = resolve;
+      });
+  });
+  let dialogs = 0;
+  page.on("dialog", (dialog) => {
+    dialogs += 1;
+    return dialog.dismiss();
+  });
+  const copyHtml = async () => {
+    await page.locator("#copy-menu-button").click();
+    await page.locator("#copy-html-menu-item").click();
+    await page.waitForFunction(() => window.finishCopy);
+  };
+  const finishCopy = async () => {
+    await page.evaluate(() => {
+      window.finishCopy();
+      window.finishCopy = null;
+    });
+    await expect(page.locator("#copy-menu-button")).toHaveText("HTML copied");
+    await expect(page.locator("#copy-menu-button")).toBeEnabled();
+  };
+  await page.goto("preview.html?template=weekly-report");
+  const brand = page.getByLabel("Brand color hex value");
+
+  await brand.fill("#123456");
+  await page.locator("#back-link").click();
+  await expect.poll(() => dialogs).toBe(1);
+
+  await copyHtml();
+  await brand.fill("#654321");
+  await finishCopy();
+  await page.locator("#back-link").click();
+  await expect.poll(() => dialogs).toBe(2);
+
+  await copyHtml();
+  await finishCopy();
+  await page.locator("#back-link").click();
+  await expect(page).toHaveURL(/index\.html$/);
+  expect(dialogs).toBe(2);
+});
+
+test("copying reports a template that failed to load", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.route("**/templates/weekly-report.html", (route) => route.abort());
+  await page.goto("preview.html?template=weekly-report");
+  const button = page.locator("#copy-menu-button");
+
+  await button.click();
+  await page.locator("#copy-html-menu-item").click();
+  await expect(button).toHaveText("Copy failed");
+  await expect(button).toBeEnabled();
+
+  // The plain text is a separate file, so it still copies.
+  await button.click();
+  await page.locator("#copy-text-menu-item").click();
+  await expect(button).toHaveText("Text copied");
 });
 
 test("mobile, stripped-CSS, and dark preview modes remain usable", async ({
@@ -167,7 +523,7 @@ test("mobile, stripped-CSS, and dark preview modes remain usable", async ({
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("preview.html?template=product-promotion");
   await expect(page.locator("#template-frame")).toBeVisible();
-  await expect(page.locator("#dark-menu-label")).toHaveText("Original");
+  await expect(page.locator("#dark-menu-label")).toHaveText("Light");
 
   await selectOption(
     page,
@@ -232,7 +588,7 @@ test("mobile, stripped-CSS, and dark preview modes remain usable", async ({
     .toBeGreaterThan(0);
 
   await selectOption(page, "#dark-menu-button", '[data-dark-mode="none"]');
-  await expect(page.locator("#dark-menu-label")).toHaveText("Original");
+  await expect(page.locator("#dark-menu-label")).toHaveText("Light");
   await expect
     .poll(() =>
       page.locator("#template-frame").evaluate(
