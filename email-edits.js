@@ -239,6 +239,8 @@ const setBackground = (tag, value) => {
   return next;
 };
 
+const hasPadding = (tag) => /[1-9]/.test(getStyle(tag, "padding") ?? "");
+
 const sourceTag = ({ html }, node) => html.slice(node.start, node.end);
 
 const isHidden = (doc, node) =>
@@ -458,13 +460,19 @@ export const applyEdits = (html, edits, { withIds = false } = {}) => {
     } else if (property === "background") {
       const original = getBackground(sourceTag(doc, node))?.value;
       const wrappers = wrappersOf(doc, node);
-      // A button often repeats its color on the cell around it.
-      wrappers
+      const count = countContent(doc, node);
+      // A button often repeats its color on the cell around it, and the page on
+      // the body. A card can match the page too, but the padding around it
+      // shows the page, which keeps its own color.
+      const gap = wrappers.findIndex(
+        (item) => item !== node && hasPadding(sourceTag(doc, item)),
+      );
+      const reach = count > 1 && gap > 0 ? wrappers.slice(0, gap) : wrappers;
+      reach
         .filter(
           (item) => getBackground(sourceTag(doc, item))?.value === original,
         )
         .forEach((item) => editTag(item, (tag) => setBackground(tag, value)));
-      const count = countContent(doc, node);
       editOutlook(
         nodes
           .slice(node.id, node.last + 1)

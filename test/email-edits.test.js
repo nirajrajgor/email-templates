@@ -145,6 +145,54 @@ test("the page background changes on the body as well", () => {
   );
 });
 
+test("a card and the page around it keep separate colors", async () => {
+  const read = (file) => readFile(new URL(file, TEMPLATES), "utf8");
+  const colorOf = (html, id) =>
+    describeElement(parseEmail(html), id).fields.find(
+      ({ label }) => label === "Background",
+    )?.source;
+  const cases = [
+    ...files.filter((file) => file.startsWith("better-auth-")),
+    "abandoned-cart.html",
+    "shopping-deals.html",
+  ];
+  for (const file of cases) {
+    const html = await read(file);
+    const { nodes } = parseEmail(html);
+    const hasColor = ({ start, end }) =>
+      /bgcolor=|background(?:-color)?:/.test(html.slice(start, end));
+    const colored = [];
+    let node = nodes[findMainElement(parseEmail(html)).id];
+    for (; node.tag !== "body"; node = nodes[node.parent]) {
+      if (hasColor(node)) colored.push(node.id);
+    }
+    const at = colored.findIndex(
+      (id, index) => colorOf(html, id) === colorOf(html, colored[index + 1] ?? id),
+    );
+    const [card, page] = colored.slice(at);
+    assert.ok(page, file);
+
+    // The order of the two edits makes no difference.
+    const pageEdit = [`${page}:background`, "#dbeafe"];
+    const cardEdit = [`${card}:background`, "#fff7ed"];
+    for (const order of [[pageEdit, cardEdit], [cardEdit, pageEdit]]) {
+      const edited = applyEdits(html, new Map(order));
+      assert.equal(colorOf(edited, page), "#dbeafe", file);
+      assert.equal(colorOf(edited, card), "#fff7ed", file);
+    }
+    const cardOnly = applyEdits(html, new Map([cardEdit]));
+    assert.equal(colorOf(cardOnly, page), colorOf(html, page), file);
+  }
+
+  // Nothing shows between this page color and the body, so they stay in step.
+  const html = await read("product-promotion.html");
+  const page = parseEmail(html).nodes.findLast(({ start, end }) =>
+    /class="email-bg"/.test(html.slice(start, end)),
+  );
+  const edited = applyEdits(html, new Map([[`${page.id}:background`, "#dbeafe"]]));
+  assert.match(edited, /<body[^>]*background-color:#dbeafe/);
+});
+
 test("a border follows the background only when it had the same color", () => {
   const recolor = (style) => {
     const html = `<body><p>Hi</p><a href="#" style="background: #F59E0B; ${style}">Go</a></body>`;
