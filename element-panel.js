@@ -1,5 +1,5 @@
-// Lets people click an element in the preview, and edit it or the section around
-// it in the side panel.
+// Lets people pick an element in the preview, with a click or with Tab and
+// Enter, and edit it or the section around it in the side panel.
 
 import { createColorInput, createFieldHead } from "./customizer.js";
 import {
@@ -21,6 +21,12 @@ import {
   toCopy,
 } from "./email-sections.js";
 
+// The keyboard focus ring: a blue line with a white one inside it, which keeps
+// it visible on a blue button or a dark card.
+const RING_LINE = 3;
+const RING_GAP = 2;
+const RING_WIDTH = RING_LINE + RING_GAP;
+
 // Without the pointer cursor, Safari on iPhone ignores taps on plain text.
 const HIGHLIGHT_CSS = `
   [data-edit-id] { cursor: pointer; }
@@ -29,6 +35,8 @@ const HIGHLIGHT_CSS = `
   [data-edit-section] { outline: 1px dashed #2563eb; outline-offset: -1px; scroll-margin: 16px; }
   [data-edit-hover] { outline: 1px solid #2563eb; outline-offset: 2px; }
   [data-edit-selected] { outline: 2px solid #2563eb; outline-offset: 2px; scroll-margin: 16px; }
+  [data-edit-id]:focus-visible { outline: ${RING_LINE}px solid #2563eb !important; outline-offset: ${RING_GAP}px !important; box-shadow: 0 0 0 ${RING_GAP}px #fff !important; scroll-margin: 16px; }
+  [data-edit-inset]:focus-visible { outline-offset: -${RING_LINE}px !important; box-shadow: inset 0 0 0 ${RING_WIDTH}px #fff !important; }
 `;
 
 const createLineInput = ({ source, value, kind, onInput }) => {
@@ -56,9 +64,32 @@ const SECTION_ACTIONS = {
   remove: { name: "remove", done: "Section removed." },
 };
 
+// Whether a focus ring around the element would be cut off, by the edge of the
+// frame or by a parent that hides its overflow, such as a rounded card.
+const isRingClipped = (element) => {
+  const view = element.ownerDocument.defaultView;
+  const ring = element.getBoundingClientRect();
+  const isOutside = ({ left, top, right, bottom }) =>
+    ring.left - RING_WIDTH < left ||
+    ring.top - RING_WIDTH < top ||
+    ring.right + RING_WIDTH > right ||
+    ring.bottom + RING_WIDTH > bottom;
+  const page = { left: 0, top: 0, right: view.innerWidth, bottom: view.innerHeight };
+  if (isOutside(page)) return true;
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const { overflow } = view.getComputedStyle(node);
+    if (overflow !== "visible" && isOutside(node.getBoundingClientRect())) return true;
+  }
+  return false;
+};
+
+const isOpenKey = ({ key, ctrlKey, metaKey, altKey }) =>
+  (key === "Enter" || key === " ") && !ctrlKey && !metaKey && !altKey;
+
 export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => {
   const emailSettings = document.getElementById("email-settings");
   const inboxPreview = document.getElementById("inbox-preview");
+  const frame = document.getElementById("template-frame");
   const panel = document.getElementById("element-panel");
   const scroller = document.getElementById("rail-body");
   const rail = document.getElementById("customize-panel");
@@ -81,18 +112,29 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   let section = null;
   let sectionMessage = "";
   let needsReveal = false;
+  // The element that has the keyboard focus in the email, or had it last.
+  let focusedRef = null;
   let missed = new Set();
   let inboxPreviewKey = null;
   const controls = new Map();
+
+  const findMarked = (id) =>
+    frameDocument?.querySelector(`[data-edit-id="${id}"]`);
+
+  // While the email is being redrawn, or before a new duplicate is in it, only
+  // the frame can take the focus, and attach passes it on.
+  const focusEmail = (ref) => {
+    focusedRef = ref;
+    frame.focus();
+    findMarked(ref)?.focus();
+  };
 
   const mark = (attribute, id) => {
     frameDocument
       ?.querySelectorAll(`[${attribute}]`)
       .forEach((element) => element.removeAttribute(attribute));
     if (id === null) return;
-    frameDocument
-      ?.querySelector(`[data-edit-id="${id}"]`)
-      ?.setAttribute(attribute, "");
+    findMarked(id)?.setAttribute(attribute, "");
   };
 
   const syncFields = () => {
@@ -155,6 +197,17 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     onChange();
   };
 
+  // Where Tab goes on after a section is removed.
+  const findStopBeside = ({ ref }) => {
+    const removed = findMarked(ref);
+    // A new duplicate can be removed before it is in the email.
+    if (!removed) return focusedRef;
+    const stops = [...frameDocument.querySelectorAll("[tabindex]")];
+    const isInside = (stop) => removed.contains(stop);
+    const next = stops[stops.findLastIndex(isInside) + 1];
+    return (next ?? stops.findLast((stop) => !isInside(stop))).dataset.editId;
+  };
+
   const changeSection = (action, isKeyboard) => {
     const { layout, history } = arrangement;
     const { name, done } = SECTION_ACTIONS[action];
@@ -169,6 +222,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
       nextTarget = toCopy(target, copy);
     } else if (action === "remove") {
       next = removeSection(layout, section);
+      focusedRef = findStopBeside(section);
       nextTarget = null;
     } else {
       next = moveSection(layout, section, action === "up" ? -1 : 1);
@@ -310,10 +364,47 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   const deselect = () => {
     if (target) select(null);
   };
-  const onKeydown = (event) => {
-    if (event.key === "Escape") deselect();
+  panel.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    setOpen(false);
+    focusEmail(selected?.id ?? focusedRef);
+    deselect();
+  });
+
+  const openElement = (ref, { isKeyboard }) => {
+    select(ref);
+    if (!target) return;
+    const wasHidden = !scroller.offsetHeight;
+    setOpen(true);
+    // The panel has just covered the lower part of the email.
+    if (wasHidden) {
+      frameDocument
+        .querySelector("[data-edit-selected]")
+        ?.scrollIntoView({ block: "nearest" });
+    }
+    // On a short panel the brand colors can push the fields out of view.
+    scroller.scrollTop = panel.offsetTop;
+    if (!isKeyboard) return;
+    const field = fieldList.firstElementChild;
+    if (!field) return;
+    field.querySelector("label").control.focus({ preventScroll: true });
+    // Shows the whole field, or the start of one that is taller than the panel.
+    field.scrollIntoView({ block: "nearest" });
   };
-  panel.addEventListener("keydown", onKeydown);
+
+  // Everything a click can pick becomes a Tab stop, in the order of the email.
+  const addTabStops = (doc) => {
+    doc.querySelectorAll("[data-edit-id]").forEach((node) => {
+      const ref = node.dataset.editId;
+      const element = describeRef(source, containers, ref, edits);
+      if (element?.id !== ref) return;
+      node.tabIndex = 0;
+      node.setAttribute(
+        "aria-description",
+        `${element.label}, press Enter to edit`,
+      );
+    });
+  };
 
   return {
     deselect,
@@ -353,19 +444,24 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
         event.preventDefault();
         onSelect();
         const ref = findRef(event.target);
+        // A screen reader clicks without a mouse, which leaves the detail at 0.
+        if (ref) openElement(ref, { isKeyboard: event.detail === 0 });
+      });
+      doc.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") deselect();
+        // Enter would also click a link, and Space would scroll the page.
+        if (isOpenKey(event)) event.preventDefault();
+      });
+      // Opening on the key press would let a held key repeat into the field.
+      doc.addEventListener("keyup", (event) => {
+        const ref = isOpenKey(event) ? findRef(event.target) : null;
         if (!ref) return;
-        select(ref);
-        if (!target || (!selected && !section)) return;
-        const wasHidden = !scroller.offsetHeight;
-        setOpen(true);
-        // The panel has just covered the lower part of the email.
-        if (wasHidden) {
-          doc
-            .querySelector("[data-edit-selected]")
-            ?.scrollIntoView({ block: "nearest" });
-        }
-        // On a short panel the brand colors can push the fields out of view.
-        scroller.scrollTop = panel.offsetTop;
+        onSelect();
+        openElement(ref, { isKeyboard: true });
+      });
+      doc.addEventListener("focusin", (event) => {
+        focusedRef = event.target.dataset.editId ?? null;
+        event.target.toggleAttribute("data-edit-inset", isRingClipped(event.target));
       });
       doc.addEventListener("mouseover", (event) =>
         mark("data-edit-hover", findHovered(event.target)),
@@ -373,9 +469,14 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
       doc.documentElement.addEventListener("mouseleave", () =>
         mark("data-edit-hover", null),
       );
-      doc.addEventListener("keydown", onKeydown);
       mark("data-edit-section", section?.ref ?? null);
       mark("data-edit-selected", selected?.id ?? null);
+
+      addTabStops(doc);
+      // A redraw right after leaving the panel would drop the focus.
+      if (focusedRef !== null && document.activeElement === frame) {
+        findMarked(focusedRef)?.focus({ preventScroll: true });
+      }
     },
   };
 };

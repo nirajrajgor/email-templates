@@ -213,6 +213,210 @@ test("clicking a button edits it in the email, for Outlook and in the plain text
   );
 });
 
+// The browser skips the hidden inbox preview.
+const readTabStops = (email) =>
+  email
+    .locator("[tabindex]:visible")
+    .evaluateAll((stops) => stops.map((stop) => stop.dataset.editId));
+
+test("Tab reaches everything a click can edit, in the order of the email", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=weekly-report");
+  const email = page.frameLocator("#template-frame");
+  await expect(email.locator("h1")).toHaveAttribute("tabindex", "0");
+
+  // Hit-test the whole email for what a click would pick.
+  const clickable = await page.locator("#template-frame").evaluate((frame) => {
+    const doc = frame.contentDocument;
+    const ids = new Set();
+    for (let y = 1; y < frame.offsetHeight; y += 3) {
+      for (let x = 1; x < frame.offsetWidth; x += 6) {
+        const hit = doc.elementFromPoint(x, y)?.closest("[data-edit-id]");
+        if (hit) ids.add(hit);
+      }
+    }
+    const picked = new Set();
+    ids.forEach((element) => {
+      element.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }),
+      );
+      picked.add(doc.querySelector("[data-edit-selected]").dataset.editId);
+    });
+    return [...picked];
+  });
+  expect(clickable.length).toBeGreaterThan(50);
+
+  await page.locator("#dark-menu-button").focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to the editing panel" })).toBeFocused();
+  const reached = [];
+  for (;;) {
+    await page.keyboard.press("Tab");
+    const stop = await page.evaluate(() => {
+      const frame = document.getElementById("template-frame");
+      if (document.activeElement !== frame) return null;
+      const element = frame.contentDocument.activeElement;
+      return {
+        id: element.dataset.editId,
+        outline: frame.contentWindow.getComputedStyle(element).outline,
+      };
+    });
+    if (!stop) break;
+    expect(stop.outline).toMatch(/3px solid rgb\(37, 99, 235\)|rgb\(37, 99, 235\) solid 3px/);
+    reached.push(stop.id);
+  }
+  expect(reached).toEqual(await readTabStops(email));
+  expect(clickable.filter((id) => !reached.includes(id))).toEqual([]);
+});
+
+test("the focus ring stays inside the frame on a full-width element", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=better-auth-verify-email");
+  const table = page.frameLocator("#template-frame").locator("table[tabindex]").first();
+  await table.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(table).toBeFocused();
+  await expect(table).toHaveCSS("outline-offset", "-3px");
+  await expect(table).toHaveCSS("box-shadow", /inset/);
+});
+
+test("an element can be edited with the keyboard alone", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const email = page.frameLocator("#template-frame");
+  const text = page.getByLabel("Text", { exact: true });
+  const topPages = email.locator("[tabindex]", { hasText: /^\s*Top pages\s*$/ }).last();
+
+  await topPages.focus();
+  await page.keyboard.press("Enter");
+  await expect(text).toBeFocused();
+  await expect(text).toHaveValue("Top pages");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Popular");
+  // Leaving at once means the email is redrawn while the element has the focus.
+  await page.keyboard.press("Escape");
+  const edited = email.locator("[tabindex]", { hasText: /^\s*Popular\s*$/ }).last();
+  await expect(edited).toBeFocused();
+  await expect(email.locator("[data-edit-selected]")).toHaveCount(0);
+
+  await page.keyboard.press("Space");
+  await expect(text).toBeFocused();
+  await expect(text).toHaveValue("Popular");
+
+  // A link opens its fields too, instead of its address.
+  await email.getByText("Open dashboard").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Button" })).toBeVisible();
+  await expect(text).toBeFocused();
+  await expect(text).toHaveValue("Open dashboard");
+});
+
+test("a held key does not type into the field it opens", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const heading = page.frameLocator("#template-frame").locator("h1");
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(heading).toHaveAttribute("tabindex", "0");
+
+  for (const key of ["Enter", "Space"]) {
+    await heading.focus();
+    // Each press after the first is a repeat.
+    for (let press = 0; press < 3; press += 1) await page.keyboard.down(key);
+    await page.keyboard.up(key);
+    await expect(text).toBeFocused();
+    await expect(text).toHaveValue(/^8,420 visitors, up\s12%$/);
+  }
+  await expect(page.locator("#change-summary")).toBeHidden();
+});
+
+test("Escape closes the panel on a phone and returns the focus to the element", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("preview.html?template=weekly-report");
+  const heading = page.frameLocator("#template-frame").locator("h1");
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(heading).toHaveAttribute("tabindex", "0");
+
+  await heading.focus();
+  await page.keyboard.press("Enter");
+  await expect(text).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(text).toBeHidden();
+  await expect(heading).toBeFocused();
+
+  // The panel's own button keeps the focus.
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Hide" }).press("Enter");
+  await expect(page.getByRole("button", { name: "Edit this email" })).toBeFocused();
+});
+
+test("opening a long text by keyboard shows the start of it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto("preview.html?template=music-event-promotion");
+  await page.frameLocator("#template-frame").getByText(/^\s*Coldplayyy is a British/).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Text", { exact: true })).toBeFocused();
+  await expect(page.locator("#element-fields label").first()).toBeInViewport({ ratio: 0.9 });
+});
+
+test("the field opened by keyboard is in view on a short screen", async ({ page }) => {
+  await page.setViewportSize({ width: 812, height: 375 });
+  await page.goto("preview.html?template=weekly-report");
+  const heading = page.frameLocator("#template-frame").locator("h1");
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(heading).toHaveAttribute("tabindex", "0");
+  await heading.focus();
+  await page.keyboard.press("Enter");
+  await expect(text).toBeFocused();
+  await expect(text).toBeInViewport({ ratio: 0.95 });
+
+  // The summary of changes takes some of the panel's height.
+  await page.keyboard.type("Edited ");
+  await expect(page.locator("#change-summary")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(text).toHaveValue("Wednesday was your best day");
+  await expect(text).toBeInViewport({ ratio: 0.95 });
+  await expect(page.locator("#download-link")).toBeInViewport({ ratio: 1 });
+});
+
+test("Escape returns the focus while the email is being redrawn", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const heading = page.frameLocator("#template-frame").locator("h1");
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(heading).toHaveAttribute("tabindex", "0");
+  await heading.focus();
+  await page.keyboard.press("Enter");
+  await expect(text).toBeFocused();
+
+  // Leaves the field at the moment the redraw replaces the email.
+  await text.evaluate((field) => {
+    new MutationObserver((_, observer) => {
+      observer.disconnect();
+      setTimeout(() =>
+        field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+      );
+    }).observe(document.getElementById("template-frame"), {
+      attributeFilter: ["srcdoc"],
+    });
+  });
+  await text.fill("Redrawn");
+  await expect(heading).toHaveText("Redrawn");
+  await expect(heading).toBeFocused();
+});
+
+test("the skip link moves past the email", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const brand = page.getByLabel("Pick a brand color");
+  await expect(brand).toBeVisible();
+  await page.getByRole("link", { name: "Skip to the editing panel" }).press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(brand).toBeFocused();
+});
+
 test("a reset can be undone until the next change", async ({ page }) => {
   await page.goto("preview.html?template=gift-decor");
   const summary = page.locator("#change-summary");
@@ -443,6 +647,75 @@ test("section buttons work from the keyboard and stop at the ends", async ({
   await expect(undo).toBeFocused();
   await undo.press("Enter");
   await expect(email.getByText("#6200600")).toHaveCount(1);
+});
+
+test("Tab follows the order of the page, also through a duplicate", async ({ page }) => {
+  await page.goto("preview.html?template=order-cancelled");
+  const email = page.frameLocator("#template-frame");
+  await email.getByRole("heading", { name: "Order cancelled" }).click();
+  await page.getByRole("button", { name: "Duplicate" }).click();
+  await page.getByRole("button", { name: "Move down" }).click();
+  const headings = email.getByRole("heading", { name: "Order cancelled" });
+  await expect(headings).toHaveCount(2);
+  await expect(email.locator("[data-edit-selected]")).toHaveAttribute("data-edit-id", "19~1");
+  await expect
+    .poll(async () => {
+      const stops = await readTabStops(email);
+      return stops.indexOf("19~1") - stops.indexOf("19");
+    })
+    .toBeGreaterThan(2);
+
+  const stops = await readTabStops(email);
+  await email.locator(`[data-edit-id="${stops[0]}"]`).focus();
+  const reached = [];
+  for (const _ of stops) {
+    reached.push(await email.locator(":focus").getAttribute("data-edit-id"));
+    await page.keyboard.press("Tab");
+  }
+  expect(reached).toEqual(stops);
+  await headings.last().focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Again");
+  await expect(email.getByRole("heading", { name: "Again" })).toHaveCount(1);
+  await expect(headings).toHaveCount(1);
+});
+
+test("Escape returns to the email after a duplicate or a removal", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("preview.html?template=order-cancelled");
+  const email = page.frameLocator("#template-frame");
+  const heading = email.locator("h1");
+  const toggle = page.getByRole("button", { name: "Edit this email" });
+  await expect(heading).toHaveAttribute("tabindex", "0");
+
+  await heading.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Duplicate" }).focus();
+  // Both keys come before the email is redrawn.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(heading).toHaveCount(2);
+  await expect(heading.last()).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Remove", exact: true }).press("Enter");
+  await expect(heading).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeVisible();
+  // The first Tab stop below the removed section.
+  await expect(email.locator("[data-edit-id='21'] :focus")).toHaveCount(1);
+
+  // A duplicate can be removed before it is drawn.
+  await heading.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Duplicate" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveCount(1);
 });
 
 test("a section keeps its place when the brand color changes", async ({ page }) => {
