@@ -317,6 +317,39 @@ test("download and copy stay in reach on a phone", async ({ page }) => {
   await expect(page.locator("#copy-text-menu-item")).toBeInViewport({ ratio: 1 });
 });
 
+test("on a phone the panel stays closed until something is edited", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("preview.html?template=weekly-report");
+  const brand = page.getByLabel("Brand color hex value");
+  const selected = page.frameLocator("#template-frame").locator("[data-edit-selected]");
+  await expect(selected).toHaveText("8,420 visitors, up 12%");
+  await expect(brand).toBeHidden();
+  await expect(page.locator("#download-link")).toBeInViewport({ ratio: 1 });
+
+  await page.getByRole("button", { name: "Edit this email" }).click();
+  await expect(brand).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Hide" }).click();
+  await expect(brand).toBeHidden();
+
+  // Just above the closed panel, where the open one would cover it.
+  const text = page.frameLocator("#template-frame").getByText("Top pages");
+  await text.scrollIntoViewIfNeeded();
+  await page.locator("#preview-stage").evaluate((stage) => {
+    const frame = stage.querySelector("iframe");
+    const scale = frame.getBoundingClientRect().height / frame.offsetHeight;
+    const target = [...frame.contentDocument.querySelectorAll("*")].find(
+      (element) => !element.children.length && element.textContent.trim() === "Top pages",
+    );
+    const top = frame.getBoundingClientRect().top + target.getBoundingClientRect().top * scale;
+    stage.scrollTop += top - stage.getBoundingClientRect().bottom + 40;
+  });
+  await text.click();
+  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Top pages");
+  await expect(text).toBeInViewport({ ratio: 1 });
+});
+
 test("the panel says when an edit is not in the plain text", async ({
   page,
   context,

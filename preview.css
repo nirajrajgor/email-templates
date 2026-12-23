@@ -196,6 +196,10 @@ body {
   min-height: 0;
 }
 
+.rail-toggle {
+  display: none;
+}
+
 .rail-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -584,5 +588,44 @@ body {
     grid-column: 1;
     grid-row: 3;
     max-height: 45vh;
+  }
+
+  /* Closed until someone edits, so the email gets most of the screen. */
+  .rail-toggle {
+    align-items: center;
+    background: none;
+    border: 0;
+    color: #344054;
+    cursor: pointer;
+    display: flex;
+    flex: 0 0 auto;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    height: 44px;
+    justify-content: space-between;
+    padding: 0 16px;
+  }
+
+  .rail-toggle:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -3px;
+  }
+
+  .customize-rail.is-open .rail-toggle {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .customize-rail.is-open .rail-toggle .icon {
+    transform: rotate(180deg);
+  }
+
+  .customize-rail:not(.is-open) .rail-body {
+    display: none;
+  }
+
+  .customize-rail:not(.is-open) .rail-footer {
+    border-top: 0;
+    padding-top: 0;
   }
 }

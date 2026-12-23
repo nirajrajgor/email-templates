@@ -12,7 +12,7 @@ import {
 const HIGHLIGHT_CSS = `
   [data-edit-id] { cursor: pointer; }
   [data-edit-hover] { outline: 1px solid #2563eb; outline-offset: 2px; }
-  [data-edit-selected] { outline: 2px solid #2563eb; outline-offset: 2px; }
+  [data-edit-selected] { outline: 2px solid #2563eb; outline-offset: 2px; scroll-margin: 16px; }
 `;
 
 const createLineInput = ({ source, value, kind, onInput }) => {
@@ -38,6 +38,9 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
   const inboxPreview = document.getElementById("inbox-preview");
   const panel = document.getElementById("element-panel");
   const scroller = document.getElementById("rail-body");
+  const rail = document.getElementById("customize-panel");
+  const toggle = document.getElementById("rail-toggle");
+  const toggleLabel = document.getElementById("rail-toggle-label");
   const title = document.getElementById("element-title");
   const fieldList = document.getElementById("element-fields");
   const hint = document.getElementById("element-hint");
@@ -149,6 +152,17 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
     if (selected) select(describeElement(source, selected.id, edits));
   };
 
+  // On a narrow screen the panel shares the height with the email, so it can be
+  // hidden. On a wide one it always shows.
+  const setOpen = (isOpen) => {
+    rail.classList.toggle("is-open", isOpen);
+    toggleLabel.textContent = isOpen ? "Hide" : "Edit this email";
+  };
+  toggle.addEventListener("click", () => {
+    setOpen(!rail.classList.contains("is-open"));
+    scroller.scrollTop = 0;
+  });
+
   const findElement = (target) => {
     const marked = target.closest?.("[data-edit-id]");
     return marked && source
@@ -190,6 +204,14 @@ export const initElementPanel = ({ edits, onChange, onSelect }) => {
         const element = findElement(event.target);
         if (!element) return;
         select(element);
+        const wasHidden = !scroller.offsetHeight;
+        setOpen(true);
+        // The panel has just covered the lower part of the email.
+        if (wasHidden) {
+          doc
+            .querySelector("[data-edit-selected]")
+            ?.scrollIntoView({ block: "nearest" });
+        }
         // On a short panel the brand colors can push the fields out of view.
         scroller.scrollTop = panel.offsetTop;
       });
