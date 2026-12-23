@@ -1,5 +1,6 @@
 :root {
   --bar-height: 64px;
+  --pane-height: calc(100vh - var(--bar-height));
   --focus-ring: 3px solid rgba(37, 99, 235, 0.35);
   --border: #e6e8ec;
   --text: #172033;
@@ -7,6 +8,14 @@
   --surface: #ffffff;
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
+}
+
+/* Phone browsers cover part of 100vh with their own bars, which would hide the
+   download button. */
+@supports (height: 100dvh) {
+  :root {
+    --pane-height: calc(100dvh - var(--bar-height));
+  }
 }
 
 * {
@@ -50,16 +59,11 @@ body {
   backdrop-filter: blur(12px);
 }
 
-.toolbar-left,
-.toolbar-right {
+.toolbar-left {
   align-items: center;
   display: flex;
   gap: 10px;
   min-width: 0;
-}
-
-.toolbar-right {
-  justify-content: flex-end;
 }
 
 .back-link,
@@ -137,11 +141,12 @@ body {
   box-shadow: 0 12px 30px rgba(23, 32, 51, 0.14);
   padding: 6px;
   position: absolute;
-  top: calc(100% + 8px);
   z-index: 20;
 }
 
+/* The button sits at the bottom of the page, so its menu opens upward. */
 .copy-menu-list {
+  bottom: calc(100% + 8px);
   min-width: 190px;
   right: 0;
 }
@@ -184,7 +189,7 @@ body {
 .preview-body {
   display: flex;
   align-items: stretch;
-  height: calc(100vh - var(--bar-height));
+  height: var(--pane-height);
 }
 
 .preview-body > .preview-stage {
@@ -198,7 +203,7 @@ body {
   display: flex;
   flex: 0 0 300px;
   flex-direction: column;
-  height: calc(100vh - var(--bar-height));
+  height: var(--pane-height);
 }
 
 .rail-body {
@@ -220,6 +225,15 @@ body {
   border-top: 1px solid var(--border);
   flex: 0 0 auto;
   padding: 12px 16px;
+}
+
+.export-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.export-buttons .primary {
+  flex: 1 1 auto;
 }
 
 .element-title {
@@ -345,6 +359,19 @@ body {
   outline: var(--focus-ring);
 }
 
+.change-summary {
+  align-items: center;
+  color: #344054;
+  display: flex;
+  font-size: 13px;
+  justify-content: space-between;
+  margin: -4px 0 8px;
+}
+
+.change-summary[hidden] {
+  display: none;
+}
+
 .action-button:disabled {
   cursor: default;
   opacity: 0.72;
@@ -369,7 +396,7 @@ body {
 /* Keep the canvas neutral so the template remains visually distinct. */
 .preview-stage {
   background: #eef0f3;
-  height: calc(100vh - var(--bar-height));
+  height: var(--pane-height);
   overflow: auto;
   padding: 0;
   transition: background-color 180ms ease;
@@ -408,13 +435,14 @@ body {
   background: var(--template-bg, #ffffff);
   border: 0;
   display: block;
-  height: calc(100vh - var(--bar-height));
+  height: var(--pane-height);
   margin: 0;
   width: var(--frame-width, 600px);
 }
 
 .dark-menu-list {
   left: 50%;
+  top: calc(100% + 8px);
   transform: translateX(-50%);
   width: 300px;
 }
@@ -477,6 +505,8 @@ body {
   text-align: center;
 }
 
+#copy-menu-button:focus-visible,
+#download-link:focus-visible,
 .dark-toggle:focus-visible,
 #viewport-menu-button:focus-visible {
   outline: var(--focus-ring);
@@ -501,32 +531,18 @@ body {
   width: 16px;
 }
 
+/* The rail is 300px wide, so a fourth column of that width, less the grid gap,
+   centers the view menus over the email instead of the window. */
+@media (min-width: 80rem) {
+  .preview-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 284px;
+  }
+}
+
 @media (max-width: 760px) {
   .preview-toolbar {
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "left right"
-      "center center";
-    height: auto;
-    min-height: var(--bar-height);
-    padding: 10px 12px;
-    row-gap: 10px;
-  }
-
-  .toolbar-left {
-    grid-area: left;
-  }
-
-  .toolbar-center {
-    flex-wrap: wrap;
-    grid-area: center;
-    justify-content: center;
-    justify-self: stretch;
-  }
-
-  .toolbar-right {
-    gap: 8px;
-    grid-area: right;
+    padding: 0 12px;
   }
 
   .template-title {
@@ -537,16 +553,16 @@ body {
     display: none;
   }
 
-  .action-button {
+  .preview-toolbar .action-button {
     padding: 0 10px;
   }
 
-  .action-button span {
+  .preview-toolbar .action-button span {
     display: none;
   }
 
   /* Stays labelled: an icon-only desktop/mobile pair is not self-explanatory. */
-  .dark-toggle span {
+  .preview-toolbar .dark-toggle span {
     display: inline;
   }
 

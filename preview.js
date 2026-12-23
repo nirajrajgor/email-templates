@@ -264,6 +264,7 @@ const copyMenuList = document.getElementById("copy-menu-list");
 const copyHtmlMenuItem = document.getElementById("copy-html-menu-item");
 const copyTextMenuItem = document.getElementById("copy-text-menu-item");
 const changeSummary = document.getElementById("change-summary");
+const changeCountLabel = document.getElementById("change-count");
 const overflowWarning = document.getElementById("overflow-warning");
 const darkMenu = document.getElementById("dark-menu");
 const darkMenuButton = document.getElementById("dark-menu-button");
@@ -652,9 +653,12 @@ const updateDownload = () => {
 
 let customizer = null;
 let brandChangeCount = 0;
+const pluralize = (count) => `${count} ${count === 1 ? "change" : "changes"}`;
 
 const syncChangeSummary = () => {
-  changeSummary.hidden = !edits.size && !brandChangeCount;
+  const count = edits.size + brandChangeCount;
+  changeSummary.hidden = count === 0;
+  changeCountLabel.textContent = count ? `${pluralize(count)} included` : "";
 };
 
 // Redraw once after a burst of picker or keyboard input.

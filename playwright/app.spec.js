@@ -218,6 +218,8 @@ test("an edited element keeps its color when the brand color changes", async ({
   await button.click();
   await page.getByLabel("Background hex value").fill("#0000cc");
   await expect(cell).toHaveCSS("background-color", "rgb(0, 0, 204)");
+  // The brand color and the button's own color.
+  await expect(page.getByText("2 changes included")).toBeVisible();
 
   await brand.fill("#660066");
   await expect(review).toHaveCSS("color", "rgb(102, 0, 102)");
@@ -248,12 +250,14 @@ test("the page opens on the main heading, and changes can be undone", async ({
 
   await text.fill("9,100 visitors, up 20%");
   await page.getByLabel("Text color hex value").fill("#aa0000");
+  await expect(summary).toContainText("2 changes included");
   await page.getByRole("button", { name: "Undo text", exact: true }).click();
   await expect(email.locator("h1")).toHaveText("8,420 visitors, up 12%");
   await expect(email.locator("h1")).toHaveCSS("color", "rgb(170, 0, 0)");
-  await expect(summary).toBeVisible();
+  await expect(summary).toContainText("1 change included");
 
   await brand.fill("#123456");
+  await expect(summary).toContainText("2 changes included");
   await page.getByRole("button", { name: "Reset all" }).click();
   await expect(summary).toBeHidden();
   await expect(brand).toHaveValue("#0f6b4f");
@@ -267,6 +271,20 @@ test("the page opens on the main heading, and changes can be undone", async ({
   await page.locator("#preview-stage").click({ position: { x: 4, y: 200 } });
   await expect(email.locator("[data-edit-selected]")).toHaveCount(0);
   await expect(page.getByText("Click anything in the email to edit it.")).toBeVisible();
+});
+
+test("download and copy stay in reach on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("preview.html?template=better-auth-change-email");
+  await page
+    .frameLocator("#template-frame")
+    .getByText("Confirm change", { exact: true })
+    .click();
+
+  await expect(page.locator("#download-link")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#element-title")).toBeInViewport({ ratio: 1 });
+  await page.locator("#copy-menu-button").click();
+  await expect(page.locator("#copy-text-menu-item")).toBeInViewport({ ratio: 1 });
 });
 
 test("copying reports a template that failed to load", async ({ page, context }) => {
