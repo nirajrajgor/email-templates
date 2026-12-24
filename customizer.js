@@ -147,9 +147,11 @@ export const createColorInput = ({ label, value, onInput }) => {
       setError(hexInput.value.trim().length > 0);
       return;
     }
+    setError(false);
+    // Clearing the field and putting the same color back is not a change.
+    if (next.toLowerCase() === current.toLowerCase()) return;
     current = next;
     colorInput.value = next;
-    setError(false);
     onInput(current);
   });
 
@@ -161,27 +163,27 @@ export const createColorInput = ({ label, value, onInput }) => {
   return { row, error, setValue, focus: () => hexInput.focus() };
 };
 
-// A field's label, with an Undo button that shows once the field is changed.
-export const createFieldHead = ({ tag = "p", label, onUndo }) => {
+// A field's label, with a Reset button that shows once the field is changed.
+export const createFieldHead = ({ tag = "p", label, onReset }) => {
   const head = document.createElement("div");
   head.className = "field-head";
   const text = document.createElement(tag);
   text.className = "field-label";
   text.textContent = label;
 
-  const undo = document.createElement("button");
-  undo.type = "button";
-  undo.className = "text-button";
-  undo.textContent = "Undo";
-  undo.setAttribute("aria-label", `Undo ${label.toLowerCase()}`);
-  undo.hidden = true;
-  undo.addEventListener("click", (event) => {
+  const reset = document.createElement("button");
+  reset.type = "button";
+  reset.className = "text-button";
+  reset.textContent = "Reset";
+  reset.setAttribute("aria-label", `Reset ${label.toLowerCase()}`);
+  reset.hidden = true;
+  reset.addEventListener("click", (event) => {
     // The button is about to hide, so a keyboard user would lose their place.
-    onUndo({ isKeyboard: event.detail === 0 });
+    onReset({ isKeyboard: event.detail === 0 });
   });
 
-  head.append(text, undo);
-  return { head, text, undo };
+  head.append(text, reset);
+  return { head, text, reset };
 };
 
 export const initCustomizer = ({
@@ -192,6 +194,7 @@ export const initCustomizer = ({
   themedExtra,
   html,
   onApply,
+  onChange,
 }) => {
   const container = document.getElementById("brand-colors");
   const colors = [
@@ -214,26 +217,29 @@ export const initCustomizer = ({
   };
 
   colors.forEach((color) => {
-    const setColor = (value) => {
-      // Typing the same color again is not a change, so a reset can still be undone.
+    const setColor = (value, { name = "change", key } = {}) => {
+      // Typing the same color again is not a change.
       if (value.toLowerCase() === color.to.toLowerCase()) return;
       color.to = value;
-      undo.hidden = !isChanged(color);
+      reset.hidden = !isChanged(color);
       applyTheme();
+      onChange({ name: `${color.label.toLowerCase()} ${name}`, key });
     };
     const input = createColorInput({
       label: color.label,
       value: color.from,
-      onInput: setColor,
+      onInput: (value) => setColor(value, { key: color.label }),
     });
-    color.set = (value) => {
+    color.show = (value) => {
+      color.to = value;
       input.setValue(value);
-      setColor(value);
+      reset.hidden = !isChanged(color);
     };
-    const { head, undo } = createFieldHead({
+    const { head, reset } = createFieldHead({
       label: color.label,
-      onUndo: ({ isKeyboard }) => {
-        color.set(color.from);
+      onReset: ({ isKeyboard }) => {
+        input.setValue(color.from);
+        setColor(color.from, { name: "reset" });
         if (isKeyboard) input.focus();
       },
     });
@@ -246,11 +252,11 @@ export const initCustomizer = ({
   container.hidden = false;
 
   return {
-    // Returns a function that brings the colors back.
-    reset: () => {
-      const changed = colors.filter(isChanged).map(({ set, from, to }) => ({ set, from, to }));
-      changed.forEach(({ set, from }) => set(from));
-      return () => changed.forEach(({ set, to }) => set(to));
+    getColors: () => colors.map(({ to }) => to),
+    // For an undo, so this is not reported as a change.
+    setColors: (values) => {
+      colors.forEach(({ show }, index) => show(values[index]));
+      applyTheme();
     },
   };
 };

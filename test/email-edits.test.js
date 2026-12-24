@@ -6,7 +6,6 @@ import { load } from "cheerio";
 
 import {
   applyEdits,
-  applyPlainTextEdits,
   decodeEntities,
   describeElement,
   describeInboxPreview,
@@ -14,6 +13,7 @@ import {
   getMissingScheme,
   parseEmail,
 } from "../email-edits.js";
+import { buildPlainText } from "../plain-text-sections.js";
 
 const TEMPLATES = new URL("../templates/", import.meta.url);
 const files = (await readdir(TEMPLATES)).filter((file) => file.endsWith(".html"));
@@ -24,6 +24,8 @@ const emails = await Promise.all(
   ]),
 );
 
+const applyPlainTextEdits = (plainText, html, edits) =>
+  buildPlainText(plainText, html, edits, new Map());
 const squash = (text) => text.replace(/[\s\u200c]+/g, " ").trim();
 const findByText = (html, text) => {
   const { nodes } = parseEmail(html);
@@ -233,6 +235,7 @@ test("the inbox preview changes only the first line of the plain text", () => {
   assert.deepEqual(edit("Your code\n\nHello\n"), {
     text: "Hi there\n\nHello\n",
     missed: new Set(),
+    missedCount: 0,
   });
   assert.equal(edit("Your code\n\nYour code\n").text, "Hi there\n\nYour code\n");
   for (const other of [
@@ -241,7 +244,7 @@ test("the inbox preview changes only the first line of the plain text", () => {
     "Your\n\ncode\n",
     "",
   ]) {
-    assert.deepEqual(edit(other), { text: other, missed: new Set() });
+    assert.deepEqual(edit(other), { text: other, missed: new Set(), missedCount: 0 });
   }
 });
 
@@ -253,11 +256,13 @@ test("other edits never change the inbox preview in the plain text", () => {
     assert.deepEqual(applyPlainTextEdits(plain, html, new Map(order)), {
       text: "Update now.\n\nTotal: $9\n",
       missed: new Set(["2:text0"]),
+      missedCount: 1,
     });
   }
   assert.deepEqual(applyPlainTextEdits(plain, html, new Map([edits[1]])), {
     text: plain,
     missed: new Set(["2:text0"]),
+    missedCount: 1,
   });
 });
 

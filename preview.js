@@ -1,7 +1,9 @@
 import { initCustomizer } from "./customizer.js";
+import { createHistory } from "./history.js";
 import { applyDarkSimulation } from "./dark-mode.js";
 import { initElementPanel } from "./element-panel.js";
-import { applyEdits, applyPlainTextEdits } from "./email-edits.js";
+import { buildEmail, createArrangement } from "./email-sections.js";
+import { buildPlainText } from "./plain-text-sections.js";
 
 const supabaseTemplate = (title) => ({
   title: `Supabase ${title}`,
@@ -264,7 +266,9 @@ const copyMenuList = document.getElementById("copy-menu-list");
 const copyHtmlMenuItem = document.getElementById("copy-html-menu-item");
 const copyTextMenuItem = document.getElementById("copy-text-menu-item");
 const changeSummary = document.getElementById("change-summary");
-const changeCountLabel = document.getElementById("change-count");
+const changeStatus = document.getElementById("change-status");
+const lastChange = document.getElementById("last-change");
+const undoButton = document.getElementById("undo");
 const resetButton = document.getElementById("reset-all");
 const copyNote = document.getElementById("copy-note");
 const overflowWarning = document.getElementById("overflow-warning");
@@ -284,10 +288,12 @@ const MOBILE_FRAME_WIDTH = 375;
 let frameResizeObserver = null;
 let viewportMode = "desktop";
 // The email is always rebuilt in one direction: the file, then the brand color,
-// then the edits. An edited element therefore keeps its own color.
+// then the edits and the order of the sections. An edited element therefore
+// keeps its own color.
 let originalHtml = null;
 let themedHtml = null;
 const edits = new Map();
+const arrangement = createArrangement();
 
 const getFallbackFrameHeight = () => window.innerHeight - toolbar.offsetHeight;
 
@@ -307,6 +313,7 @@ const attachPanel = () => {
   if (doc === attachedDocument) return false;
   attachedDocument = doc;
   elementPanel.attach(doc);
+  doc.addEventListener("keydown", undoByKey);
   return true;
 };
 const attachWhenParsed = () => {
@@ -318,7 +325,9 @@ const attachWhenParsed = () => {
 
 const renderFrame = () => {
   if (themedHtml === null) return;
-  const html = applyEdits(themedHtml, edits, { withIds: true });
+  const html = buildEmail(themedHtml, edits, arrangement.layout, {
+    withIds: true,
+  });
   frame.srcdoc = stripsEmbeddedCss(viewportMode)
     ? removeStyleBlocks(html)
     : html;
@@ -440,6 +449,9 @@ const syncPreviewSize = () => {
     updateOverflowWarning(0);
   }
 
+  // Some emails are at least as tall as the frame, so an earlier, taller email
+  // would keep it from shrinking.
+  frame.style.height = "";
   const frameHeight = getFrameContentHeight();
   const available = Math.max(
     0,
@@ -477,6 +489,7 @@ frame.addEventListener("load", () => {
   syncFrameDarkSimulation();
   // Animation frames stop in a background tab, so the load attaches it too.
   if (attachPanel()) cancelAnimationFrame(attachRequest);
+  elementPanel.revealSection();
 });
 window.addEventListener("resize", syncToolbarHeight);
 new ResizeObserver(syncToolbarHeight).observe(toolbar);
@@ -652,17 +665,25 @@ const getPlainText = () =>
   }));
 
 const syncMissedEdits = async () => {
-  if (!edits.size) return elementPanel.setMissed(new Set());
+  if (!edits.size && !arrangement.layout.size) {
+    return elementPanel.setMissed(new Set());
+  }
   try {
     const plainText = await getPlainText();
-    const { missed } = applyPlainTextEdits(plainText, originalHtml, edits);
+    const { missed } = buildPlainText(
+      plainText,
+      originalHtml,
+      edits,
+      arrangement.layout,
+    );
     elementPanel.setMissed(missed);
   } catch (error) {}
 };
 
 let downloadBlobUrl = null;
 
-const getEmailHtml = () => applyEdits(themedHtml, edits);
+const getEmailHtml = () =>
+  buildEmail(themedHtml, edits, arrangement.layout);
 
 // Edits live only in this page, so warn before leaving when the email differs
 // from both the original and the version last copied or downloaded.
@@ -686,23 +707,38 @@ let customizer = null;
 let brandChangeCount = 0;
 const pluralize = (count) => `${count} ${count === 1 ? "change" : "changes"}`;
 
-// Set by "Reset all" until the next change, so the reset can be undone.
-let lastReset = null;
+// Set once the email has loaded.
+let history = null;
+let originalState = null;
+
+const countAllChanges = () =>
+  elementPanel.countChanges() + brandChangeCount;
 
 const syncChangeSummary = () => {
-  const count = lastReset?.count ?? edits.size + brandChangeCount;
-  changeSummary.hidden = count === 0;
-  changeCountLabel.textContent = count
-    ? `${pluralize(count)} ${lastReset ? "removed" : "included"}`
-    : "";
-  resetButton.textContent = lastReset ? "Undo reset" : "Reset all";
+  const count = countAllChanges();
+  const step = history?.last();
+  // Moving a section and moving it back leaves no change, but two steps.
+  changeSummary.hidden = !count && !step;
+  const last = step ? `Last: ${step.name}` : "";
+  // "Last: text color" says enough, and the row has little room.
+  lastChange.textContent = last.replace(/ change$/, "");
+  lastChange.title = last;
+  changeStatus.textContent = [count ? `${pluralize(count)} included` : "No changes", last]
+    .filter(Boolean)
+    .join(". ");
+  resetButton.textContent = count ? `Reset all (${count})` : "Reset all";
+  // Keeps its space, so that Undo stays under the pointer.
+  resetButton.style.visibility = count ? "" : "hidden";
+  undoButton.hidden = !step;
+  const label = step ? `Undo ${step.name}` : "Undo";
+  undoButton.setAttribute("aria-label", label);
+  undoButton.title = label;
   copyNote.hidden = true;
 };
 
 // Redraw once after a burst of picker or keyboard input.
 let updateTimer;
 const updateSoon = () => {
-  lastReset = null;
   syncChangeSummary();
   clearTimeout(updateTimer);
   updateTimer = setTimeout(() => {
@@ -712,33 +748,70 @@ const updateSoon = () => {
   }, 150);
 };
 
+const recordChange = (change) => {
+  history.record(change);
+  updateSoon();
+};
+
 const elementPanel = initElementPanel({
   edits,
-  onChange: updateSoon,
+  arrangement,
+  onChange: recordChange,
   onSelect: closeDropdowns,
 });
 
-const resetAll = () => {
-  const count = edits.size + brandChangeCount;
-  const previousEdits = [...edits];
-  edits.clear();
-  const restoreColors = customizer?.reset();
-  elementPanel.refresh();
-  updateSoon();
+// Everything that a change can touch. An undo puts back the state before it.
+const readState = () => ({
+  edits: [...edits],
+  layout: [...arrangement.layout],
+  colors: customizer?.getColors(),
+});
 
-  const undo = () => {
-    previousEdits.forEach(([key, value]) => edits.set(key, value));
-    restoreColors?.();
-    elementPanel.refresh();
-    updateSoon();
-  };
-  lastReset = { count, undo };
-  syncChangeSummary();
+const restoreState = ({ edits: savedEdits, layout, colors }) => {
+  edits.clear();
+  savedEdits.forEach(([key, value]) => edits.set(key, value));
+  arrangement.layout = new Map(layout);
+  if (colors) customizer.setColors(colors);
 };
 
+const undo = () => {
+  const step = history?.undo();
+  if (!step) return;
+  const focused = document.activeElement;
+  restoreState(step.state);
+  elementPanel.showUndone(step.target);
+  updateSoon();
+
+  // The fields were drawn again, and the button hides after the last step.
+  const isShown = (element) => element?.isConnected && element.offsetParent;
+  if (focused === document.body || isShown(focused)) return;
+  [document.getElementById(focused.id), undoButton, downloadLink].find(isShown)?.focus();
+};
+undoButton.addEventListener("click", undo);
+
+// Takes the place of the browser's own undo, which knows one field at most.
+const undoByKey = (event) => {
+  const isUndo =
+    event.key?.toLowerCase() === "z" &&
+    (event.metaKey || event.ctrlKey) &&
+    !event.shiftKey &&
+    !event.altKey;
+  if (!isUndo) return;
+  // Half a color, or none, is not a change yet, so there the browser's undo is
+  // right.
+  const { target } = event;
+  const isEmptyColor = target.matches?.(".color-row input") && !target.value;
+  if (isEmptyColor || target.matches?.(".is-invalid")) return;
+  event.preventDefault();
+  undo();
+};
+document.addEventListener("keydown", undoByKey);
+
 resetButton.addEventListener("click", () => {
-  if (lastReset) lastReset.undo();
-  else resetAll();
+  restoreState(originalState);
+  elementPanel.refresh();
+  recordChange({ name: "reset all" });
+  undoButton.focus();
 });
 
 // Clicking beside the email clears the outline, for a clean look at the email.
@@ -769,13 +842,14 @@ copyTextMenuItem.addEventListener("click", async () => {
   copyDropdown.setOpen(false);
   let missedCount = 0;
   const copied = await copyToClipboard(copyMenuButton, async () => {
-    const { text, missed } = applyPlainTextEdits(
+    const result = buildPlainText(
       await getPlainText(),
       originalHtml,
       edits,
+      arrangement.layout,
     );
-    missedCount = missed.size;
-    return { content: text, message: "Text copied" };
+    missedCount = result.missedCount;
+    return { content: result.text, message: "Text copied" };
   });
   copyNote.textContent = `The copied text is missing ${pluralize(missedCount)}.`;
   copyNote.hidden = copied === null || missedCount === 0;
@@ -793,22 +867,25 @@ const init = async () => {
   elementPanel.selectMainElement();
   renderFrame();
 
-  if (!template.brand) return;
-  customizer = initCustomizer({
-    brand: template.brand,
-    accent: template.accent,
-    background: template.background,
-    pinned: template.pinned,
-    themedExtra: template.themedExtra,
-    html: originalHtml,
-    onApply: ({ html, background, changeCount }) => {
-      brandChangeCount = changeCount;
-      themedHtml = html;
-      elementPanel.setSource(html);
-      stage.style.setProperty("--template-bg", background);
-      updateSoon();
-    },
-  });
+  if (template.brand) {
+    customizer = initCustomizer({
+      brand: template.brand,
+      accent: template.accent,
+      background: template.background,
+      pinned: template.pinned,
+      themedExtra: template.themedExtra,
+      html: originalHtml,
+      onApply: ({ html, background, changeCount }) => {
+        brandChangeCount = changeCount;
+        themedHtml = html;
+        elementPanel.setSource(html);
+        stage.style.setProperty("--template-bg", background);
+      },
+      onChange: recordChange,
+    });
+  }
+  originalState = readState();
+  history = createHistory(readState);
 };
 
 init();

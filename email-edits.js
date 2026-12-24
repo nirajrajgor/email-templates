@@ -80,9 +80,11 @@ export const parseEmail = (html) => {
     outlook = null;
   };
 
-  const close = (depth) => {
-    stack.splice(depth).forEach((node) => {
+  // Only the first closed node owns the end tag. The rest were left open in it.
+  const close = (depth, tagStart, tagEnd) => {
+    stack.splice(depth).forEach((node, index) => {
       node.last = nodes.length - 1;
+      node.outerEnd = index ? tagStart : tagEnd;
     });
   };
 
@@ -98,7 +100,7 @@ export const parseEmail = (html) => {
       const depth = stack.findLastIndex(
         (node) => node.tag === endTag.toLowerCase(),
       );
-      if (depth >= 0) close(depth);
+      if (depth >= 0) close(depth, match.index, end);
       outlook = null;
     } else if (startTag) {
       const tag = startTag.toLowerCase();
@@ -111,6 +113,7 @@ export const parseEmail = (html) => {
         isBody,
         start: match.index,
         end,
+        outerEnd: end,
         texts: [],
         outlook: tag === "a" ? outlook : null,
       };
@@ -121,7 +124,7 @@ export const parseEmail = (html) => {
       outlook = null;
     }
   }
-  close(0);
+  close(0, html.length, html.length);
 
   return { html, nodes };
 };
@@ -140,7 +143,7 @@ const findAttribute = (tag, name) => {
   return null;
 };
 
-const getAttribute = (tag, name) => findAttribute(tag, name)?.value ?? null;
+export const getAttribute = (tag, name) => findAttribute(tag, name)?.value ?? null;
 
 const setAttribute = (tag, name, value) => {
   const found = findAttribute(tag, name);
@@ -241,12 +244,12 @@ const setBackground = (tag, value) => {
 
 const hasPadding = (tag) => /[1-9]/.test(getStyle(tag, "padding") ?? "");
 
-const sourceTag = ({ html }, node) => html.slice(node.start, node.end);
+export const sourceTag = ({ html }, node) => html.slice(node.start, node.end);
 
-const isHidden = (doc, node) =>
+export const isHidden = (doc, node) =>
   getStyle(sourceTag(doc, node), "display") === "none";
 
-const countContent = (doc, node) => {
+export const countContent = (doc, node) => {
   let count = 0;
   for (let id = node.id; id <= node.last; id += 1) {
     const { texts, tag } = doc.nodes[id];
@@ -275,7 +278,7 @@ const ancestorsOf = ({ nodes }, node) => {
   return chain;
 };
 
-const readText = ({ html }, { start, end }) =>
+export const readText = ({ html }, { start, end }) =>
   collapse(decodeEntities(html.slice(start, end)));
 
 const describeNode = (doc, node, edits) => {
@@ -358,7 +361,7 @@ export const findMainElement = (doc) => {
   return elements.find(({ label }) => label === "Heading") ?? elements[0] ?? null;
 };
 
-const findInboxPreview = (doc) =>
+export const findInboxPreview = (doc) =>
   doc.nodes.find(
     (node) => node.isBody && node.texts.length && isHidden(doc, node),
   ) ?? null;
@@ -406,16 +409,18 @@ const editOutlookCopy = (copy, property, value) => {
   );
 };
 
-const splice = (text, changes) => {
+// Returns one part of the text with the changes inside it made.
+export const splice = (text, changes, from = 0, to = text.length) => {
   let result = "";
-  let end = 0;
-  [...changes]
+  let end = from;
+  changes
+    .filter((change) => change.start >= from && change.end <= to)
     .sort((a, b) => a.start - b.start)
     .forEach((change) => {
       result += text.slice(end, change.start) + change.value;
       end = change.end;
     });
-  return result + text.slice(end);
+  return result + text.slice(end, to);
 };
 
 const splitKey = (key) => {
@@ -428,12 +433,11 @@ const isEmptied = (doc, node, edits) =>
   node.texts.every((_, index) => edits.get(`${node.id}:text${index}`)?.trim() === "") &&
   countContent(doc, node) === node.texts.length;
 
-// withIds marks each element for the preview, so a click can be traced back to
-// the source, and an element without text left so it stays clickable. Copied and downloaded HTML never carries the marks.
-export const applyEdits = (html, edits, { withIds = false } = {}) => {
-  if (!edits.size && !withIds) return html;
-  const doc = parseEmail(html);
-  const { nodes } = doc;
+// getMark returns the id that marks an element for the preview, so a click can
+// be traced back to the source. An element without text left is marked too, so
+// it stays clickable. Copied and downloaded HTML never carries the marks.
+export const getChanges = (doc, edits, getMark = null) => {
+  const { html, nodes } = doc;
   const tags = new Map();
   const outlookCopies = new Map();
   const changes = [];
@@ -489,11 +493,11 @@ export const applyEdits = (html, edits, { withIds = false } = {}) => {
     }
   });
 
-  if (withIds) {
+  if (getMark) {
     nodes
       .filter((node) => node.isBody)
       .forEach((node) =>
-        editTag(node, (tag) => setAttribute(tag, "data-edit-id", node.id)),
+        editTag(node, (tag) => setAttribute(tag, "data-edit-id", getMark(node))),
       );
     nodes
       .filter((node) => isEmptied(doc, node, edits))
@@ -506,7 +510,13 @@ export const applyEdits = (html, edits, { withIds = false } = {}) => {
   outlookCopies.forEach((value, { outlook }) =>
     changes.push({ ...outlook, value }),
   );
-  return splice(html, changes);
+  return changes;
+};
+
+export const applyEdits = (html, edits, { withIds = false } = {}) => {
+  if (!edits.size && !withIds) return html;
+  const doc = parseEmail(html);
+  return splice(html, getChanges(doc, edits, withIds ? ({ id }) => id : null));
 };
 
 // Any space matches any other, since the HTML has "up&nbsp;12%" where the plain
@@ -549,7 +559,7 @@ const locateLink = (plainText, text) => {
 };
 
 // Most plain-text files open with the inbox preview as their whole first line.
-const locateInboxPreview = (plainText, text) => {
+export const locateInboxPreview = (plainText, text) => {
   const start = plainText.search(/\S/);
   const line = plainText.slice(start).split(/\r?\n/, 1)[0].trimEnd();
   return text && collapse(line) === text
@@ -557,9 +567,7 @@ const locateInboxPreview = (plainText, text) => {
     : null;
 };
 
-export const applyPlainTextEdits = (plainText, html, edits) => {
-  if (!edits.size) return { text: plainText, missed: new Set() };
-  const doc = parseEmail(html);
+export const getPlainTextChanges = (plainText, doc, edits) => {
   const inboxPreview = findInboxPreview(doc);
   const firstLine =
     inboxPreview &&
@@ -574,6 +582,13 @@ export const applyPlainTextEdits = (plainText, html, edits) => {
   );
   const isRepeated = (text) =>
     allTexts.filter((item) => item === text).length > 1;
+  // "Button not working? Use this link" shows the address of the button, and
+  // the plain text has it only with the button.
+  const isAddress = (text) =>
+    doc.nodes.some(
+      (node) =>
+        node.tag === "a" && getAttribute(sourceTag(doc, node), "href") === text,
+    );
   const changes = [];
   const missed = new Set();
 
@@ -593,7 +608,7 @@ export const applyPlainTextEdits = (plainText, html, edits) => {
     }
 
     let range = null;
-    if (text && !isRepeated(text)) {
+    if (text && !isRepeated(text) && !(isText && isAddress(text))) {
       const link = node.tag === "a" ? locateLink(below, text) : null;
       range = isText
         ? (link?.label ?? locateText(below, text))
@@ -606,5 +621,5 @@ export const applyPlainTextEdits = (plainText, html, edits) => {
     else missed.add(key);
   });
 
-  return { text: splice(plainText, changes), missed };
+  return { changes, missed };
 };
