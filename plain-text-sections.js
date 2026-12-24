@@ -228,7 +228,7 @@ export const buildPlainText = (plainText, html, edits, layout) => {
   const doc = parseEmail(html);
   const containers = findSections(doc);
   const missed = new Set();
-  // The edits of a removed section are only kept for an undo.
+  // An edit stays in the list when its section is removed.
   const shown = new Map(
     [...edits].filter(([key]) => isPresent(containers, layout, parseKey(key).ref)),
   );

@@ -105,11 +105,10 @@ export const findSections = (doc) => {
   return containers;
 };
 
-// history holds what to go back to for each section change. Copy numbers are
-// never used twice, so an undone duplicate cannot lend its edits to a new one.
+// Copy numbers are never used twice, so a removed duplicate cannot lend its
+// edits to a new one.
 export const createArrangement = () => ({
   layout: new Map(),
-  history: [],
   copyCount: 0,
 });
 
@@ -399,7 +398,7 @@ export const listSectionChanges = (containers, layout) =>
       ];
     });
 
-// An edit in a section that was removed is kept for an undo, but not counted.
+// An edit stays in the list when its section is removed, but is not counted.
 export const countChanges = (containers, layout, edits) =>
   listSectionChanges(containers, layout).length +
   [...edits.keys()].filter((key) =>

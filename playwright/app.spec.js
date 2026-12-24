@@ -155,7 +155,7 @@ test("customization updates the preview and downloaded HTML", async ({ page }) =
   expect(downloaded).toContain("#123456");
   expect(downloaded).toContain("#7c3aed");
 
-  await page.getByRole("button", { name: "Undo brand color" }).click();
+  await page.getByRole("button", { name: "Reset brand color" }).click();
   await expect.poll(() => frame.getAttribute("srcdoc")).not.toContain("#123456");
 });
 
@@ -417,7 +417,7 @@ test("the skip link moves past the email", async ({ page }) => {
   await expect(brand).toBeFocused();
 });
 
-test("a reset can be undone until the next change", async ({ page }) => {
+test("a reset can be undone, also after another change", async ({ page }) => {
   await page.goto("preview.html?template=gift-decor");
   const summary = page.locator("#change-summary");
   const text = page.getByLabel("Text", { exact: true });
@@ -432,7 +432,7 @@ test("a reset can be undone until the next change", async ({ page }) => {
   const edited = await readDownload(page);
 
   await page.getByRole("button", { name: "Reset all" }).click();
-  await expect(summary).toContainText("4 changes removed");
+  await expect(summary).toContainText("No changes");
   await expect(brand).toHaveValue(original);
   await expect.poll(() => readDownload(page)).not.toContain("#7c3aed");
 
@@ -448,7 +448,9 @@ test("a reset can be undone until the next change", async ({ page }) => {
   await page.getByRole("button", { name: "Reset all" }).click();
   await brand.fill("#654321");
   await expect(summary).toContainText("1 change included");
-  await expect(page.getByRole("button", { name: "Undo reset" })).toBeHidden();
+  await page.getByRole("button", { name: "Undo brand color" }).click();
+  await page.getByRole("button", { name: "Undo reset" }).click();
+  await expect.poll(() => readDownload(page)).toBe(edited);
 });
 
 test("the panel shows the page color after the card changes", async ({ page }) => {
@@ -483,7 +485,7 @@ test("a deleted text can be clicked and restored", async ({ page }) => {
   await expect(text).toHaveValue("Top pages");
   await email.locator("h1").click();
   await expect(text).toHaveValue("");
-  await page.getByRole("button", { name: "Undo text", exact: true }).click();
+  await page.getByRole("button", { name: "Reset text", exact: true }).click();
   await expect(email.locator("h1")).toHaveText("8,420 visitors, up 12%");
 });
 
@@ -525,7 +527,7 @@ test("an edited element keeps its color when the brand color changes", async ({
   await expect(cell).toHaveCSS("background-color", "rgb(0, 0, 204)");
 
   // The field shows the brand color again, not the one from when it was opened.
-  await page.getByRole("button", { name: "Undo background" }).click();
+  await page.getByRole("button", { name: "Reset background" }).click();
   await expect(cell).toHaveCSS("background-color", "rgb(102, 0, 102)");
   await expect(page.getByLabel("Background hex value")).toHaveValue("#660066");
   await brand.fill("#006600");
@@ -550,7 +552,7 @@ test("the page opens on the main heading, and changes can be undone", async ({
   await text.fill("9,100 visitors, up 20%");
   await page.getByLabel("Text color hex value").fill("#aa0000");
   await expect(summary).toContainText("2 changes included");
-  await page.getByRole("button", { name: "Undo text", exact: true }).click();
+  await page.getByRole("button", { name: "Reset text", exact: true }).click();
   await expect(email.locator("h1")).toHaveText("8,420 visitors, up 12%");
   await expect(email.locator("h1")).toHaveCSS("color", "rgb(170, 0, 0)");
   await expect(summary).toContainText("1 change included");
@@ -558,7 +560,7 @@ test("the page opens on the main heading, and changes can be undone", async ({
   await brand.fill("#123456");
   await expect(summary).toContainText("2 changes included");
   await page.getByRole("button", { name: "Reset all" }).click();
-  await expect(summary).toContainText("2 changes removed");
+  await expect(summary).toContainText("No changes");
   await expect(brand).toHaveValue("#0f6b4f");
   await expect(page.getByLabel("Text color hex value")).toHaveValue("#14181f");
   const original = await page.evaluate(() =>
@@ -614,8 +616,10 @@ test("sections can be moved, duplicated and removed", async ({ page, context }) 
 
   await page.getByRole("button", { name: "Undo remove section" }).click();
   await expect(email.getByText("To do this week")).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo text" }).click();
+  await expect(email.getByText("Popular pages")).toHaveCount(2);
   await page.getByRole("button", { name: "Undo duplicate section" }).click();
-  await expect(email.getByText("Slow pages")).toHaveCount(0);
+  await expect(email.getByText("Popular pages")).toHaveCount(1);
 
   await expect(summary).toContainText("2 changes included");
   const changed = await readDownload(page);
@@ -639,7 +643,7 @@ test("section buttons work from the keyboard and stop at the ends", async ({
   await expect(up).toHaveAttribute("aria-disabled", "false");
   await up.press("Enter");
   await expect(up).toBeFocused();
-  await expect(page.locator("#change-summary")).toBeHidden();
+  await expect(page.locator("#change-summary")).toContainText("No changes");
 
   await page.getByRole("button", { name: "Remove", exact: true }).press("Enter");
   await expect(email.getByText("#6200600")).toHaveCount(0);
@@ -647,6 +651,80 @@ test("section buttons work from the keyboard and stop at the ends", async ({
   await expect(undo).toBeFocused();
   await undo.press("Enter");
   await expect(email.getByText("#6200600")).toHaveCount(1);
+});
+
+test("one undo steps back through every change, whatever is selected", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=weekly-report");
+  const email = page.frameLocator("#template-frame");
+  const summary = page.locator("#change-summary");
+  const undo = summary.getByRole("button", { name: /^Undo/ });
+  const text = page.getByLabel("Text", { exact: true });
+  const states = [];
+  const save = async () => {
+    // The download follows the last change after a short delay.
+    await page.waitForTimeout(300);
+    states.push(await readDownload(page));
+  };
+
+  await save();
+  await email.getByText("Signups", { exact: true }).click();
+  await text.fill("New people");
+  await save();
+  await page.getByLabel("Text color hex value").fill("#aa0000");
+  await save();
+  await page.getByRole("button", { name: "Duplicate" }).click();
+  await save();
+  await text.fill("In the copy");
+  await save();
+  await page.getByRole("button", { name: "Move down" }).click();
+  await save();
+  await page.getByLabel("Brand color hex value").fill("#123456");
+  await save();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await save();
+  await page.locator("#preview-stage").click({ position: { x: 4, y: 200 } });
+
+  const names = [
+    "remove section",
+    "brand color",
+    "move section",
+    "text",
+    "duplicate section",
+    "text color",
+    "text",
+  ];
+  for (const name of names) {
+    states.pop();
+    await expect(undo).toHaveAccessibleName(`Undo ${name}`);
+    await undo.click();
+    await expect.poll(() => readDownload(page)).toBe(states.at(-1));
+  }
+  await expect(summary).toBeHidden();
+  await expect(email.locator("[data-edit-selected]")).toHaveText("Signups");
+});
+
+test("Ctrl+Z undoes from a field and from the email", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const email = page.frameLocator("#template-frame");
+  const heading = email.locator("h1");
+  const text = page.getByLabel("Text", { exact: true });
+  const color = page.getByLabel("Text color hex value");
+
+  await text.fill("Hello");
+  await color.fill("#aa0000");
+  await color.press("ControlOrMeta+z");
+  await expect(color).toHaveValue("#14181f");
+  await expect(color).toBeFocused();
+  await expect(text).toHaveValue("Hello");
+
+  await text.press("Escape");
+  await expect(heading).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(heading).toHaveText("8,420 visitors, up 12%");
+  await expect(heading).toBeFocused();
+  await expect(page.locator("#change-summary")).toBeHidden();
 });
 
 test("removing sections one after another by keyboard keeps the place", async ({
@@ -805,9 +883,9 @@ test("the inbox preview is editable whatever is selected", async ({ page }) => {
     .toMatch(/>\s*450 signups this week\s*&zwnj;&nbsp;/);
   expect(await readDownload(page)).not.toContain("312 signups");
 
-  await page.getByRole("button", { name: "Undo inbox preview" }).click();
+  await page.getByRole("button", { name: "Reset inbox preview" }).click();
   await expect(field).toHaveValue(/^312 signups/);
-  await expect(page.locator("#change-summary")).toBeHidden();
+  await expect(page.locator("#change-summary")).toContainText("No changes");
 });
 
 test("download and copy stay in reach on a phone", async ({ page }) => {

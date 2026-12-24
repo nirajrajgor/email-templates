@@ -58,10 +58,10 @@ const createLineInput = ({ source, value, kind, onInput }) => {
 };
 
 const SECTION_ACTIONS = {
-  up: { name: "move", done: "Section moved up." },
-  down: { name: "move", done: "Section moved down." },
-  duplicate: { name: "duplicate", done: "Section duplicated." },
-  remove: { name: "remove", done: "Section removed." },
+  up: { name: "move", message: "Section moved up." },
+  down: { name: "move", message: "Section moved down." },
+  duplicate: { name: "duplicate", message: "Section duplicated." },
+  remove: { name: "remove", message: "Section removed." },
 };
 
 // Whether a focus ring around the element would be cut off, by the edge of the
@@ -99,8 +99,10 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   const fieldList = document.getElementById("element-fields");
   const hint = document.getElementById("element-hint");
   const sectionControls = document.getElementById("section-controls");
+  const sectionLabel = document.getElementById("section-label");
   const sectionButtons = document.getElementById("section-buttons");
   const sectionNote = document.getElementById("section-note");
+  const undoButton = document.getElementById("undo");
 
   let source = null;
   let containers = [];
@@ -110,7 +112,8 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   let target = null;
   let selected = null;
   let section = null;
-  let sectionMessage = "";
+  // What was just done to a section, until something else is selected.
+  let sectionChange = {};
   let needsReveal = false;
   // The element that has the keyboard focus in the email, or had it last.
   let focusedRef = null;
@@ -140,11 +143,11 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   };
 
   const syncFields = () => {
-    controls.forEach(({ note, noteText, undo, warning }, key) => {
+    controls.forEach(({ note, noteText, reset, warning }, key) => {
       const lines = [noteText, missed.has(key) ? "Plain text not updated." : ""];
       note.textContent = lines.filter(Boolean).join(" ");
       note.hidden = !note.textContent;
-      undo.hidden = !edits.has(key);
+      reset.hidden = !edits.has(key);
       if (!warning) return;
       const scheme = getMissingScheme(edits.get(key) ?? "");
       warning.textContent = scheme ? `Add ${scheme} so this link works.` : "";
@@ -152,23 +155,14 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     });
   };
 
-  const sectionHead = createFieldHead({
-    label: "Section",
-    onUndo: ({ isKeyboard }) => undoSectionChange(isKeyboard),
-  });
-  sectionControls.prepend(sectionHead.head);
-
   const actionButton = (action) =>
     sectionButtons.querySelector(`[data-section-action="${action}"]`);
 
   const syncSection = () => {
-    const last = arrangement.history.at(-1);
-    sectionControls.hidden = !section && !last;
+    const { message, ref } = sectionChange;
+    sectionControls.hidden = !section && !message;
+    sectionLabel.hidden = !section;
     sectionButtons.hidden = !section;
-    sectionHead.undo.hidden = !last;
-    if (last) {
-      sectionHead.undo.setAttribute("aria-label", `Undo ${last.name} section`);
-    }
     if (section) {
       const { layout } = arrangement;
       const isPossible = {
@@ -182,21 +176,12 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
         actionButton(action).setAttribute("aria-disabled", String(!result)),
       );
     }
-    const isMissed =
-      (section && missed.has(`section:${section.ref}`)) ||
-      (last?.name === "remove" && missed.has(`section:${last.ref}`));
-    const note = [sectionMessage, isMissed ? "Plain text not updated." : ""]
+    const isMissed = missed.has(`section:${section?.ref ?? ref}`);
+    const note = [message, isMissed ? "Plain text not updated." : ""]
       .filter(Boolean)
       .join(" ");
     if (sectionNote.textContent !== note) sectionNote.textContent = note;
     sectionNote.hidden = !note;
-  };
-
-  const setLayout = (layout, nextTarget, message) => {
-    arrangement.layout = layout;
-    needsReveal = true;
-    select(nextTarget, message);
-    onChange();
   };
 
   // Where Tab goes on after a section is removed. The line beside it can be
@@ -213,9 +198,9 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   };
 
   const changeSection = (action, isKeyboard) => {
-    const { layout, history } = arrangement;
-    const { name, done } = SECTION_ACTIONS[action];
-    const before = { layout, target, name, ref: section.ref };
+    const { layout } = arrangement;
+    const { name, message } = SECTION_ACTIONS[action];
+    const before = { name: `${name} section`, target };
     let next;
     let nextTarget = target;
     if (action === "duplicate") {
@@ -232,23 +217,20 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
       next = moveSection(layout, section, action === "up" ? -1 : 1);
     }
     if (!next) return;
-    arrangement.history = [...history, before];
-    setLayout(next, nextTarget, done);
+    arrangement.layout = next;
+    needsReveal = true;
+    select(nextTarget, { message, ref: section.ref });
+    onChange(before);
     // The buttons are gone, so a keyboard user would lose their place.
-    if (action === "remove" && isKeyboard) sectionHead.undo.focus();
-  };
-
-  const undoSectionChange = (isKeyboard) => {
-    const last = arrangement.history.at(-1);
-    arrangement.history = arrangement.history.slice(0, -1);
-    setLayout(last.layout, last.target, "Section change undone.");
-    if (isKeyboard && sectionHead.undo.hidden) actionButton("duplicate").focus();
+    if (action === "remove" && isKeyboard) undoButton.focus();
   };
 
   // Holding Enter would press the button again, or the one that gets the focus.
-  sectionControls.addEventListener("keydown", (event) => {
-    if (event.repeat && isOpenKey(event)) event.preventDefault();
-  });
+  [sectionControls, undoButton].forEach((element) =>
+    element.addEventListener("keydown", (event) => {
+      if (event.repeat && isOpenKey(event)) event.preventDefault();
+    }),
+  );
 
   sectionButtons.addEventListener("click", (event) => {
     const button = event.target.closest("[data-section-action]");
@@ -256,23 +238,31 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     changeSection(button.dataset.sectionAction, event.detail === 0);
   });
 
+  const reportEdit = ({ label, key: fieldKey }, key) =>
+    onChange({
+      name: label.toLowerCase(),
+      key,
+      // The inbox preview can be edited whatever is selected.
+      target: fieldKey === inboxPreviewKey ? undefined : target,
+    });
+
   const setEdit = (field, value) => {
     // A chosen color is kept even when it matches, so a later brand color
     // change leaves it alone.
     if (field.kind !== "color" && value === field.source) edits.delete(field.key);
     else edits.set(field.key, value);
-    onChange();
+    reportEdit(field, field.key);
     syncFields();
   };
 
   const renderField = (field) => {
     const inputId = `field-${field.key.replace(":", "-")}`;
-    const { head, text, undo } = createFieldHead({
+    const { head, text, reset } = createFieldHead({
       tag: "label",
       label: field.label,
-      onUndo: ({ isKeyboard }) => {
+      onReset: ({ isKeyboard }) => {
         edits.delete(field.key);
-        onChange();
+        reportEdit(field);
         refresh();
         if (isKeyboard) document.getElementById(inputId)?.focus();
       },
@@ -309,7 +299,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     const note = document.createElement("p");
     note.className = "field-note";
     wrapper.append(note);
-    controls.set(field.key, { note, noteText: field.note, undo, warning });
+    controls.set(field.key, { note, noteText: field.note, reset, warning });
     return wrapper;
   };
 
@@ -320,12 +310,12 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     emailSettings.hidden = false;
   };
 
-  const select = (ref, message = "") => {
+  const select = (ref, change = {}) => {
     const { layout } = arrangement;
     target = ref !== null && isPresent(containers, layout, ref) ? ref : null;
     selected = target && describeRef(source, containers, target, edits);
     section = target && findSection(containers, layout, target);
-    sectionMessage = message;
+    sectionChange = change;
     controls.forEach((_, key) => {
       if (key !== inboxPreviewKey) controls.delete(key);
     });
@@ -345,10 +335,10 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   };
 
   // Shows the current values after an undo or a brand color changed them.
-  const refresh = () => {
+  const refresh = (ref = target) => {
     renderInboxPreview();
     syncFields();
-    select(target);
+    select(ref);
   };
 
   // On a narrow screen the panel shares the height with the email, so it can be
@@ -373,12 +363,15 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   const deselect = () => {
     if (target) select(null);
   };
-  panel.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    setOpen(false);
-    focusEmail(selected?.id ?? focusedRef);
-    deselect();
-  });
+  // Removing a section by keyboard moves the focus to the Undo button.
+  [panel, undoButton].forEach((element) =>
+    element.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      focusEmail(selected?.id ?? focusedRef);
+      deselect();
+    }),
+  );
 
   const openElement = (ref, { isKeyboard }) => {
     select(ref);
@@ -418,6 +411,15 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   return {
     deselect,
     refresh,
+    // Selects what the undone change was made to, unless it had no element.
+    showUndone: (ref) => {
+      needsReveal = true;
+      refresh(ref);
+      const { layout } = arrangement;
+      if (focusedRef !== null && !isPresent(containers, layout, focusedRef)) {
+        focusedRef = target;
+      }
+    },
     countChanges: () => countChanges(containers, arrangement.layout, edits),
     selectMainElement: () => {
       const main = findMainElement(source);

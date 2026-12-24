@@ -390,6 +390,10 @@ body {
   padding-top: 8px;
 }
 
+.section-controls .field-label {
+  margin: 6px 0 8px;
+}
+
 .element-title[hidden] ~ .section-controls {
   border-top: 0;
   padding-top: 0;
@@ -429,8 +433,12 @@ body {
   color: #344054;
   display: flex;
   font-size: 13px;
-  justify-content: space-between;
+  gap: 12px;
   margin: -4px 0 8px;
+}
+
+.change-summary > span {
+  flex: 1;
 }
 
 .change-summary[hidden] {
