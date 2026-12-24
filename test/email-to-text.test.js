@@ -111,6 +111,24 @@ test("a product keeps its link and its name when they are edited", () => {
   );
 });
 
+test("a picture is left out when the link below it goes to the same place", () => {
+  const picture = (address, alt) => `<p><a href="${address}"><img alt="${alt}"></a></p>`;
+  const name = (address) => `<p><a href="${address}">Mug</a></p>`;
+  assert.equal(inBody(picture("#", "Mug") + name("#")), "Mug:\n[add link]\n");
+  assert.equal(
+    inBody(picture("https://a.co", "Blue mug") + name("https://a.co")),
+    "Mug:\nhttps://a.co\n",
+  );
+  assert.equal(
+    inBody(picture("#", "Acme") + name("#")),
+    "Acme:\n[add link]\n\nMug:\n[add link]\n",
+  );
+  assert.equal(
+    inBody(picture("#", "Mug") + name("https://a.co")),
+    "Mug:\n[add link]\n\nMug:\nhttps://a.co\n",
+  );
+});
+
 test("a link without a name is kept, unless another one has its address", () => {
   const icon = `<a href="https://a.co"><img alt=""></a>`;
   assert.equal(inBody(`<p>${icon}</p>`), "Link:\nhttps://a.co\n");

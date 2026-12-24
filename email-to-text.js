@@ -116,6 +116,13 @@ const toCard = (blocks) => {
   return { lines };
 };
 
+// A picture is left out when the link below it goes to the same place. Links that
+// have no address yet must also have the same name.
+const isRepeatedPicture = ({ link, lines }, next) =>
+  link?.isPicture &&
+  next?.lines[1] === link.address &&
+  (link.address !== NO_ADDRESS || next.lines[0] === lines[0]);
+
 // Side by side content is read one cell after the other.
 const joinCells = (cells) => {
   if (cells.length < 2) return cells.flat();
@@ -348,7 +355,9 @@ export const emailToText = (html) => {
   };
 
   const preview = findInboxPreview(doc);
-  const blocks = readBlock(nodes.find(({ tag }) => tag === "body"));
+  const blocks = readBlock(nodes.find(({ tag }) => tag === "body")).filter(
+    (block, index, all) => !isRepeatedPicture(block, all[index + 1]),
+  );
   const first = preview ? [{ lines: [readText(doc, preview.texts[0])] }] : [];
   return `${[...first, ...blocks].map(({ lines }) => lines.join("\n")).join("\n\n")}\n`;
 };
