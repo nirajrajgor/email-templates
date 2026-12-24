@@ -14,7 +14,9 @@ import {
   findLinkMismatches,
   findSection,
   findSections,
+  isListBlock,
   isPresent,
+  isRow,
   moveSection,
   removeSection,
 } from "../email-sections.js";
@@ -208,6 +210,101 @@ test("a card's last section cannot be removed", () => {
   assert.equal(removeSection(layout, at(layout, idOf("Three"))), null);
   assert.equal(moveSection(ORIGINAL, at(ORIGINAL, idOf("One")), -1), null);
   assert.equal(moveSection(ORIGINAL, at(ORIGINAL, idOf("Three")), 1), null);
+});
+
+// The rows of each list, without its heading, its total and the lines between.
+const LISTS = {
+  "abandoned-cart.html": [2, 3],
+  "account-billing-update.html": [5, 3],
+  "ecommerce-order.html": [3],
+  "gift-card.html": [3],
+  "login-alert.html": [4],
+  "music-event-promotion.html": [3],
+  "payment-failed.html": [3],
+  "price-drop.html": [2],
+  "product-confirmation.html": [3],
+  "replenishment-reminder.html": [3],
+  "subscription-cancelled.html": [4, 4],
+  "support-ticket-confirmation.html": [3],
+  "trial-ending.html": [3],
+  "usage-limit.html": [3],
+  "webinar-invitation.html": [3, 2],
+  "weekly-report.html": [3, 2],
+};
+
+test("the rows of these lists are sections, whatever the brand color is", () => {
+  const countRows = (containers) =>
+    containers
+      .filter(({ isList }) => isList)
+      .map(({ items }) => items.filter(({ kind }) => kind === "section").length);
+  for (const { file, html, containers } of emails) {
+    assert.deepEqual(countRows(containers), LISTS[file] ?? [], file);
+    const recolored = html.replace(/#[0-9a-f]{6}\b/gi, "#2563eb");
+    assert.deepEqual(countRows(findSections(parseEmail(recolored))), LISTS[file] ?? [], file);
+  }
+});
+
+const findText = (doc, text) =>
+  doc.nodes.find((node) => node.texts.some((range) => readText(doc, range) === text)).id;
+
+test("a list is one block that other sections move past, and its rows stay in it", () => {
+  const { doc, html, containers } = emails.find(({ file }) => file === "replenishment-reminder.html");
+  const find = (layout, text, copy = "") => findSection(containers, layout, `${findText(doc, text)}${copy}`);
+  const orderOf = (layout, texts) => {
+    const next = buildEmail(html, NO_EDITS, layout);
+    return texts.toSorted((a, b) => next.indexOf(a) - next.indexOf(b));
+  };
+  const texts = ["Dark roast beans", "Paper filters", "Reorder all"];
+  const button = find(ORIGINAL, "Reorder all, $49.00");
+  assert.deepEqual(orderOf(moveSection(ORIGINAL, button, -1), texts), [
+    "Reorder all",
+    "Dark roast beans",
+    "Paper filters",
+  ]);
+  assert.equal(moveSection(ORIGINAL, find(ORIGINAL, "Paper filters"), 1), null);
+  assert.equal(moveSection(ORIGINAL, find(ORIGINAL, "Dark roast beans"), -1), null);
+
+  const layout = duplicateSection(ORIGINAL, find(ORIGINAL, "Paper filters"), 1);
+  const edits = new Map([[`${findText(doc, "Paper filters")}~1:text0`, "Coffee cups"]]);
+  const words = buildEmail(html, edits, layout).match(/Dark roast beans|Oat milk|Paper filters|Coffee cups/g);
+  assert.deepEqual(words, ["Dark roast beans", "Oat milk", "Paper filters", "Coffee cups"]);
+});
+
+test("the last row takes the list along, unless the block shows more", () => {
+  for (const { file, html, containers } of emails) {
+    for (const { items } of containers.filter(({ isList }) => isList)) {
+      const rows = items.filter(({ kind }) => kind === "section");
+      const block = containers.flatMap((container) => container.items).find(({ container }) => container?.items === items);
+      let layout = ORIGINAL;
+      for (const { first } of rows.slice(0, -1)) {
+        layout = removeSection(layout, findSection(containers, layout, first));
+      }
+      const { first } = rows.at(-1);
+      const removed = removeSection(layout, findSection(containers, layout, first));
+      assert.equal(Boolean(removed), block.hasOnlyRows, file);
+      if (!removed) continue;
+      assertValid(buildEmail(html, NO_EDITS, removed), file);
+      assert.equal(countChanges(containers, removed, NO_EDITS), rows.length, file);
+      assert.equal(isPresent(containers, removed, String(first)), false, file);
+      assert.equal(isPresent(containers, removed, String(block.first)), false, file);
+      assert.equal(findSection(containers, removed, first), null, file);
+    }
+  }
+});
+
+test("a heading or a total selects the whole block, which cannot be duplicated", () => {
+  const { doc, html, containers } = emails.find(({ file }) => file === "abandoned-cart.html");
+  const total = findSection(containers, ORIGINAL, findText(doc, "Total"));
+  const tax = findSection(containers, ORIGINAL, findText(doc, "Tax"));
+  assert.equal(isListBlock(total), true);
+  assert.equal(isRow(total), false);
+  assert.equal(isRow(tax), true);
+  assert.equal(duplicateSection(ORIGINAL, total, 1), null);
+  assert.doesNotMatch(buildEmail(html, NO_EDITS, removeSection(ORIGINAL, total)), /Subtotal|Tax/);
+  // The gap above the total is not copied along with the row above it.
+  const { start, end } = tax.container.items[tax.index];
+  const copied = buildEmail(html, NO_EDITS, duplicateSection(ORIGINAL, tax, 1));
+  assert.equal(copied.length - html.length, end - start);
 });
 
 test("lines between sections stay between sections", () => {

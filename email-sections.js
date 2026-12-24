@@ -11,9 +11,11 @@ import {
   applyEdits,
   countContent,
   describeElement,
+  getAttribute,
   getChanges,
   isHidden,
   parseEmail,
+  sourceTag,
   splice,
 } from "./email-edits.js";
 
@@ -53,6 +55,64 @@ const isMainPart = (doc, { node, parts }, total) =>
     (part) => part.tag !== "tr" || getChildren(doc, part).length === 1,
   );
 
+const TABLE_TAGS = new Set(["table", "tbody"]);
+const SPACING_STYLE_RE = /^(?:border|padding)/i;
+const TEXT_STYLE_RE = /^(?:font|letter|text)/i;
+
+// What the cells of a row have in common with those of a similar row.
+const describeCells = (doc, row, styleRe) =>
+  getChildren(doc, row)
+    .map((cell) => {
+      const tag = sourceTag(doc, cell);
+      const styles = (getAttribute(tag, "style") ?? "")
+        .split(";")
+        .map((style) => style.replace(/\s+/g, " ").trim())
+        .filter((style) => styleRe.test(style));
+      return [getAttribute(tag, "colspan"), getAttribute(tag, "align"), ...styles.sort()].join(";");
+    })
+    .join("|");
+
+// The value that more than half of them are, if there is one.
+const findCommon = (values) =>
+  values.find(
+    (value) => values.filter((other) => other === value).length > values.length / 2,
+  );
+
+// The rows of a list, such as the items of an order, or null for another table.
+// They share their spacing and lines, so that each one fits in any place.
+const findRows = (doc, table) => {
+  const children = getChildren(doc, table);
+  if (!children.every(({ tag }) => tag === "tr")) return null;
+  const filled = children.filter(
+    (child) => !isHidden(doc, child) && countContent(doc, child),
+  );
+  const spacingOf = (row) => describeCells(doc, row, SPACING_STYLE_RE);
+  const textStyleOf = (row) => describeCells(doc, row, TEXT_STYLE_RE);
+
+  const spacing = findCommon(filled.map(spacingOf));
+  const rows = filled.filter((row) => spacingOf(row) === spacing);
+  const textStyles = rows.map(textStyleOf);
+  if (rows.length < 2 || findCommon(textStyles) === undefined) return null;
+
+  // A single text is a line of a footer or a date, and two cells with more than
+  // one are cards beside each other.
+  const isItem = (row) =>
+    countContent(doc, row) > 1 &&
+    getChildren(doc, row).filter((cell) => countContent(doc, cell) > 1).length < 2;
+  // A heading or a total has its own text style. Another row that looks like
+  // these is the first or last one, without a line that a duplicate would need.
+  const isEndRow = (row) => !rows.includes(row) && textStyles.includes(textStyleOf(row));
+  return rows.every(isItem) && !filled.some(isEndRow) ? rows : null;
+};
+
+const findList = (doc, { id, last }) => {
+  for (const node of doc.nodes.slice(id, last + 1)) {
+    const rows = TABLE_TAGS.has(node.tag) && findRows(doc, node);
+    if (rows) return { node, rows };
+  }
+  return null;
+};
+
 // A row of colored cells is worth a section. A single line or gap is not.
 const isDrawing = (doc, node) =>
   doc.nodes
@@ -61,7 +121,7 @@ const isDrawing = (doc, node) =>
 
 // Returns the containers. The items of each one follow each other without gaps:
 // - section: what people remove, duplicate and move
-// - group: holds another container, and others can move past it
+// - group: holds another container, which is the card or the rows of a list
 // - separator: a gap or line between sections
 // - fixed: Outlook's own wrappers and hidden text, which never move
 export const findSections = (doc) => {
@@ -71,14 +131,15 @@ export const findSections = (doc) => {
   if (!root) return containers;
   const total = countContent(doc, body);
 
-  const addContainer = ({ node }) => {
+  // The rows are set for a list, where every row is a section.
+  const addContainer = ({ node, rows }) => {
     const items = [];
     let start = node.end;
     const addItem = (kind, end, child) => {
       items.push({ kind, start, end, first: child?.id, last: child?.last });
       start = end;
     };
-    const container = { id: node.id, items, start };
+    const container = { id: node.id, items, start, isList: Boolean(rows) };
     containers.push(container);
 
     getChildren(doc, node).forEach((child) => {
@@ -87,12 +148,18 @@ export const findSections = (doc) => {
       if (outlook) addItem("fixed", start + outlook.index + outlook[0].length);
 
       const hasContent = countContent(doc, child) > 0;
-      const stack = hasContent && findStack(doc, child);
-      if (isHidden(doc, child)) {
+      const stack = hasContent && !rows && findStack(doc, child);
+      const isMain = stack && isMainPart(doc, stack, total);
+      const inner = isMain ? stack : hasContent && !rows && findList(doc, child);
+      if (isHidden(doc, child) || (rows && hasContent && !rows.includes(child))) {
         addItem("fixed", child.outerEnd, child);
-      } else if (stack && isMainPart(doc, stack, total)) {
+      } else if (inner) {
         addItem("group", child.outerEnd, child);
-        items.at(-1).container = addContainer(stack);
+        items.at(-1).container = addContainer(inner);
+        items.at(-1).hasOnlyRows =
+          !isMain &&
+          countContent(doc, child) ===
+            inner.rows.reduce((count, row) => count + countContent(doc, row), 0);
       } else {
         const isSection = hasContent || isDrawing(doc, child);
         addItem(isSection ? "section" : "separator", child.outerEnd, child);
@@ -104,6 +171,8 @@ export const findSections = (doc) => {
   addContainer(root);
   return containers;
 };
+
+const isMovable = (kind) => kind === "section" || kind === "group";
 
 const contains = ({ first, last }, id) => first <= id && id <= last;
 
@@ -127,34 +196,43 @@ const originalOrder = ({ items }) => items.map((_, index) => ({ index, copy: 0 }
 const orderOf = (container, layout) =>
   layout.get(container.id) ?? originalOrder(container);
 
-// Finds the section around an element, or null for the page and the card.
+// Finds the section around an element, or null for the page and the card. In a
+// list that is the row, or the block with the list for its heading or total.
 export const findSection = (containers, layout, ref) => {
   const { id, copy } = splitRef(ref);
+  let block = null;
   for (const container of containers) {
     const index = container.items.findIndex(
-      (item) => item.kind === "section" && contains(item, id),
+      (item) => isMovable(item.kind) && contains(item, id),
     );
     if (index < 0) continue;
+    const { kind, first, container: inner } = container.items[index];
+    const copyAt = kind === "group" ? 0 : copy;
     const at = orderOf(container, layout).findIndex(
-      (entry) => entry.index === index && entry.copy === copy,
+      (entry) => entry.index === index && entry.copy === copyAt,
     );
     if (at < 0) return null;
-    const { first } = container.items[index];
-    return { container, index, at, copy, ref: joinRef(first, copy) };
+    const section = { container, index, at, copy: copyAt, ref: joinRef(first, copyAt) };
+    if (kind === "section") return { ...section, block };
+    if (inner.isList) block = section;
   }
-  return null;
+  return block;
 };
+
+export const isRow = ({ container }) => container.isList;
+export const isListBlock = ({ container, index }) =>
+  container.items[index].kind === "group";
 
 // The copy numbers that an element is in the email with, where 0 is the original.
 const findCopies = (containers, layout, id) => {
   for (const container of containers) {
-    const index = container.items.findIndex(
-      (item) => item.kind !== "group" && contains(item, id),
-    );
+    const index = container.items.findIndex((item) => contains(item, id));
     if (index < 0) continue;
-    return orderOf(container, layout)
+    const copies = orderOf(container, layout)
       .filter((entry) => entry.index === index)
       .map(({ copy }) => copy);
+    // Inside a group that is still there, the next containers know more.
+    if (container.items[index].kind !== "group" || !copies.length) return copies;
   }
   return [0];
 };
@@ -211,7 +289,6 @@ export const findLinkMismatches = (written, containers, layout, edits) => {
 };
 
 const kindAt = ({ items }, entry) => entry && items[entry.index].kind;
-const isMovable = (kind) => kind === "section" || kind === "group";
 
 const withOrder = (layout, container, order) => {
   const next = new Map(layout);
@@ -243,12 +320,16 @@ export const moveSection = (layout, { container, at }, step) => {
   return withOrder(layout, container, order);
 };
 
-export const removeSection = (layout, { container, at, copy }) => {
+export const removeSection = (layout, { container, at, copy, block }) => {
   const isSection = (entry) => isMovable(kindAt(container, entry));
   const isSeparator = (entry) => kindAt(container, entry) === "separator";
   let order = orderOf(container, layout);
-  // An empty table can still take up space, so its last section stays.
-  if (order.filter(isSection).length < 2) return null;
+  // An empty table can still take up space, so its last section stays. The last
+  // row of a list takes the block along, unless that shows something else too.
+  if (order.filter(isSection).length < 2) {
+    const hasOnlyRows = block?.container.items[block.index].hasOnlyRows;
+    return hasOnlyRows ? removeSection(layout, block) : null;
+  }
 
   let removed = order[at];
   if (copy) {
@@ -277,15 +358,21 @@ export const removeSection = (layout, { container, at, copy }) => {
   );
 };
 
-// A duplicate brings the line or gap next to its section along.
+// A duplicate brings the line or gap next to its section along. In a list, the
+// gap above the total is not one between rows.
 const findSeparator = (layout, { container, at }) => {
   const order = orderOf(container, layout);
-  return [order[at - 1], order[at + 1]].find(
-    (entry) => kindAt(container, entry) === "separator",
+  const step = [-1, 1].find(
+    (side) =>
+      kindAt(container, order[at + side]) === "separator" &&
+      !(container.isList && kindAt(container, order[at + 2 * side]) === "fixed"),
   );
+  return step && order[at + step];
 };
 
+// A block with a list cannot be duplicated, since its rows already can.
 export const duplicateSection = (layout, section, copy) => {
+  if (isListBlock(section)) return null;
   const { container, at, index } = section;
   const order = [...orderOf(container, layout)];
   const separator = findSeparator(layout, section);
@@ -415,12 +502,11 @@ const countSectionChanges = (containers, layout) =>
   containers
     .filter(({ id }) => layout.has(id))
     .reduce((count, container) => {
-      const isSection = ({ index }) => container.items[index].kind === "section";
-      const order = layout.get(container.id).filter((entry) => isMovable(kindAt(container, entry)));
+      const isSection = (entry) => isMovable(kindAt(container, entry));
+      const order = layout.get(container.id).filter(isSection);
       const kept = order.filter(({ copy }) => !copy).map(({ index }) => index);
       const total = originalOrder(container).filter(isSection).length;
-      const left = order.filter((entry) => !entry.copy && isSection(entry)).length;
-      return count + (total - left) + (order.length - kept.length) + findMoved(kept).length;
+      return count + (total - kept.length) + (order.length - kept.length) + findMoved(kept).length;
     }, 0);
 
 // An edit stays in the list when its section is removed, but is not counted.

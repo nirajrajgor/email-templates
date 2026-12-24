@@ -407,7 +407,8 @@ body {
   grid-template-columns: 1fr 1fr;
 }
 
-.section-buttons[hidden] {
+.section-buttons[hidden],
+.section-buttons .action-button[hidden] {
   display: none;
 }
 

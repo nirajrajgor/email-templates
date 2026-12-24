@@ -55,13 +55,16 @@ test("edits, moves, duplicates and removals reach the plain text", async () => {
   const html = await read("weekly-report.html");
   const doc = parseEmail(html);
   const containers = findSections(doc);
-  const { id } = doc.nodes.find((node) =>
-    node.texts.some((range) => readText(doc, range) === "Top pages"),
-  );
-  const section = findSection(containers, new Map(), id);
-  const edits = new Map([[`${id}:text0`, "Popular"], [`${id}~1:text0`, "Slow"]]);
+  const idOf = (text) =>
+    doc.nodes.find((node) => node.texts.some((range) => readText(doc, range) === text)).id;
+  const [id, rowId] = ["Top pages", "/pricing"].map(idOf);
+  const [section, row] = [id, rowId].map((at) => findSection(containers, new Map(), at));
+  const edits = new Map([[`${id}:text0`, "Popular"], [`${rowId}~1:text0`, "/slow"]]);
   const textOf = (layout) => emailToText(buildEmail(html, edits, layout));
-  assert.match(textOf(duplicateSection(new Map(), section, 1)), /Popular\n[\s\S]*Slow\n[\s\S]*To do/);
+  assert.match(
+    textOf(duplicateSection(new Map(), row, 1)),
+    /Popular\n[\s\S]*\/pricing[^\n]*2,140 views\n[^\n]*\/slow[^\n]*2,140 views\n[^\n]*\/docs/,
+  );
   assert.match(textOf(moveSection(new Map(), section, 1)), /To do[\s\S]*Popular\n/);
   assert.doesNotMatch(textOf(removeSection(new Map(), section)), /Popular|\/pricing/);
 });

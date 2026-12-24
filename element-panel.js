@@ -1,9 +1,10 @@
 // Lets people pick an element in the preview, with a click or with Tab and
-// Enter, and edit it or the section around it in the side panel.
+// Enter, and edit it or the section around it in the side panel. In a list, the
+// section is the row.
 
 import { createColorInput, createFieldHead } from "./customizer.js";
 import { getMissingScheme } from "./email-edits.js";
-import { parseKey } from "./email-sections.js";
+import { isListBlock, isRow, parseKey } from "./email-sections.js";
 
 // The keyboard focus ring: a blue line with a white one inside it, which keeps
 // it visible on a blue button or a dark card.
@@ -42,10 +43,10 @@ const createLineInput = ({ source, value, kind, onInput }) => {
 };
 
 const SECTION_ACTIONS = {
-  up: { name: "move", message: "Section moved up." },
-  down: { name: "move", message: "Section moved down." },
-  duplicate: { name: "duplicate", message: "Section duplicated." },
-  remove: { name: "remove", message: "Section removed." },
+  up: { name: "move", done: "moved up" },
+  down: { name: "move", done: "moved down" },
+  duplicate: { name: "duplicate", done: "duplicated" },
+  remove: { name: "remove", done: "removed" },
 };
 
 // Whether a focus ring around the element would be cut off, by the edge of the
@@ -66,6 +67,8 @@ const isRingClipped = (element) => {
   }
   return false;
 };
+
+const nameSection = (section) => (isRow(section) ? "Row" : "Section");
 
 const isOpenKey = ({ key, ctrlKey, metaKey, altKey }) =>
   (key === "Enter" || key === " ") && !ctrlKey && !metaKey && !altKey;
@@ -158,11 +161,27 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
   const actionButton = (action) =>
     sectionButtons.querySelector(`[data-section-action="${action}"]`);
 
+  // Why a button is missing or does nothing, where people would wonder.
+  const explainSection = () => {
+    if (isListBlock(section)) {
+      return "This is the whole section. To change one row of its list, click that row.";
+    }
+    return (
+      isRow(section) &&
+      !email.canChangeSection("remove", section) &&
+      "The last row can't be removed. To remove the whole section, click its heading or total."
+    );
+  };
+
   const syncSection = () => {
     sectionControls.hidden = !section && !sectionMessage;
     sectionLabel.hidden = !section;
     sectionButtons.hidden = !section;
     if (section) {
+      const name = nameSection(section);
+      sectionLabel.textContent = name;
+      sectionButtons.setAttribute("aria-label", name);
+      actionButton("duplicate").hidden = isListBlock(section);
       // A disabled button would drop the keyboard focus after the last move.
       Object.keys(SECTION_ACTIONS).forEach((action) =>
         actionButton(action).setAttribute(
@@ -171,8 +190,9 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
         ),
       );
     }
-    if (sectionNote.textContent !== sectionMessage) sectionNote.textContent = sectionMessage;
-    sectionNote.hidden = !sectionMessage;
+    const note = sectionMessage || (section && explainSection()) || "";
+    if (sectionNote.textContent !== note) sectionNote.textContent = note;
+    sectionNote.hidden = !note;
   };
 
   // Where Tab goes on after a section is removed. The line beside it can be
@@ -190,12 +210,13 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
   };
 
   const changeSection = (action, isKeyboard) => {
-    const { name, message } = SECTION_ACTIONS[action];
-    const before = { name: `${name} section`, target };
+    const { name, done } = SECTION_ACTIONS[action];
+    const noun = nameSection(section);
+    const before = { name: `${name} ${noun.toLowerCase()}`, target };
     const nextTarget = email.changeSection(action, section, target);
     if (action === "remove") focusedRef = findStopBeside(section);
     needsReveal = true;
-    select(nextTarget, message);
+    select(nextTarget, `${noun} ${done}.`);
     onChange(before);
     // The buttons are gone, so a keyboard user would lose their place.
     if (action === "remove" && isKeyboard) undoButton.focus();
