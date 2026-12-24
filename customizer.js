@@ -186,55 +186,23 @@ export const createFieldHead = ({ tag = "p", label, onReset }) => {
   return { head, text, reset };
 };
 
-export const initCustomizer = ({
-  brand,
-  accent,
-  background,
-  pinned,
-  themedExtra,
-  html,
-  onApply,
-  onChange,
-}) => {
+// Shows a field for each color of the email. onInput gets each new color.
+export const initCustomizer = ({ colors, onInput }) => {
   const container = document.getElementById("brand-colors");
-  const colors = [
-    { label: "Brand color", from: brand },
-    ...(accent ? [{ label: "Accent color", from: accent }] : []),
-  ].map((color) => ({ ...color, to: color.from }));
-
   const isChanged = ({ from, to }) => from.toLowerCase() !== to.toLowerCase();
 
-  const applyTheme = () => {
-    const overrides = { pinned, themedExtra };
-    const changeCount = colors.filter(isChanged).length;
-    onApply({
-      html: changeCount ? rethemeHtml(html, colors, overrides) : html,
-      background: changeCount
-        ? rethemeCssColor(background, colors, overrides)
-        : background,
-      changeCount,
-    });
-  };
-
-  colors.forEach((color) => {
+  const fields = colors.map((color) => {
     const setColor = (value, { name = "change", key } = {}) => {
       // Typing the same color again is not a change.
       if (value.toLowerCase() === color.to.toLowerCase()) return;
-      color.to = value;
+      onInput(color, value, { name: `${color.label.toLowerCase()} ${name}`, key });
       reset.hidden = !isChanged(color);
-      applyTheme();
-      onChange({ name: `${color.label.toLowerCase()} ${name}`, key });
     };
     const input = createColorInput({
       label: color.label,
-      value: color.from,
+      value: color.to,
       onInput: (value) => setColor(value, { key: color.label }),
     });
-    color.show = (value) => {
-      color.to = value;
-      input.setValue(value);
-      reset.hidden = !isChanged(color);
-    };
     const { head, reset } = createFieldHead({
       label: color.label,
       onReset: ({ isKeyboard }) => {
@@ -248,15 +216,17 @@ export const initCustomizer = ({
     section.className = "field";
     section.append(head, input.row, input.error);
     container.append(section);
+    return {
+      refresh: () => {
+        input.setValue(color.to);
+        reset.hidden = !isChanged(color);
+      },
+    };
   });
-  container.hidden = false;
+  container.hidden = !colors.length;
 
   return {
-    getColors: () => colors.map(({ to }) => to),
-    // For an undo, so this is not reported as a change.
-    setColors: (values) => {
-      colors.forEach(({ show }, index) => show(values[index]));
-      applyTheme();
-    },
+    // Shows the current colors after an undo or a reset changed them.
+    refresh: () => fields.forEach((field) => field.refresh()),
   };
 };

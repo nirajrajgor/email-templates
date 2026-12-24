@@ -1,254 +1,15 @@
 import { initCustomizer } from "./customizer.js";
-import { createHistory } from "./history.js";
 import { applyDarkSimulation } from "./dark-mode.js";
 import { initElementPanel } from "./element-panel.js";
-import { buildEmail, createArrangement } from "./email-sections.js";
+import { createEditedEmail } from "./edited-email.js";
 import { emailToText } from "./email-to-text.js";
-
-const supabaseTemplate = (title) => ({
-  title: `Supabase ${title}`,
-  background: "#f3f4f6",
-  brand: "#4f46e5",
-  back: "./supabase.html",
-  integration: "Supabase",
-});
-
-// The brand black is below the customizer's saturation gate, so opt it in.
-const betterAuthTemplate = (title) => ({
-  title: `Better Auth ${title}`,
-  background: "#ffffff",
-  brand: "#18181b",
-  themedExtra: ["#18181b"],
-  back: "./better-auth.html",
-  integration: "Better Auth",
-});
-
-const templates = {
-  "purchase-confirmation": {
-    title: "Purchase Confirmation Emailer",
-    background: "#f4f4f4",
-    brand: "#00bfa5",
-  },
-  "product-confirmation": {
-    title: "Product Confirmation Emailer",
-    background: "#f4f4f4",
-  },
-  "ecommerce-order": {
-    title: "Ecommerce Order Emailer",
-    background: "#fff5f0",
-    brand: "#ff4d4d",
-  },
-  "shipping-confirmation": {
-    title: "Shipping Confirmation Emailer",
-    background: "#eff6ff",
-    brand: "#2563eb",
-  },
-  "promotional-offer": {
-    title: "Promotional Offer Emailer",
-    background: "#ff9b12",
-    brand: "#ff9b12",
-  },
-  "shopping-deals": {
-    title: "Shopping Deals Emailer",
-    background: "#f4f4f4",
-    brand: "#7cff64",
-  },
-  "gift-decor": {
-    title: "Gift Decor Emailer",
-    background: "rgb(36, 3, 54)",
-    brand: "#ffd700",
-    accent: "#663399",
-  },
-  "product-announcements": {
-    title: "Product Announcements Emailer",
-    background: "#ffffff",
-    brand: "#4f46e5",
-    pinned: ["#dcfce7", "#f0fdf4", "#166534"],
-  },
-  "ai-newsletter": {
-    title: "AI Newsletter Emailer",
-    background: "#06120d",
-    brand: "#007bff",
-  },
-  "music-event-promotion": {
-    title: "Music Event Promotion Emailer",
-    background: "#f4f4f4",
-    brand: "#ffd700",
-    accent: "#007bff",
-  },
-  "abandoned-cart": {
-    title: "Abandoned Cart Emailer",
-    background: "#ffffff",
-    brand: "#0ea5e9",
-  },
-  "password-reset": {
-    title: "Password Reset Emailer",
-    background: "#f4f4f4",
-    brand: "#667eea",
-  },
-  "account-verification": {
-    title: "Account Verification Emailer",
-    background: "#fafaf9",
-    brand: "#d4a574",
-    themedExtra: ["#8b7355", "#a8998a", "#5c4b37", "#e8e3dd"],
-  },
-  "supabase-confirm-signup": supabaseTemplate("Confirm Signup"),
-  "supabase-change-email": supabaseTemplate("Change Email Address"),
-  "supabase-email-otp": supabaseTemplate("Email OTP"),
-  "supabase-invite-user": supabaseTemplate("Invite User"),
-  "supabase-magic-link": supabaseTemplate("Magic Link"),
-  "supabase-reauthentication": supabaseTemplate("Reauthentication"),
-  "supabase-reset-password": supabaseTemplate("Reset Password"),
-  "supabase-password-changed": supabaseTemplate("Password Changed"),
-  "better-auth-verify-email": betterAuthTemplate("Verify Email"),
-  "better-auth-reset-password": betterAuthTemplate("Reset Password"),
-  "better-auth-magic-link": betterAuthTemplate("Magic Link"),
-  "better-auth-email-otp": betterAuthTemplate("Email OTP"),
-  "better-auth-invite-member": betterAuthTemplate("Organization Invite"),
-  "better-auth-change-email": betterAuthTemplate("Change Email"),
-  "better-auth-delete-account": betterAuthTemplate("Delete Account"),
-  "welcome-onboarding": {
-    title: "Welcome Onboarding Emailer",
-    background: "#f4f4f4",
-    brand: "#f59e0b",
-  },
-  "product-review": {
-    title: "Product Review HTML Template",
-    background: "#f4f4f4",
-    brand: "#065f46",
-  },
-  reengagement: {
-    title: "Re-engagement HTML Email",
-    background: "#f8fafc",
-    brand: "#f97316",
-  },
-  "account-billing-update": {
-    title: "Account & Billing Update Emailer",
-    background: "#eef2f7",
-    brand: "#2563eb",
-    pinned: ["#f59e0b"],
-  },
-  "product-promotion": {
-    title: "Product Promotion HTML Email Template",
-    background: "#141a08",
-    brand: "#c9d36a",
-  },
-  "back-in-stock": {
-    title: "Back in Stock Emailer",
-    background: "#f0fdf4",
-    brand: "#059669",
-    pinned: ["#b45309", "#fef3c7"],
-  },
-  "order-adjustment": {
-    title: "Order Adjustment Emailer",
-    background: "#f4f4f5",
-    brand: "#4f46e5",
-    pinned: ["#b42318", "#067647"],
-  },
-  "order-cancelled": {
-    title: "Order Cancelled Emailer",
-    background: "#eef1ee",
-    brand: "#2f6f4f",
-  },
-  "order-delivered": {
-    title: "Order Delivered Emailer",
-    background: "#ececee",
-    brand: "#d4f26a",
-  },
-  "payment-failed": {
-    title: "Payment Failed Emailer",
-    background: "#eeeef0",
-    brand: "#dc2626",
-  },
-  "trial-ending": {
-    title: "Trial Ending Emailer",
-    background: "#f6f5f1",
-    brand: "#0f766e",
-  },
-  "usage-limit": {
-    title: "Usage Limit Emailer",
-    background: "#eef0f3",
-    brand: "#3b5bdb",
-    pinned: ["#b45309", "#f2b77d", "#dc2626", "#b42318", "#fef2f2", "#7f1d1d"],
-  },
-  "login-alert": {
-    title: "Login Alert Emailer",
-    background: "#e7e7ea",
-    brand: "#18181b",
-    themedExtra: ["#18181b"],
-    accent: "#ea580c",
-  },
-  "appointment-reminder": {
-    title: "Appointment Reminder Emailer",
-    background: "#eef1ef",
-    brand: "#134e4a",
-  },
-  "policy-update": {
-    title: "Policy Update Emailer",
-    background: "#eef0f4",
-    brand: "#1e2a4a",
-    accent: "#2563eb",
-  },
-  referral: {
-    title: "Referral Emailer",
-    background: "#f7f3ec",
-    brand: "#d9431c",
-  },
-  birthday: {
-    title: "Birthday Emailer",
-    background: "#f3f1ee",
-    brand: "#d6336c",
-    pinned: ["#f5a524"],
-  },
-  "browse-abandonment": {
-    title: "Browse Abandonment Emailer",
-    background: "#f2efea",
-    brand: "#552a5e",
-  },
-  "replenishment-reminder": {
-    title: "Replenishment Reminder Emailer",
-    background: "#f3f0ea",
-    brand: "#9a3412",
-  },
-  "gift-card": {
-    title: "Gift Card Emailer",
-    background: "#ebe8e1",
-    brand: "#14213d",
-  },
-  "webinar-invitation": {
-    title: "Webinar Invitation Emailer",
-    background: "#f1eef9",
-    brand: "#4c1d95",
-  },
-  "subscription-cancelled": {
-    title: "Subscription Cancelled Emailer",
-    background: "#f3f2ee",
-    brand: "#0f766e",
-  },
-  "price-drop": {
-    title: "Price Drop Emailer",
-    background: "#eceff2",
-    brand: "#9f1239",
-  },
-  "support-ticket-confirmation": {
-    title: "Support Ticket Confirmation Emailer",
-    background: "#e8e7e2",
-    brand: "#a03b12",
-  },
-  "weekly-report": {
-    title: "Weekly Report Emailer",
-    background: "#edf1ee",
-    brand: "#0f6b4f",
-    pinned: ["#157347", "#b42318"],
-    themedExtra: ["#bcd3ca", "#f1f5f3", "#edf1ee"],
-  },
-};
+import { previewTemplates } from "./preview-templates.js";
 
 const params = new URLSearchParams(window.location.search);
 const requestedId = params.get("template") || "purchase-confirmation";
-const id = templates[requestedId] ? requestedId : "purchase-confirmation";
+const id = previewTemplates[requestedId] ? requestedId : "purchase-confirmation";
 const template = {
-  ...templates[id],
+  ...previewTemplates[id],
   file: `./templates/${id}.html`,
 };
 const titleNode = document.getElementById("template-title");
@@ -285,13 +46,7 @@ const FRAME_MIN_WIDTH = 624;
 const MOBILE_FRAME_WIDTH = 375;
 let frameResizeObserver = null;
 let viewportMode = "desktop";
-// The email is always rebuilt in one direction: the file, then the brand color,
-// then the edits and the order of the sections. An edited element therefore
-// keeps its own color.
-let originalHtml = null;
-let themedHtml = null;
-const edits = new Map();
-const arrangement = createArrangement();
+const email = createEditedEmail(template);
 
 const getFallbackFrameHeight = () => window.innerHeight - toolbar.offsetHeight;
 
@@ -312,6 +67,8 @@ const attachPanel = () => {
   attachedDocument = doc;
   elementPanel.attach(doc);
   doc.addEventListener("keydown", undoByKey);
+  // The new document starts out light, and stays so if this waits for the load.
+  syncFrameDarkSimulation();
   return true;
 };
 const attachWhenParsed = () => {
@@ -322,10 +79,8 @@ const attachWhenParsed = () => {
 };
 
 const renderFrame = () => {
-  if (themedHtml === null) return;
-  const html = buildEmail(themedHtml, edits, arrangement.layout, {
-    withIds: true,
-  });
+  if (!email.isLoaded()) return;
+  const html = email.getHtml({ withIds: true });
   frame.srcdoc = stripsEmbeddedCss(viewportMode)
     ? removeStyleBlocks(html)
     : html;
@@ -341,7 +96,7 @@ backLink.setAttribute(
     ? `Back to ${template.integration} templates`
     : "Back to templates",
 );
-stage.style.setProperty("--template-bg", template.background);
+stage.style.setProperty("--template-bg", email.getBackground());
 downloadLink.href = template.file;
 downloadLink.download = template.file.split("/").pop();
 if (template.integration) {
@@ -657,41 +412,30 @@ const copyToClipboard = async (button, getContent) => {
 
 let downloadBlobUrl = null;
 
-const getEmailHtml = () =>
-  buildEmail(themedHtml, edits, arrangement.layout);
-
 // Edits live only in this page, so warn before leaving when the email differs
 // from both the original and the version last copied or downloaded.
 let savedHtml = null;
 window.addEventListener("beforeunload", (event) => {
-  if (themedHtml === null) return;
-  const html = getEmailHtml();
-  if (html !== originalHtml && html !== savedHtml) event.preventDefault();
+  if (!email.isLoaded()) return;
+  const html = email.getHtml();
+  if (html !== email.getOriginalHtml() && html !== savedHtml) event.preventDefault();
 });
 
 const updateDownload = () => {
-  if (themedHtml === null) return;
+  if (!email.isLoaded()) return;
   if (downloadBlobUrl) URL.revokeObjectURL(downloadBlobUrl);
   downloadBlobUrl = URL.createObjectURL(
-    new Blob([getEmailHtml()], { type: "text/html" }),
+    new Blob([email.getHtml()], { type: "text/html" }),
   );
   downloadLink.href = downloadBlobUrl;
 };
 
 let customizer = null;
-let brandChangeCount = 0;
 const pluralize = (count) => `${count} ${count === 1 ? "change" : "changes"}`;
 
-// Set once the email has loaded.
-let history = null;
-let originalState = null;
-
-const countAllChanges = () =>
-  elementPanel.countChanges() + brandChangeCount;
-
 const syncChangeSummary = () => {
-  const count = countAllChanges();
-  const step = history?.last();
+  const count = email.countChanges();
+  const step = email.lastStep();
   // Moving a section and moving it back leaves no change, but two steps.
   changeSummary.hidden = !count && !step;
   const last = step ? `Last: ${step.name}` : "";
@@ -722,36 +466,25 @@ const updateSoon = () => {
 };
 
 const recordChange = (change) => {
-  history.record(change);
+  email.record(change);
   updateSoon();
 };
 
 const elementPanel = initElementPanel({
-  edits,
-  arrangement,
+  email,
   onChange: recordChange,
   onSelect: closeDropdowns,
 });
 
-// Everything that a change can touch. An undo puts back the state before it.
-const readState = () => ({
-  edits: [...edits],
-  layout: [...arrangement.layout],
-  colors: customizer?.getColors(),
-});
-
-const restoreState = ({ edits: savedEdits, layout, colors }) => {
-  edits.clear();
-  savedEdits.forEach(([key, value]) => edits.set(key, value));
-  arrangement.layout = new Map(layout);
-  if (colors) customizer.setColors(colors);
-};
+const syncBackground = () =>
+  stage.style.setProperty("--template-bg", email.getBackground());
 
 const undo = () => {
-  const step = history?.undo();
+  const step = email.undo();
   if (!step) return;
   const focused = document.activeElement;
-  restoreState(step.state);
+  customizer.refresh();
+  syncBackground();
   elementPanel.showUndone(step.target);
   updateSoon();
 
@@ -781,7 +514,9 @@ const undoByKey = (event) => {
 document.addEventListener("keydown", undoByKey);
 
 resetButton.addEventListener("click", () => {
-  restoreState(originalState);
+  email.reset();
+  customizer.refresh();
+  syncBackground();
   elementPanel.refresh();
   recordChange({ name: "reset all" });
   undoButton.focus();
@@ -795,12 +530,12 @@ stage.addEventListener("click", () => {
 // The last keystroke may still be waiting for the redraw.
 downloadLink.addEventListener("click", () => {
   updateDownload();
-  if (themedHtml !== null) savedHtml = getEmailHtml();
+  if (email.isLoaded()) savedHtml = email.getHtml();
 });
 
 // The template may still be loading, or may have failed to load.
 const readEmail = async () =>
-  themedHtml === null ? getFileContent(template.file) : getEmailHtml();
+  email.isLoaded() ? email.getHtml() : getFileContent(template.file);
 
 copyHtmlMenuItem.addEventListener("click", async () => {
   copyDropdown.setOpen(false);
@@ -820,36 +555,26 @@ copyTextMenuItem.addEventListener("click", () => {
 });
 
 const init = async () => {
+  let html;
   try {
-    originalHtml = await getFileContent(template.file);
+    html = await getFileContent(template.file);
   } catch (error) {
     frame.src = template.file;
     return;
   }
-  themedHtml = originalHtml;
-  elementPanel.setSource(themedHtml);
-  elementPanel.selectMainElement();
+  email.load(html);
+  elementPanel.refresh(email.findMainRef());
   renderFrame();
 
-  if (template.brand) {
-    customizer = initCustomizer({
-      brand: template.brand,
-      accent: template.accent,
-      background: template.background,
-      pinned: template.pinned,
-      themedExtra: template.themedExtra,
-      html: originalHtml,
-      onApply: ({ html, background, changeCount }) => {
-        brandChangeCount = changeCount;
-        themedHtml = html;
-        elementPanel.setSource(html);
-        stage.style.setProperty("--template-bg", background);
-      },
-      onChange: recordChange,
-    });
-  }
-  originalState = readState();
-  history = createHistory(readState);
+  customizer = initCustomizer({
+    colors: email.colors,
+    onInput: (color, value, change) => {
+      email.setColor(color, value);
+      elementPanel.refresh();
+      syncBackground();
+      recordChange(change);
+    },
+  });
 };
 
 init();

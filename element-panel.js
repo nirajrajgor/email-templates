@@ -2,27 +2,8 @@
 // Enter, and edit it or the section around it in the side panel.
 
 import { createColorInput, createFieldHead } from "./customizer.js";
-import {
-  describeInboxPreview,
-  findMainElement,
-  findWrittenLink,
-  getMissingScheme,
-  parseEmail,
-} from "./email-edits.js";
-import {
-  copyEdits,
-  countChanges,
-  describeRef,
-  duplicateSection,
-  findLinkMismatches,
-  findSection,
-  findSections,
-  isPresent,
-  moveSection,
-  parseKey,
-  removeSection,
-  toCopy,
-} from "./email-sections.js";
+import { getMissingScheme } from "./email-edits.js";
+import { parseKey } from "./email-sections.js";
 
 // The keyboard focus ring: a blue line with a white one inside it, which keeps
 // it visible on a blue button or a dark card.
@@ -89,7 +70,7 @@ const isRingClipped = (element) => {
 const isOpenKey = ({ key, ctrlKey, metaKey, altKey }) =>
   (key === "Enter" || key === " ") && !ctrlKey && !metaKey && !altKey;
 
-export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => {
+export const initElementPanel = ({ email, onChange, onSelect }) => {
   const emailSettings = document.getElementById("email-settings");
   const inboxPreview = document.getElementById("inbox-preview");
   const frame = document.getElementById("template-frame");
@@ -107,9 +88,6 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   const sectionNote = document.getElementById("section-note");
   const undoButton = document.getElementById("undo");
 
-  let source = null;
-  let containers = [];
-  let writtenLink = null;
   let frameDocument = null;
   // target is what was clicked. The selected element can be one behind it, such
   // as the card, while the section is still the one around the target.
@@ -149,7 +127,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   const getWarning = (key, mismatches) => {
     const { property } = parseKey(key);
     const isLink = property === "href" || property === "src";
-    const scheme = isLink && getMissingScheme(edits.get(key) ?? "");
+    const scheme = isLink && getMissingScheme(email.getEdit(key) ?? "");
     if (scheme) return `Add ${scheme} so this link works.`;
     if (!mismatches.has(key)) return "";
     const other = mismatches.get(key);
@@ -161,14 +139,9 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   };
 
   const syncFields = () => {
-    const mismatches = findLinkMismatches(
-      writtenLink,
-      containers,
-      arrangement.layout,
-      edits,
-    );
+    const mismatches = email.findLinkMismatches();
     controls.forEach(({ reset, warning }, key) => {
-      reset.hidden = !edits.has(key);
+      reset.hidden = !email.isEdited(key);
       if (!warning) return;
       const message = getWarning(key, mismatches);
       // Writing the same text again would make a screen reader repeat it.
@@ -190,16 +163,12 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     sectionLabel.hidden = !section;
     sectionButtons.hidden = !section;
     if (section) {
-      const { layout } = arrangement;
-      const isPossible = {
-        up: moveSection(layout, section, -1),
-        down: moveSection(layout, section, 1),
-        duplicate: true,
-        remove: removeSection(layout, section),
-      };
       // A disabled button would drop the keyboard focus after the last move.
-      Object.entries(isPossible).forEach(([action, result]) =>
-        actionButton(action).setAttribute("aria-disabled", String(!result)),
+      Object.keys(SECTION_ACTIONS).forEach((action) =>
+        actionButton(action).setAttribute(
+          "aria-disabled",
+          String(!email.canChangeSection(action, section)),
+        ),
       );
     }
     if (sectionNote.textContent !== sectionMessage) sectionNote.textContent = sectionMessage;
@@ -207,39 +176,25 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   };
 
   // Where Tab goes on after a section is removed. The line beside it can be
-  // gone too, and with it a place that Tab stopped at.
-  const findStopBeside = ({ ref }, nextLayout) => {
+  // gone too, and with it a place that Tab stopped at. The frame still shows the
+  // email from before the removal.
+  const findStopBeside = ({ ref }) => {
     const removed = findMarked(ref);
     // A new duplicate can be removed before it is in the email.
     if (!removed) return focusedRef;
     const stops = [...frameDocument.querySelectorAll("[tabindex]")];
-    const isLeft = ({ dataset }) => isPresent(containers, nextLayout, dataset.editId);
+    const isLeft = ({ dataset }) => email.isPresent(dataset.editId);
     const last = stops.findLastIndex((stop) => removed.contains(stop));
     const stop = stops.slice(last + 1).find(isLeft) ?? stops.findLast(isLeft);
     return stop.dataset.editId;
   };
 
   const changeSection = (action, isKeyboard) => {
-    const { layout } = arrangement;
+    if (!email.canChangeSection(action, section)) return;
     const { name, message } = SECTION_ACTIONS[action];
     const before = { name: `${name} section`, target };
-    let next;
-    let nextTarget = target;
-    if (action === "duplicate") {
-      const copy = arrangement.copyCount + 1;
-      next = duplicateSection(layout, section, copy);
-      arrangement.copyCount = copy;
-      copyEdits(edits, layout, section, copy);
-      nextTarget = toCopy(target, copy);
-    } else if (action === "remove") {
-      next = removeSection(layout, section);
-      if (next) focusedRef = findStopBeside(section, next);
-      nextTarget = null;
-    } else {
-      next = moveSection(layout, section, action === "up" ? -1 : 1);
-    }
-    if (!next) return;
-    arrangement.layout = next;
+    const nextTarget = email.changeSection(action, section, target);
+    if (action === "remove") focusedRef = findStopBeside(section);
     needsReveal = true;
     select(nextTarget, message);
     onChange(before);
@@ -270,10 +225,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     });
 
   const setEdit = (field, value) => {
-    // A chosen color is kept even when it matches, so a later brand color
-    // change leaves it alone.
-    if (field.kind !== "color" && value === field.source) edits.delete(field.key);
-    else edits.set(field.key, value);
+    email.setEdit(field, value);
     reportEdit(field, { key: field.key });
     const { warning } = controls.get(field.key);
     const wasHidden = warning?.hidden;
@@ -287,7 +239,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
       tag: "label",
       label: field.label,
       onReset: ({ isKeyboard }) => {
-        edits.delete(field.key);
+        email.resetEdit(field.key);
         reportEdit(field, { name: "reset" });
         refresh();
         revealWarning(controls.get(field.key)?.warning);
@@ -335,17 +287,16 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   };
 
   const renderInboxPreview = () => {
-    const field = describeInboxPreview(source, edits);
+    const field = email.describeInboxPreview();
     inboxPreviewKey = field?.key ?? null;
     inboxPreview.replaceChildren(...(field ? [renderField(field)] : []));
     emailSettings.hidden = false;
   };
 
   const select = (ref, message = "") => {
-    const { layout } = arrangement;
-    target = ref !== null && isPresent(containers, layout, ref) ? ref : null;
-    selected = target && describeRef(source, containers, target, edits);
-    section = target && findSection(containers, layout, target);
+    target = ref !== null && email.isPresent(ref) ? ref : null;
+    selected = target && email.describe(target);
+    section = target && email.findSection(target);
     sectionMessage = message;
     controls.forEach((_, key) => {
       if (key !== inboxPreviewKey) controls.delete(key);
@@ -384,11 +335,11 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   });
 
   const findRef = (element) =>
-    (source && element.closest?.("[data-edit-id]")?.dataset.editId) || null;
+    element.closest?.("[data-edit-id]")?.dataset.editId || null;
 
   const findHovered = (element) => {
     const ref = findRef(element);
-    return ref && (describeRef(source, containers, ref, edits)?.id ?? null);
+    return ref && (email.describe(ref)?.id ?? null);
   };
 
   const deselect = () => {
@@ -431,7 +382,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   const addTabStops = (doc) => {
     doc.querySelectorAll("[data-edit-id]").forEach((node) => {
       const ref = node.dataset.editId;
-      const element = describeRef(source, containers, ref, edits);
+      const element = email.describe(ref);
       if (element?.id !== ref) return;
       node.tabIndex = 0;
       node.setAttribute(
@@ -448,15 +399,9 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     showUndone: (ref) => {
       needsReveal = true;
       refresh(ref);
-      const { layout } = arrangement;
-      if (focusedRef !== null && !isPresent(containers, layout, focusedRef)) {
+      if (focusedRef !== null && !email.isPresent(focusedRef)) {
         focusedRef = target;
       }
-    },
-    countChanges: () => countChanges(containers, arrangement.layout, edits),
-    selectMainElement: () => {
-      const main = findMainElement(source);
-      select(main && String(main.id));
     },
     // Runs once the email has its new height, or there may be nowhere to scroll.
     revealSection: () => {
@@ -465,12 +410,6 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
       frameDocument
         ?.querySelector("[data-edit-section]")
         ?.scrollIntoView({ block: "nearest" });
-    },
-    setSource: (html) => {
-      source = parseEmail(html);
-      containers = findSections(source);
-      writtenLink = findWrittenLink(source);
-      refresh();
     },
     // Each render replaces the document in the frame, so this runs every time.
     attach: (doc) => {

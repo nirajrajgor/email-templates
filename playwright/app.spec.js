@@ -181,6 +181,24 @@ test("the email can be edited before its images finish loading", async ({ page }
   await expect(page.locator("#element-title")).toHaveText(/Link|Button|Image/);
 });
 
+test("dark mode stays on after an edit, before the images load again", async ({ page }) => {
+  await page.goto("preview.html?template=gift-decor");
+  await selectOption(page, "#dark-menu-button", '[data-dark-mode="full"]');
+  // Never answered from here on, so the redrawn frame does not reach its load event.
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) =>
+    route.request().resourceType() === "image" ? undefined : route.continue(),
+  );
+  await page.locator("#element-fields textarea").first().fill("Edited");
+
+  const email = page.frameLocator("#template-frame");
+  await expect(email.getByText("Edited", { exact: true })).toBeAttached();
+  await expect(email.locator("body[data-dark-sim-original]")).toBeAttached();
+  const state = await page
+    .locator("#template-frame")
+    .evaluate((frame) => frame.contentDocument.readyState);
+  expect(state).not.toBe("complete");
+});
+
 test("clicking a button edits it in the email, for Outlook and in the plain text", async ({
   page,
   context,
