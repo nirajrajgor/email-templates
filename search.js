@@ -184,7 +184,6 @@ input.addEventListener("keydown", (event) => {
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
     setOpen(true);
-    if (options.length === 0) return;
     const step = event.key === "ArrowDown" ? 1 : -1;
     // From no selection, down goes to the first option and up to the last.
     const from = active === -1 && step === -1 ? 0 : active;
@@ -205,4 +204,4 @@ root.addEventListener("focusout", (event) => {
   if (event.relatedTarget && !root.contains(event.relatedTarget)) setOpen(false);
 });
 
-document.querySelector("header .header-actions")?.before(root);
+document.querySelector("header .header-actions").before(root);
