@@ -4,10 +4,6 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Welcome Onboarding | HTML Email Template</title>
-    <meta
-      name="description"
-      content="A distinctly editorial welcome email with a ticket-style layout, checklist onboarding, and bulletproof CTA. Built for wide client support."
-    />
     <style type="text/css">
       a[x-apple-data-detectors],
       a[href^="tel"],
@@ -28,9 +24,6 @@
         table,
         td {
           font-family: Segoe UI, Arial, sans-serif !important;
-        }
-        a {
-          text-decoration: none;
         }
       </style>
     <![endif]-->
@@ -130,7 +123,7 @@
                           'Segoe UI', Roboto, Arial, sans-serif;
                         font-size: 12px;
                         color: #f59e0b;
-                        text-align: right !important;
+                        text-align: right;
                         width: 30%;
                       "
                     >
@@ -251,7 +244,6 @@
                           letter-spacing: 0.3px;
                           padding: 14px 24px;
                           border-radius: 8px;
-                          mso-padding-alt: 0;
                         "
                         >Start Onboarding</a
                       >
@@ -529,54 +521,32 @@
 
             <!-- Detachable stub footer -->
             <tr>
-              <td style="border-top: 1px dashed #e5e7eb">
-                <table
-                  role="presentation"
-                  width="100%"
-                  cellpadding="0"
-                  cellspacing="0"
-                  border="0"
-                >
-                  <tr>
-                    <td style="padding: 16px 28px">
-                      <table
-                        role="presentation"
-                        width="100%"
-                        cellpadding="0"
-                        cellspacing="0"
-                        border="0"
-                      >
-                        <tr>
-                          <td
-                            align="left"
-                            style="
-                              font-family: -apple-system, BlinkMacSystemFont,
-                                'Segoe UI', Roboto, Arial, sans-serif;
-                              font-size: 12px;
-                              color: #6b7280;
-                            "
-                          >
-                            <p style="margin: 0 0 8px 0">
-                              If you didn't create this account, you can safely
-                              ignore this email.
-                            </p>
-                            <p style="margin: 0">
-                              Support:
-                              <a
-                                href="mailto:support@acme.com"
-                                style="
-                                  color: #6b7280;
-                                  text-decoration: underline;
-                                "
-                                >support@acme.com</a
-                              >
-                            </p>
-                          </td>
-                        </tr>
-                      </table>
-                    </td>
-                  </tr>
-                </table>
+              <td
+                align="left"
+                style="
+                  padding: 16px 28px;
+                  border-top: 1px dashed #e5e7eb;
+                  font-family: -apple-system, BlinkMacSystemFont,
+                    'Segoe UI', Roboto, Arial, sans-serif;
+                  font-size: 12px;
+                  color: #6b7280;
+                "
+              >
+                <p style="margin: 0 0 8px 0">
+                  If you didn't create this account, you can safely
+                  ignore this email.
+                </p>
+                <p style="margin: 0">
+                  Support:
+                  <a
+                    href="mailto:support@acme.com"
+                    style="
+                      color: #6b7280;
+                      text-decoration: underline;
+                    "
+                    >support@acme.com</a
+                  >
+                </p>
               </td>
             </tr>
 

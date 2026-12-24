@@ -5,10 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="x-apple-disable-message-reformatting" />
     <title>Supabase Magic Link Email Template</title>
-    <meta
-      name="description"
-      content="A responsive Supabase Auth magic link email template using Supabase's recommended content and supported variables."
-    />
     <style type="text/css">
       a[x-apple-data-detectors],
       a[href^="tel"],
@@ -31,10 +27,6 @@
         .content-cell {
           padding-left: 24px !important;
           padding-right: 24px !important;
-        }
-
-        .signin-button {
-          display: block !important;
         }
       }
     </style>
@@ -114,14 +106,13 @@
             border="0"
             width="100%"
             align="center"
-            class="email-shell email-card"
+            class="email-shell"
             style="
               width: 100%;
               max-width: 520px;
               margin: 0 auto;
               background-color: #ffffff;
               border: 1px solid #e5e7eb;
-              overflow: hidden;
             "
             bgcolor="#ffffff"
           >
@@ -270,12 +261,8 @@
                       <!--[if !mso]><!-->
                       <a
                         href="{{ .ConfirmationURL }}"
-                        class="signin-button"
                         style="
                           display: block;
-                          width: 100%;
-                          min-width: 100%;
-                          box-sizing: border-box;
                           padding: 16px 24px;
                           color: #ffffff;
                           font-family: Arial, Helvetica, sans-serif;

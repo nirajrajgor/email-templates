@@ -4,13 +4,6 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ecommerce Order Confirmation | Email Template</title>
-    <meta
-      name="description"
-      content="This email template is a user-friendly order confirmation layout
-      with a clear message, timeline, and detailed order information. It
-      includes contact options, promotional sections, and a footer with
-      company details and an unsubscribe option."
-    />
     <style type="text/css">
       /* Reset styles */
       body,
@@ -44,9 +37,6 @@
       table {
         border-collapse: collapse;
       }
-      img {
-        -ms-interpolation-mode: bicubic;
-      }
       @media screen and (max-width: 479px) {
         .order-header-column {
           display: block !important;
@@ -63,7 +53,6 @@
         }
         .summary-column {
           display: block !important;
-          width: 100% !important;
           max-width: 100% !important;
         }
         .summary-address {
@@ -78,7 +67,6 @@
         }
         .contact-option {
           display: block !important;
-          width: 100% !important;
           max-width: 100% !important;
           padding: 0 0 28px !important;
         }
@@ -87,22 +75,14 @@
         }
         .faq-action {
           display: block !important;
-          width: 100% !important;
           max-width: 100% !important;
           text-align: center !important;
         }
         .faq-image {
           display: block !important;
-          width: 100% !important;
           max-width: 100% !important;
           margin-top: 24px !important;
           text-align: center !important;
-        }
-        .order-footer-link {
-          display: inline-block !important;
-          margin-left: 4px !important;
-          margin-right: 4px !important;
-          padding: 10px 8px !important;
         }
       }
     </style>
@@ -141,7 +121,7 @@
           >
             <tr>
               <td
-                class="order-header-column order-header-brand"
+                class="order-header-column"
                 valign="middle"
               >
                 <img
@@ -248,7 +228,6 @@
               <td align="center">
                 <!-- Main container table -->
                 <table
-                  class="order-tracker"
                   role="presentation"
                   cellpadding="0"
                   cellspacing="0"
@@ -258,7 +237,6 @@
                 >
                   <tr>
                     <td
-                      class="order-step"
                       width="33%"
                       align="center"
                       valign="middle"
@@ -276,7 +254,6 @@
                           <td width="50%" style="font-size: 0; line-height: 0">&nbsp;</td>
                           <td width="44" align="center" style="width: 44px; padding: 0">
                             <div
-                              class="order-step-circle"
                               style="
                                 width: 44px;
                                 height: 44px;
@@ -298,14 +275,13 @@
                               />
                             </div>
                           </td>
-                          <td class="order-connector" width="50%" valign="middle" style="vertical-align: middle">
+                          <td width="50%" valign="middle" style="vertical-align: middle">
                             <div style="width: 100%; border-top: 2px solid #333333; font-size: 0; line-height: 0">&nbsp;</div>
                           </td>
                         </tr>
                       </table>
                     </td>
                     <td
-                      class="order-step"
                       width="33%"
                       align="center"
                       valign="middle"
@@ -320,12 +296,11 @@
                         style="width: 100%; table-layout: fixed"
                       >
                         <tr>
-                          <td class="order-connector" width="50%" valign="middle" style="vertical-align: middle">
+                          <td width="50%" valign="middle" style="vertical-align: middle">
                             <div style="width: 100%; border-top: 2px solid #333333; font-size: 0; line-height: 0">&nbsp;</div>
                           </td>
                           <td width="44" align="center" style="width: 44px; padding: 0; text-align: center">
                             <div
-                              class="order-step-circle"
                               style="
                                 width: 44px;
                                 height: 44px;
@@ -347,14 +322,13 @@
                               />
                             </div>
                           </td>
-                          <td class="order-connector" width="50%" valign="middle" style="vertical-align: middle">
+                          <td width="50%" valign="middle" style="vertical-align: middle">
                             <div style="width: 100%; border-top: 2px solid #333333; font-size: 0; line-height: 0">&nbsp;</div>
                           </td>
                         </tr>
                       </table>
                     </td>
                     <td
-                      class="order-step"
                       width="33%"
                       align="center"
                       valign="middle"
@@ -369,12 +343,11 @@
                         style="width: 100%; table-layout: fixed"
                       >
                         <tr>
-                          <td class="order-connector" width="50%" valign="middle" style="vertical-align: middle">
+                          <td width="50%" valign="middle" style="vertical-align: middle">
                             <div style="width: 100%; border-top: 2px solid #333333; font-size: 0; line-height: 0">&nbsp;</div>
                           </td>
                           <td width="44" align="center" style="width: 44px; padding: 0">
                             <div
-                              class="order-step-circle"
                               style="
                                 width: 44px;
                                 height: 44px;
@@ -403,13 +376,13 @@
                   </tr>
                   <tr>
                     <td width="33%" align="center" style="width: 33.33%; padding: 8px 4px 0">
-                      <span class="order-step-label" style="display: block; margin: 0; font-family: Arial, sans-serif; font-size: 14px; line-height: 18px; color: #333333; text-align: center; white-space: normal">Confirmed</span>
+                      <span style="display: block; margin: 0; font-family: Arial, sans-serif; font-size: 14px; line-height: 18px; color: #333333; text-align: center; white-space: normal">Confirmed</span>
                     </td>
                     <td width="33%" align="center" style="width: 33.33%; padding: 8px 4px 0">
-                      <span class="order-step-label" style="display: block; margin: 0; font-family: Arial, sans-serif; font-size: 14px; line-height: 18px; color: #333333; text-align: center; white-space: normal">Shipped</span>
+                      <span style="display: block; margin: 0; font-family: Arial, sans-serif; font-size: 14px; line-height: 18px; color: #333333; text-align: center; white-space: normal">Shipped</span>
                     </td>
                     <td width="33%" align="center" style="width: 33.33%; padding: 8px 4px 0">
-                      <span class="order-step-label" style="display: block; margin: 0; font-family: Arial, sans-serif; font-size: 14px; line-height: 18px; color: #333333; text-align: center; white-space: normal">Delivered</span>
+                      <span style="display: block; margin: 0; font-family: Arial, sans-serif; font-size: 14px; line-height: 18px; color: #333333; text-align: center; white-space: normal">Delivered</span>
                     </td>
                   </tr>
                 </table>
@@ -641,54 +614,43 @@
 
       <!-- Contact Options -->
       <tr>
-        <td style="padding: 48px 32px; background-color: #f8f8f8">
-          <table
-            role="presentation"
-            width="100%"
-            cellpadding="0"
-            cellspacing="0"
+        <td style="padding: 48px 32px; background-color: #f8f8f8; font-size: 0; text-align: center">
+          <!--[if mso]><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td width="33%" valign="top"><![endif]-->
+          <div
+            class="contact-option"
+            style="display: inline-block; width: 100%; max-width: 166px; padding: 0; text-align: center; vertical-align: top; box-sizing: border-box; font-size: 14px"
           >
-            <tr>
-              <td style="font-size: 0; text-align: center">
-                <!--[if mso]><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td width="33%" valign="top"><![endif]-->
-                <div
-                  class="contact-option"
-                  style="display: inline-block; width: 100%; max-width: 166px; padding: 0; text-align: center; vertical-align: top; box-sizing: border-box; font-size: 14px"
-                >
-                  <div style="font-size: 24px; margin-bottom: 8px">💬</div>
-                  <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 4px">
-                    Chat
-                  </h3>
-                  <p style="font-size: 14px; color: #4a4a4a">acmeorder.com</p>
-                </div>
-                <!--[if mso]></td><td width="33%" valign="top"><![endif]-->
-                <div
-                  class="contact-option"
-                  style="display: inline-block; width: 100%; max-width: 166px; padding: 0; text-align: center; vertical-align: top; box-sizing: border-box; font-size: 14px"
-                >
-                  <div style="font-size: 24px; margin-bottom: 8px">📞</div>
-                  <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 4px">
-                    Call
-                  </h3>
-                  <p style="font-size: 14px; color: #4a4a4a">1 (999) 928-2938</p>
-                </div>
-                <!--[if mso]></td><td width="33%" valign="top"><![endif]-->
-                <div
-                  class="contact-option contact-option-last"
-                  style="display: inline-block; width: 100%; max-width: 166px; padding: 0; text-align: center; vertical-align: top; box-sizing: border-box; font-size: 14px"
-                >
-                  <div style="font-size: 24px; margin-bottom: 8px">✉️</div>
-                  <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 4px">
-                    Email
-                  </h3>
-                  <p style="font-size: 14px; color: #4a4a4a">
-                    acmeorder@gmail.com
-                  </p>
-                </div>
-                <!--[if mso]></td></tr></table><![endif]-->
-              </td>
-            </tr>
-          </table>
+            <div style="font-size: 24px; margin-bottom: 8px">💬</div>
+            <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 4px">
+              Chat
+            </h3>
+            <p style="font-size: 14px; color: #4a4a4a">acmeorder.com</p>
+          </div>
+          <!--[if mso]></td><td width="33%" valign="top"><![endif]-->
+          <div
+            class="contact-option"
+            style="display: inline-block; width: 100%; max-width: 166px; padding: 0; text-align: center; vertical-align: top; box-sizing: border-box; font-size: 14px"
+          >
+            <div style="font-size: 24px; margin-bottom: 8px">📞</div>
+            <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 4px">
+              Call
+            </h3>
+            <p style="font-size: 14px; color: #4a4a4a">1 (999) 928-2938</p>
+          </div>
+          <!--[if mso]></td><td width="33%" valign="top"><![endif]-->
+          <div
+            class="contact-option contact-option-last"
+            style="display: inline-block; width: 100%; max-width: 166px; padding: 0; text-align: center; vertical-align: top; box-sizing: border-box; font-size: 14px"
+          >
+            <div style="font-size: 24px; margin-bottom: 8px">✉️</div>
+            <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 4px">
+              Email
+            </h3>
+            <p style="font-size: 14px; color: #4a4a4a">
+              acmeorder@gmail.com
+            </p>
+          </div>
+          <!--[if mso]></td></tr></table><![endif]-->
         </td>
       </tr>
 
@@ -815,7 +777,6 @@
             <tr>
               <td style="text-align: center; padding-bottom: 32px">
                 <a
-                  class="order-footer-link"
                   href="#"
                   style="
                     display: inline-block;
@@ -828,7 +789,6 @@
                   >Facebook</a
                 >
                 <a
-                  class="order-footer-link"
                   href="#"
                   style="
                     display: inline-block;
@@ -841,7 +801,6 @@
                   >Twitter</a
                 >
                 <a
-                  class="order-footer-link"
                   href="#"
                   style="
                     display: inline-block;
@@ -854,7 +813,6 @@
                   >Instagram</a
                 >
                 <a
-                  class="order-footer-link"
                   href="#"
                   style="
                     display: inline-block;
