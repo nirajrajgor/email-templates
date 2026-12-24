@@ -361,6 +361,30 @@ export const findMainElement = (doc) => {
   return elements.find(({ label }) => label === "Heading") ?? elements[0] ?? null;
 };
 
+export const ADDRESS_RE = /https?:\/\/\S+/;
+
+// Many emails write the link of their main button out as text too, for people
+// whose button does not work. That is the button's own link, or an example
+// address when the button has none yet.
+export const findWrittenLink = (doc) => {
+  const button = doc.nodes.find(
+    ({ id, tag }) => tag === "a" && describeElement(doc, id)?.label === "Button",
+  );
+  if (!button) return null;
+  const href = decodeEntities(getAttribute(sourceTag(doc, button), "href") ?? "");
+  for (const node of doc.nodes) {
+    if (ancestorsOf(doc, node).some(({ tag }) => tag === "a")) continue;
+    const texts = node.texts.map((range) => readText(doc, range));
+    const index = texts.findIndex((text) => text === href || ADDRESS_RE.test(text));
+    if (index < 0) continue;
+    return {
+      link: { id: button.id, property: "href", source: href },
+      text: { id: node.id, property: `text${index}`, source: texts[index] },
+    };
+  }
+  return null;
+};
+
 export const findInboxPreview = (doc) =>
   doc.nodes.find(
     (node) => node.isBody && node.texts.length && isHidden(doc, node),

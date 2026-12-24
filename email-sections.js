@@ -8,6 +8,7 @@
 // the containers that changed, so an empty layout is the original email.
 
 import {
+  ADDRESS_RE,
   applyEdits,
   countContent,
   describeElement,
@@ -152,19 +153,52 @@ export const findSection = (containers, layout, ref) => {
   return null;
 };
 
-// False for an element of a section or separator that was removed.
-export const isPresent = (containers, layout, ref) => {
-  const { id, copy } = splitRef(ref);
+// The copy numbers that an element is in the email with, where 0 is the original.
+const findCopies = (containers, layout, id) => {
   for (const container of containers) {
     const index = container.items.findIndex(
       (item) => item.kind !== "group" && contains(item, id),
     );
     if (index < 0) continue;
-    return orderOf(container, layout).some(
-      (entry) => entry.index === index && entry.copy === copy,
-    );
+    return orderOf(container, layout)
+      .filter((entry) => entry.index === index)
+      .map(({ copy }) => copy);
   }
-  return !copy;
+  return [0];
+};
+
+// False for an element of a section or separator that was removed.
+export const isPresent = (containers, layout, ref) => {
+  const { id, copy } = splitRef(ref);
+  return findCopies(containers, layout, id).includes(copy);
+};
+
+// Compares the link of the main button with the text that writes it out, once
+// one of them was edited. Returns the keys of those that no longer match, each
+// with what the other one has.
+export const findLinkMismatches = (written, containers, layout, edits) => {
+  const mismatches = new Map();
+  if (!written) return mismatches;
+  const read = ({ id, property, source }) =>
+    findCopies(containers, layout, id).map((copy) => {
+      const key = toKey(id, copy, property);
+      return { key, value: (edits.get(key) ?? source).trim(), isEdited: edits.has(key) };
+    });
+  const links = read(written.link);
+  const texts = read(written.text);
+  if (!links.length || ![...links, ...texts].some(({ isEdited }) => isEdited)) {
+    return mismatches;
+  }
+  const hasLink = (text) =>
+    links.some(({ value }) => value && ` ${text} `.replace(/\s+/g, " ").includes(` ${value} `));
+  texts.forEach(({ key, value }) => {
+    const address =
+      value === written.link.source ? value : value.match(ADDRESS_RE)?.[0];
+    if (!address || hasLink(value)) return;
+    mismatches.set(key, links[0].value);
+    links.forEach((link) => mismatches.set(link.key, address));
+  });
+  return mismatches;
 };
 
 const kindAt = ({ items }, entry) => entry && items[entry.index].kind;

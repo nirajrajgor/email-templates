@@ -955,6 +955,29 @@ test("the panel says when an edit is not in the plain text", async ({
   await expect(page.getByText("The copied text is missing 1 change.")).toBeVisible();
 });
 
+test("changing a button's link points to the text with the old link", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("preview.html?template=supabase-confirm-signup");
+  const email = page.frameLocator("#template-frame");
+  const button = email.getByRole("link", { name: "Confirm email" });
+  await button.click();
+  const hint = page.getByText("and there it is {{ .ConfirmationURL }}. Both should match.");
+  await expect(hint).toHaveCount(0);
+  await page.getByLabel("Link", { exact: true }).fill("https://new.example/");
+  await expect(hint).toBeInViewport({ ratio: 1 });
+
+  await email.getByText("{{ .ConfirmationURL }}").click();
+  const other = page.getByText("The button's link is https://new.example/. Both should match.");
+  await expect(other).toBeVisible();
+  await page.getByLabel("Text", { exact: true }).fill("https://new.example/");
+  await expect(other).toHaveCount(0);
+  await button.click();
+  await expect(page.getByLabel("Link", { exact: true })).toHaveValue("https://new.example/");
+  await expect(hint).toHaveCount(0);
+});
+
 test("leaving with edits asks first, and downloading clears that", async ({
   page,
 }) => {

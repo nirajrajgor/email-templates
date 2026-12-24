@@ -10,6 +10,7 @@ import {
   describeElement,
   describeInboxPreview,
   findMainElement,
+  findWrittenLink,
   getMissingScheme,
   parseEmail,
 } from "../email-edits.js";
@@ -391,4 +392,18 @@ test("plain text changes only where the old text appears once", () => {
     "Refunds: 9, not $4,180 or 14\nTotal and Total\nTwice\nSee it:\nhttps://acme.com\n",
   );
   assert.deepEqual([...missed], [key("Total", "text0"), key("Twice", "text0")]);
+});
+
+test("the templates that write out the link of their button are known", () => {
+  const written = emails
+    .filter(([, html]) => /copy and\s+paste|Paste th/i.test(html))
+    .map(([file]) => file);
+  const found = emails
+    .map(([file, html]) => [file, findWrittenLink(parseEmail(html))])
+    .filter(([, link]) => link);
+  assert.deepEqual(found.map(([file]) => file), written);
+  assert.equal(found.length, 16);
+  for (const [file, { link, text }] of found) {
+    if (link.source !== "#") assert.equal(text.source, link.source, file);
+  }
 });

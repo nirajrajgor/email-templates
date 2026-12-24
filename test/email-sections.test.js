@@ -4,13 +4,14 @@ import test from "node:test";
 
 import { load } from "cheerio";
 
-import { applyEdits, parseEmail, readText } from "../email-edits.js";
+import { applyEdits, findWrittenLink, parseEmail, readText } from "../email-edits.js";
 import {
   buildEmail,
   copyEdits,
   countChanges,
   describeRef,
   duplicateSection,
+  findLinkMismatches,
   findSection,
   findSections,
   isPresent,
@@ -531,6 +532,34 @@ test("an edit in a duplicate that the plain text misses is counted", () => {
   const { missed, missedCount } = buildPlainText(plain, SMALL, edits, layout);
   assert.equal(missed.size, 1);
   assert.equal(missedCount, 1);
+});
+
+test("a button and the text with its link are compared once one is edited", () => {
+  const email = findEmail("supabase-confirm-signup");
+  const { doc, containers } = email;
+  const written = findWrittenLink(doc);
+  const [link, text] = [written.link, written.text].map(({ id, property }) => `${id}:${property}`);
+  const find = (edits, layout = ORIGINAL) =>
+    Object.fromEntries(findLinkMismatches(written, containers, layout, new Map(edits)));
+  const old = "{{ .ConfirmationURL }}";
+  const url = "https://new.example/a";
+
+  assert.deepEqual(find([]), {});
+  assert.deepEqual(find([[link, url]]), { [link]: old, [text]: url });
+  assert.deepEqual(find([[text, url]]), { [link]: url, [text]: old });
+  assert.deepEqual(find([[link, url], [text, `Go to ${url}`]]), {});
+  assert.deepEqual(find([[link, url], [text, `${url}/b`]]), { [link]: `${url}/b`, [text]: url });
+  assert.deepEqual(find([[link, url], [text, "Ask us for help"]]), {});
+  assert.deepEqual(find([[link, ""]]), { [link]: old, [text]: "" });
+
+  // The text still matches the original button.
+  const button = findSection(containers, ORIGINAL, written.link.id);
+  const duplicated = duplicateSection(ORIGINAL, button, 1);
+  assert.deepEqual(find([[link.replace(":", "~1:"), url]], duplicated), {});
+  for (const { id } of [written.link, written.text]) {
+    const layout = removeSection(ORIGINAL, findSection(containers, ORIGINAL, id));
+    assert.deepEqual(find([[link, url], [text, "https://other.example"]], layout), {});
+  }
 });
 
 test("a title or image line leaves the plain text with its own section", () => {
