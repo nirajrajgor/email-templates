@@ -1,17 +1,26 @@
-<!DOCTYPE html><html lang="en"><head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="x-apple-disable-message-reformatting">
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-apple-disable-message-reformatting" />
     <title>Supabase Confirm Signup Email Template</title>
-    <meta name="description" content="A responsive Supabase Auth confirm-signup email template using supported Supabase variables.">
+    <meta
+      name="description"
+      content="A responsive Supabase Auth confirm-signup email template using supported Supabase variables."
+    />
     <style type="text/css">
       a[x-apple-data-detectors],
-      #MessageViewBody a,
       a[href^="tel"],
       a[href^="sms"] {
         color: inherit !important;
         text-decoration: none !important;
         font-weight: inherit !important;
+      }
+      #MessageViewBody a {
+        color: inherit;
+        text-decoration: none;
+        font-weight: inherit;
       }
 
       @media only screen and (max-width: 620px) {
@@ -40,9 +49,10 @@
         }
       </style>
     <![endif]-->
-  
-    <meta name="robots" content="noindex, follow"></head>
-  <body style="
+    <meta name="robots" content="noindex, follow" />
+  </head>
+  <body
+    style="
       margin: 0;
       padding: 0;
       width: 100% !important;
@@ -50,43 +60,71 @@
       font-family: Arial, Helvetica, sans-serif;
       -webkit-text-size-adjust: 100%;
       -ms-text-size-adjust: 100%;
-    " bgcolor="#f3f4f6">
-    <div style="
+    "
+    bgcolor="#f3f4f6"
+  >
+    <div
+      style="
         display: none;
         max-height: 0;
         overflow: hidden;
         opacity: 0;
         visibility: hidden;
         mso-hide: all;
-      ">
+      "
+    >
       Confirm your email address to finish creating your account.
     </div>
 
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" align="center" style="
+    <table
+      role="presentation"
+      cellpadding="0"
+      cellspacing="0"
+      border="0"
+      width="100%"
+      align="center"
+      style="
         width: 100% !important;
         min-width: 100%;
         table-layout: fixed;
         margin: 0 auto;
         background-color: #f3f4f6;
-      " bgcolor="#f3f4f6">
-      <tbody><tr>
-        <td width="100%" align="center" style="width: 100%; padding: 40px 16px">
+      "
+      bgcolor="#f3f4f6"
+    >
+      <tr>
+        <td
+          width="100%"
+          align="center"
+          style="width: 100%; padding: 40px 16px"
+        >
           <!--[if mso]>
             <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0">
               <tr>
                 <td>
           <![endif]-->
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" align="center" class="email-shell email-card" style="
+          <table
+            role="presentation"
+            cellpadding="0"
+            cellspacing="0"
+            border="0"
+            width="100%"
+            align="center"
+            class="email-shell email-card"
+            style="
               width: 100%;
               max-width: 600px;
               margin: 0 auto;
               background-color: #ffffff;
               border: 1px solid #e5e7eb;
               overflow: hidden;
-            " bgcolor="#ffffff">
-            <tbody><tr>
+            "
+            bgcolor="#ffffff"
+          >
+            <tr>
               <td class="content-cell" style="padding: 24px 24px 0">
-                <h1 style="
+                <h1
+                  style="
                     margin: 0;
                     color: #111827;
                     font-family: Arial, Helvetica, sans-serif;
@@ -94,16 +132,19 @@
                     font-weight: bold;
                     letter-spacing: -0.7px;
                     line-height: 1.2;
-                  ">
+                  "
+                >
                   Confirm your email
                 </h1>
-                <p style="
+                <p
+                  style="
                     margin: 18px 0 0;
                     color: #4b5563;
                     font-family: Arial, Helvetica, sans-serif;
                     font-size: 16px;
                     line-height: 1.65;
-                  ">
+                  "
+                >
                   You're one step away from finishing your account setup for
                   <strong style="color: #1f2937">{{ .Email }}</strong>.
                   Confirm this email address to get started.
@@ -113,12 +154,21 @@
 
             <tr>
               <td class="content-cell" style="padding: 30px 24px 0">
-                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
-                  <tbody><tr>
-                    <td align="center" bgcolor="#4f46e5" style="
+                <table
+                  role="presentation"
+                  cellpadding="0"
+                  cellspacing="0"
+                  border="0"
+                >
+                  <tr>
+                    <td
+                      align="center"
+                      bgcolor="#4f46e5"
+                      style="
                         background-color: #4f46e5;
                         border-radius: 8px;
-                      ">
+                      "
+                    >
                       <!--[if mso]>
                         <v:roundrect
                           xmlns:v="urn:schemas-microsoft-com:vml"
@@ -136,7 +186,10 @@
                         </v:roundrect>
                       <![endif]-->
                       <!--[if !mso]><!-->
-                      <a href="{{ .ConfirmationURL }}" class="confirm-button" style="
+                      <a
+                        href="{{ .ConfirmationURL }}"
+                        class="confirm-button"
+                        style="
                           display: inline-block;
                           padding: 15px 24px;
                           color: #ffffff;
@@ -147,27 +200,32 @@
                           text-align: center;
                           text-decoration: none;
                           white-space: nowrap;
-                        ">Confirm email</a>
+                        "
+                        >Confirm email</a
+                      >
                       <!--<![endif]-->
                     </td>
                   </tr>
-                </tbody></table>
+                </table>
               </td>
             </tr>
 
             <tr>
               <td class="content-cell" style="padding: 28px 24px 0">
-                <p style="
+                <p
+                  style="
                     margin: 0;
                     color: #6b7280;
                     font-family: Arial, Helvetica, sans-serif;
                     font-size: 13px;
                     line-height: 1.6;
-                  ">
+                  "
+                >
                   If the button does not work, copy and paste this link into
                   your browser:
                 </p>
-                <p style="
+                <p
+                  style="
                     margin: 10px 0 0;
                     padding: 14px 16px;
                     background-color: #f3f4f6;
@@ -177,7 +235,8 @@
                     font-size: 12px;
                     line-height: 1.55;
                     word-break: break-all;
-                  ">
+                  "
+                >
                   {{ .ConfirmationURL }}
                 </p>
               </td>
@@ -185,26 +244,35 @@
 
             <tr>
               <td class="content-cell" style="padding: 28px 24px 24px">
-                <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width: 100%; border-top: 1px solid #e5e7eb">
-                  <tbody><tr>
+                <table
+                  role="presentation"
+                  cellpadding="0"
+                  cellspacing="0"
+                  border="0"
+                  width="100%"
+                  style="width: 100%; border-top: 1px solid #e5e7eb"
+                >
+                  <tr>
                     <td style="padding-top: 22px">
-                      <p style="
+                      <p
+                        style="
                           margin: 0;
                           color: #6b7280;
                           font-family: Arial, Helvetica, sans-serif;
                           font-size: 13px;
                           line-height: 1.6;
-                        ">
+                        "
+                      >
                         If you did not create an account, you can safely ignore
                         this email. This confirmation link can only be used
                         once.
                       </p>
                     </td>
                   </tr>
-                </tbody></table>
+                </table>
               </td>
             </tr>
-          </tbody></table>
+          </table>
           <!--[if mso]>
                 </td>
               </tr>
@@ -213,7 +281,6 @@
 
         </td>
       </tr>
-    </tbody></table>
-  
-
-</body></html>
+    </table>
+  </body>
+</html>
