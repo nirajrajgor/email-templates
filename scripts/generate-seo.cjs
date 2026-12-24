@@ -88,24 +88,19 @@ function buildFaqJsonLd($) {
   };
 }
 
+// People copy and download the built templates, so this adds one line and leaves
+// the rest of the file as it was written. Parsing it would change its characters.
+function addNoIndex(html) {
+  return html.replace(
+    /^([ \t]*)<\/head>/m,
+    '$1  <meta name="robots" content="noindex, follow" />\n$&',
+  );
+}
+
 function injectSeo(htmlPath) {
   const html = fs.readFileSync(htmlPath, "utf8");
   const $ = cheerio.load(html, { decodeEntities: false });
   const canonicalUrl = toUrl(htmlPath);
-  const relativePath = path.relative(DIST_DIR, htmlPath);
-  const isTemplatePage = relativePath.startsWith(`templates${path.sep}`);
-
-  if (isTemplatePage) {
-    const $robots = $('meta[name="robots"]');
-    if ($robots.length > 0) {
-      $robots.attr("content", "noindex, follow");
-    } else {
-      $("head").append(
-        '\n    <meta name="robots" content="noindex, follow" />',
-      );
-    }
-  }
-
   const noindex = hasNoIndex($);
 
   // Canonical tag
@@ -349,6 +344,10 @@ function run() {
 
   htmlFiles.forEach((file) => {
     const fullPath = path.join(DIST_DIR, file);
+    if (path.dirname(file) === "templates") {
+      fs.writeFileSync(fullPath, addNoIndex(fs.readFileSync(fullPath, "utf8")));
+      return;
+    }
     const { noindex, url } = injectSeo(fullPath);
     if (!noindex) urls.push(url);
   });
@@ -368,4 +367,4 @@ function run() {
 
 if (require.main === module) run();
 
-module.exports = { buildFaqJsonLd };
+module.exports = { addNoIndex, buildFaqJsonLd };
