@@ -481,31 +481,31 @@ export const buildEmail = (html, edits, layout, { withIds = false } = {}) => {
   return writeItem({ start: 0, end: html.length, inner: [root] }, 0);
 };
 
-// The fewest sections that have to move to get from the file's order to this
-// one: all but the longest run that is still in order.
-const findMoved = (indexes) => {
-  const runs = [];
-  indexes.forEach((index) => {
-    const best = runs
-      .filter((run) => run.at(-1) < index)
-      .reduce((a, b) => (b.length > a.length ? b : a), []);
-    runs.push([...best, index]);
+// The length of the longest run that is still in the file's order. A section with
+// duplicates is in it once at most.
+const countInOrder = (indexes) => {
+  const lengths = [];
+  indexes.forEach((index, at) => {
+    const before = lengths.filter((_, other) => indexes[other] < index);
+    lengths[at] = Math.max(0, ...before) + 1;
   });
-  const longest = runs.reduce((a, b) => (b.length > a.length ? b : a), []);
-  return indexes.filter((index) => !longest.includes(index));
+  return Math.max(0, ...lengths);
 };
 
-// How many sections were removed, duplicated or moved. The rows of a list do not
-// count once the section around them is removed.
+// How many sections were removed, duplicated or moved, by what the email shows. A
+// duplicate takes the place of its original once that is removed. The rows of a
+// list do not count once the section around them is removed.
 const countSectionChanges = (containers, layout) =>
   containers
     .filter(({ id }) => layout.has(id) && isPresent(containers, layout, id))
     .reduce((count, container) => {
       const isSection = (entry) => isMovable(kindAt(container, entry));
-      const order = layout.get(container.id).filter(isSection);
-      const kept = order.filter(({ copy }) => !copy).map(({ index }) => index);
-      const total = originalOrder(container).filter(isSection).length;
-      return count + (total - kept.length) + (order.length - kept.length) + findMoved(kept).length;
+      const indexes = layout.get(container.id).filter(isSection).map(({ index }) => index);
+      const kept = new Set(indexes).size;
+      const removed = originalOrder(container).filter(isSection).length - kept;
+      const duplicated = indexes.length - kept;
+      const moved = kept - countInOrder(indexes);
+      return count + removed + duplicated + moved;
     }, 0);
 
 // An edit stays in the list when its section is removed, but is not counted.

@@ -29,6 +29,10 @@ test.beforeEach(async ({ context }) => {
   );
 });
 
+// "complete" once the images of the email have loaded.
+const readFrameState = (page) =>
+  page.locator("#template-frame").evaluate((frame) => frame.contentDocument.readyState);
+
 const selectOption = async (page, menuButton, option) => {
   await page.locator(menuButton).click();
   await page.locator(option).click();
@@ -147,6 +151,53 @@ test("the email can be edited before its images finish loading", async ({ page }
   await link.dispatchEvent("click");
 
   await expect(page.locator("#element-title")).toHaveText(/Link|Button|Image/);
+});
+
+test("the email stays where it was scrolled to when its images finish loading", async ({
+  page,
+}) => {
+  let sendImages;
+  const canSend = new Promise((resolve) => (sendImages = resolve));
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
+    if (route.request().resourceType() === "image") await canSend;
+    return route.fallback();
+  });
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("preview.html?template=weekly-report", { waitUntil: "commit" });
+  const email = page.frameLocator("#template-frame");
+  await expect(email.locator("[data-edit-selected]")).toBeVisible();
+
+  const text = email.getByText("Top pages");
+  await text.click();
+  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Top pages");
+  await expect(text).toBeInViewport();
+  expect(await readFrameState(page)).toBe("interactive");
+  sendImages();
+  await expect.poll(() => readFrameState(page)).toBe("complete");
+  // The logo above it can push the text down a little, but not out of view.
+  await expect(text).toBeInViewport({ ratio: 0.5 });
+});
+
+test("an edit low in an email with pictures keeps its place", async ({ page }) => {
+  await page.goto("preview.html?template=gift-decor");
+  await expect.poll(() => readFrameState(page)).toBe("complete");
+  const stage = page.locator("#preview-stage");
+  const readScroll = () => stage.evaluate((element) => element.scrollTop);
+  await page.frameLocator("#template-frame").getByText("Support", { exact: true }).click();
+  const before = await readScroll();
+  expect(before).toBeGreaterThan(500);
+
+  // The images of the redrawn email never arrive.
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) =>
+    route.request().resourceType() === "image" ? undefined : route.fallback(),
+  );
+  await page.getByLabel("Text", { exact: true }).fill("Help");
+  const edited = page.frameLocator("#template-frame").getByText("Help", { exact: true });
+  await expect(edited).toBeAttached();
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  expect(await readScroll()).toBe(before);
 });
 
 test("dark mode stays on after an edit, before the images load again", async ({ page }) => {
@@ -499,7 +550,7 @@ test("a deleted text can be clicked and restored", async ({ page }) => {
   await expect(email.locator("h1")).toHaveText("8,420 visitors, up 12%");
 });
 
-test("a link without https:// gets a warning", async ({ page }) => {
+test("an empty link or one without https:// gets a warning", async ({ page }) => {
   await page.goto("preview.html?template=weekly-report");
   await page.frameLocator("#template-frame").getByText("Open dashboard").click();
   const link = page.getByLabel("Link", { exact: true });
@@ -511,6 +562,12 @@ test("a link without https:// gets a warning", async ({ page }) => {
   await expect(warning).toBeVisible();
   await link.fill("https://acme.com/pricing");
   await expect(warning).toBeHidden();
+
+  const emptyWarning = page.getByText("This link is empty.");
+  await link.fill("");
+  await expect(emptyWarning).toBeVisible();
+  await page.getByRole("button", { name: "Reset link" }).click();
+  await expect(emptyWarning).toBeHidden();
 });
 
 test("an edited element keeps its color when the brand color changes", async ({
@@ -636,6 +693,31 @@ test("sections can be moved, duplicated and removed", async ({ page, context }) 
   await page.getByRole("button", { name: "Undo reset all" }).click();
   await expect.poll(() => readDownload(page)).toBe(changed);
   await expect(page.getByRole("button", { name: "Undo move section" })).toBeVisible();
+});
+
+test("removing the original of a duplicate leaves nothing to reset", async ({ page }) => {
+  await page.goto("preview.html?template=order-adjustment");
+  const heading = page.frameLocator("#template-frame").getByText("Still on its way");
+  const action = (name) => page.getByRole("button", { name, exact: true });
+  const reset = page.getByRole("button", { name: /^Reset all/ });
+  const original = await readDownload(page);
+
+  await heading.click();
+  await action("Duplicate").click();
+  await expect(heading).toHaveCount(2);
+  await expect(reset).toHaveText("Reset all (1)");
+  await heading.first().click();
+  await action("Remove").click();
+  await expect(heading).toHaveCount(1);
+  await expect(reset).toBeHidden();
+  await expect(page.locator("#change-summary")).toContainText("No changes");
+  await expect.poll(() => readDownload(page)).toBe(original);
+
+  await heading.click();
+  await page.getByLabel("Text", { exact: true }).fill("Shipped items");
+  await expect(reset).toHaveText("Reset all (1)");
+  await reset.click();
+  await expect.poll(() => readDownload(page)).toBe(original);
 });
 
 test("a single row of a list can be duplicated, moved and removed", async ({ page }) => {
@@ -1042,7 +1124,9 @@ test("on a phone the panel stays closed until something is edited", async ({
   await page.getByRole("button", { name: "Hide" }).click();
   await expect(brand).toBeHidden();
 
-  // Just above the closed panel, where the open one would cover it.
+  // Just above the closed panel, where the open one would cover it. The logo can
+  // still push it down a little until it has loaded.
+  await expect.poll(() => readFrameState(page)).toBe("complete");
   const text = page.frameLocator("#template-frame").getByText("Top pages");
   await text.scrollIntoViewIfNeeded();
   await page.locator("#preview-stage").evaluate((stage) => {

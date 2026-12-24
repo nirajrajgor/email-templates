@@ -144,9 +144,33 @@ test("removing either of two duplicates restores the exact file", () => {
       for (const ref of [section.ref, `${section.ref}~1`]) {
         const layout = removeSection(copied, findSection(containers, copied, ref));
         assert.equal(buildEmail(html, NO_EDITS, layout), html, `${ref} in ${file}`);
+        assert.equal(countChanges(containers, layout, NO_EDITS), 0, `${ref} in ${file}`);
       }
     }
   }
+});
+
+test("a duplicate counts like its original once that is removed", () => {
+  const containers = findSections(parseEmail(`<body><h1>A</h1><p>B</p><p>C</p></body>`));
+  const [a, b, c] = sectionsOf(containers).map(({ ref }) => ref);
+  const countAfter = (...steps) => {
+    const layout = steps.reduce((before, [action, ref, option]) => {
+      const next = action(before, findSection(containers, before, ref), option);
+      assert.ok(next);
+      return next;
+    }, ORIGINAL);
+    return countChanges(containers, layout, NO_EDITS);
+  };
+  const copied = [duplicateSection, a, 1];
+  assert.equal(countAfter(copied), 1);
+  assert.equal(countAfter(copied, [removeSection, a]), 0);
+  assert.equal(countAfter(copied, [removeSection, a], [moveSection, `${a}~1`, 1]), 1);
+  assert.equal(countAfter(copied, [removeSection, a], [removeSection, `${a}~1`]), 1);
+  assert.equal(countAfter(copied, [removeSection, a], [removeSection, b]), 1);
+  assert.equal(countAfter(copied, [duplicateSection, a, 2], [removeSection, a]), 1);
+  // A duplicate that was moved is one more section, whichever of the two moved.
+  assert.equal(countAfter(copied, [moveSection, `${a}~1`, 1]), 1);
+  assert.equal(countAfter([duplicateSection, c, 1], [moveSection, c, -1]), 1);
 });
 
 const SMALL = `<body><table><tr><td><h1>One</h1></td></tr><tr><td><p style="color: #111111">Two</p></td></tr><tr><td><a href="#" bgcolor="#eeeeee">Three</a></td></tr></table></body>`;
@@ -199,8 +223,8 @@ test("a duplicate starts with the edits so far and then changes on its own", () 
   assert.deepEqual(wordsOf(buildEmail(SMALL, edits, removed)), ["One", "Edited", "Three"]);
   assert.equal(isPresent(small, removed, String(two)), false);
   assert.equal(isPresent(small, removed, `${two}~1`), true);
-  // One removed, one duplicated, and two edits that are still in the email.
-  assert.equal(countChanges(small, removed, edits), 4);
+  // The duplicate took the place of the first one, so only its two edits count.
+  assert.equal(countChanges(small, removed, edits), 2);
 });
 
 test("a card's last section cannot be removed", () => {

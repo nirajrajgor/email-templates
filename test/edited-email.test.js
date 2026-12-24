@@ -42,15 +42,17 @@ test("one undo covers texts, colors and sections, back to the exact file", () =>
   const { email, setText, setColor, change } = setUp();
   const versions = [email.getHtml()];
   assert.equal(versions[0], html);
+  // The duplicate takes the place of the section that moves up, so the email still
+  // has just one section more.
   const steps = [
-    () => setColor("#2563eb"),
-    () => change("duplicate"),
-    () => change("up"),
-    () => setText("Almost out?"),
+    [() => setColor("#2563eb"), 1],
+    [() => change("duplicate"), 2],
+    [() => change("up"), 2],
+    [() => setText("Almost out?"), 3],
   ];
-  steps.forEach((step, index) => {
+  steps.forEach(([step, count]) => {
     step();
-    assert.equal(email.countChanges(), index + 1);
+    assert.equal(email.countChanges(), count);
     versions.push(email.getHtml());
   });
   assert.equal(new Set(versions).size, versions.length);
