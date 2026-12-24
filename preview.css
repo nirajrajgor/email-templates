@@ -537,6 +537,10 @@ body {
   width: var(--frame-width, 600px);
 }
 
+.is-dark-sim .template-frame {
+  background: #14161a;
+}
+
 .dark-menu-list {
   left: 50%;
   top: calc(100% + 8px);

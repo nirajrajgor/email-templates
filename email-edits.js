@@ -62,7 +62,8 @@ const isBlank = (raw) => !/[^\s\u200c]/.test(decodeEntities(raw));
 
 // Invisible padding after the inbox preview line. It stops an inbox from
 // showing the email's first words there, so it stays when the line is edited.
-const PADDING_RE = /(?:\s|&nbsp;|&zwnj;)+$/;
+// The site's build writes the entities as the characters themselves.
+const PADDING_RE = /(?:[\s\u200c]|&nbsp;|&zwnj;)+$/;
 
 export const parseEmail = (html) => {
   const nodes = [];
