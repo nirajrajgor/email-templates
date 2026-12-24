@@ -367,12 +367,13 @@ export const removeSection = (layout, { container, at, copy, block }) => {
     }
   }
 
-  // Leave no double line, and none at the start or end.
+  // Leave no double line, and none at the start or end. A line that a duplicate
+  // brought along goes first.
   const place = order.indexOf(removed);
   const [before, after] = [order[place - 1], order[place + 1]];
   const lines = [before, after].filter(isSeparator);
   const isBetween = lines.length === 1 && before && after;
-  const extraLine = isBetween ? null : (lines.find((line) => line.copy) ?? lines[0]);
+  const extraLine = lines.find((line) => line.copy) ?? (isBetween ? null : lines[0]);
   return withOrder(
     layout,
     container,
