@@ -97,3 +97,23 @@ test("a new duplicate never gets the edits of one that was undone", () => {
   assert.equal(email.isPresent(first), false);
   assert.doesNotMatch(email.getHtml(), /Only in the first duplicate/);
 });
+
+test("a section change that is not possible leaves the email as it is", () => {
+  const { email, ref, change } = setUp();
+  while (email.canChangeSection("up", email.findSection(ref))) change("up");
+  const before = email.getHtml();
+  assert.equal(email.changeSection("up", email.findSection(ref), ref), ref);
+  assert.equal(email.getHtml(), before);
+  change("duplicate");
+  assert.notEqual(email.getHtml(), before);
+  email.undo();
+  assert.equal(email.getHtml(), before);
+});
+
+test("an unknown section action is an error", () => {
+  const { email, ref } = setUp();
+  const section = email.findSection(ref);
+  assert.throws(() => email.changeSection("sideways", section, ref), /sideways/);
+  assert.throws(() => email.canChangeSection("sideways", section), /sideways/);
+  assert.equal(email.getHtml(), html);
+});

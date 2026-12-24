@@ -190,6 +190,7 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
   };
 
   const changeSection = (action, isKeyboard) => {
+    if (!email.canChangeSection(action, section)) return;
     const { name, message } = SECTION_ACTIONS[action];
     const before = { name: `${name} section`, target };
     const nextTarget = email.changeSection(action, section, target);

@@ -86,7 +86,9 @@ export const createEditedEmail = ({
   const findChangedLayout = (action, section) => {
     if (action === "duplicate") return duplicateSection(layout, section, copyCount + 1);
     if (action === "remove") return removeSection(layout, section);
-    return moveSection(layout, section, action === "up" ? -1 : 1);
+    if (action === "up") return moveSection(layout, section, -1);
+    if (action === "down") return moveSection(layout, section, 1);
+    throw new Error(`Unknown section action: ${action}`);
   };
 
   return {
@@ -135,10 +137,11 @@ export const createEditedEmail = ({
     findSection: (ref) => findSection(containers, layout, ref),
     // The actions are up, down, duplicate and remove.
     canChangeSection: (action, section) => Boolean(findChangedLayout(action, section)),
-    // Only for an action that canChangeSection allows. Returns the ref that an
-    // element of the section has afterwards, or null when it is gone.
+    // Returns the ref that an element of the section has afterwards, or null when
+    // it is gone. A change that is not possible leaves everything as it is.
     changeSection: (action, section, ref) => {
       const next = findChangedLayout(action, section);
+      if (!next) return ref;
       if (action === "duplicate") {
         copyCount += 1;
         copyEdits(edits, layout, section, copyCount);
