@@ -582,6 +582,13 @@ export const getPlainTextChanges = (plainText, doc, edits) => {
   );
   const isRepeated = (text) =>
     allTexts.filter((item) => item === text).length > 1;
+  // "Button not working? Use this link" shows the address of the button, and
+  // the plain text has it only with the button.
+  const isAddress = (text) =>
+    doc.nodes.some(
+      (node) =>
+        node.tag === "a" && getAttribute(sourceTag(doc, node), "href") === text,
+    );
   const changes = [];
   const missed = new Set();
 
@@ -601,7 +608,7 @@ export const getPlainTextChanges = (plainText, doc, edits) => {
     }
 
     let range = null;
-    if (text && !isRepeated(text)) {
+    if (text && !isRepeated(text) && !(isText && isAddress(text))) {
       const link = node.tag === "a" ? locateLink(below, text) : null;
       range = isText
         ? (link?.label ?? locateText(below, text))

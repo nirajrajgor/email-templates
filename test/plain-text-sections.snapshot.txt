@@ -142,7 +142,7 @@
     Verify Account:
     {{verificationUrl}}
 
-[If the button doesn't work, copy and paste this link into your browser] NOT UPDATED
+[If the button doesn't work, copy and paste this link into your browser]
     If the button doesn't work, copy and paste this link into your browser:
     {{verificationUrl}}
 
@@ -316,7 +316,7 @@
 
     Follow the link below to confirm ${newEmail} as your new email address. The link expires in 1 hour.
 
-[Confirm change] NOT UPDATED
+[Confirm change]
     Confirm change:
     ${url}
 
@@ -341,7 +341,7 @@
 [Your account and all associated data will be removed and cannot be rec]
     This action is permanent. Your account and all associated data will be removed and cannot be recovered.
 
-[Confirm deletion] NOT UPDATED
+[Confirm deletion]
     Confirm deletion:
     ${url}
 
@@ -382,7 +382,7 @@
 [has invited you to collaborate. Accept the invitation below to get sta]
     ${inviterName} has invited you to collaborate. Accept the invitation below to get started.
 
-[Accept invitation] NOT UPDATED
+[Accept invitation]
     Accept invitation:
     ${inviteLink}
 
@@ -403,7 +403,7 @@
 
     A sign-in was requested for ${email}. Follow the link below to sign in. It expires in 5 minutes and can only be used once.
 
-[Sign in] NOT UPDATED
+[Sign in]
     Sign in:
     ${url}
 
@@ -424,7 +424,7 @@
 
     A password reset was requested for ${email}. Choose a new password using the link below. The link expires in 1 hour.
 
-[Reset password] NOT UPDATED
+[Reset password]
     Reset password:
     ${url}
 
@@ -445,7 +445,7 @@
 
     You're one step away from finishing your account setup for ${email}. Confirm this email address to get started.
 
-[Confirm email] NOT UPDATED
+[Confirm email]
     Confirm email:
     ${url}
 
@@ -1446,7 +1446,7 @@
 
     +2 more items
 
-[Write a review] NOT UPDATED
+[Write a review]
     Write a review:
     [add review URL]
 
@@ -1941,7 +1941,7 @@
 
     Follow the link below to confirm {{ .NewEmail }} as your new email address.
 
-[Confirm change] NOT UPDATED
+[Confirm change]
     Confirm change:
     {{ .ConfirmationURL }}
 
@@ -1958,8 +1958,8 @@
 
     You're one step away from finishing your account setup for {{ .Email }}.
 
-[Confirm email] NOT UPDATED
-    Confirm your email address:
+[Confirm email]
+    Confirm email:
     {{ .ConfirmationURL }}
 
 [If the button does not work, copy and paste this link into your browse] NOT UPDATED
@@ -1993,7 +1993,7 @@
 [You’ve been invited to create an account. Follow the link below to acc]
     You've been invited to create an account. Follow the link below to accept.
 
-[Accept invitation] NOT UPDATED
+[Accept invitation]
     Accept invitation:
     {{ .ConfirmationURL }}
 
@@ -2009,7 +2009,7 @@
 
     Follow the link below to sign in. This link expires shortly and can only be used once.
 
-[Sign in] NOT UPDATED
+[Sign in]
     Sign in:
     {{ .ConfirmationURL }}
 
@@ -2065,8 +2065,8 @@
 
     Reset requested for {{ .Email }}.
 
-[Reset password] NOT UPDATED
-    Choose a new password:
+[Reset password]
+    Reset password:
     {{ .ConfirmationURL }}
 
 [Button not working? Copy and paste this link into your browser: | {{ .] NOT UPDATED
@@ -2354,7 +2354,7 @@
     We keep onboarding intentionally simple. Start with the checklist, and
     you'll be productive in minutes.
 
-[Start Onboarding] NOT UPDATED
+[Start Onboarding]
     Start Onboarding:
     [add onboarding URL]
 

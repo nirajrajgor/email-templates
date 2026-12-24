@@ -262,7 +262,7 @@ const itemOf = (containers, id) =>
     .find((item) => !item.container && contains(item, id));
 
 // The edits as one copy sees them: its own, and those outside the section.
-const viewEdits = (edits, item, copy) => {
+export const viewEdits = (edits, item, copy) => {
   const view = new Map();
   edits.forEach((value, key) => {
     const edit = parseKey(key);

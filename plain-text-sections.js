@@ -23,6 +23,7 @@ import {
   parseKey,
   renderLayout,
   toKey,
+  viewEdits,
 } from "./email-sections.js";
 
 const PARAGRAPH_RE = /\S(?:.|\r?\n(?!\s*(?:\n|$)))*/g;
@@ -129,7 +130,8 @@ const assignParagraphs = (paragraphs, sections) => {
 
 // Returns the part of the plain text that belongs to each section, by the id of
 // its first element. isShared marks a part that also has text of another
-// section, or a section whose text ended up elsewhere.
+// section, or a section whose text ended up elsewhere. linkFrom is the section
+// whose part has the only copy of a link that this section shows too.
 export const mapPlainText = (plainText, doc, containers) => {
   const preview = findInboxPreview(doc);
   const from =
@@ -155,31 +157,29 @@ export const mapPlainText = (plainText, doc, containers) => {
       isShared: phrases.length > 0 && !own.length,
     };
   });
-  const share = (index, isMatch) => {
-    const other =
-      parts.slice(0, index).findLast(isMatch) ?? parts.slice(index + 1).find(isMatch);
-    if (!other) return;
-    other.isShared = true;
-    parts[index].isShared = true;
-  };
+  const findNearest = (index, isMatch) =>
+    parts.slice(0, index).findLast(isMatch) ?? parts.slice(index + 1).find(isMatch);
   sections.forEach(({ phrases, alts, words }, index) => {
     const part = parts[index];
     // Short texts such as "View order" can be in several sections.
     [...phrases, ...alts]
       .filter((phrase) => toWords(phrase).length > 1)
       .filter((phrase) => !part.phrase.includes(phrase))
-      .forEach((phrase) =>
-        share(index, (other) =>
-          other.phrase.includes(phrase) &&
-          !sections[parts.indexOf(other)].phrase.includes(phrase),
-        ),
-      );
+      .forEach((phrase) => {
+        const other = findNearest(index, (candidate) =>
+          candidate.phrase.includes(phrase) &&
+          !sections[parts.indexOf(candidate)].phrase.includes(phrase),
+        );
+        if (!other) return;
+        other.isShared = true;
+        part.isShared = true;
+      });
     // "Button not working? Use this link" is often left out of the plain text,
     // which then has the link only with the button.
     if (part.start === null) {
-      share(index, ({ links }) =>
+      part.linkFrom = findNearest(index, ({ links }) =>
         links.some((link) => link.length && link.every((word) => words.has(word))),
-      );
+      )?.first;
     }
   });
   return { from, parts: new Map(parts.map((part) => [part.first, part])) };
@@ -205,6 +205,19 @@ const restoreShared = (layout, containers, isShared) => {
   return next;
 };
 
+// What the email itself says in a section, for one that has no lines of its own.
+const writeSection = (doc, { first, last }, edits) =>
+  doc.nodes
+    .slice(first, last + 1)
+    .flatMap((node) =>
+      node.texts.map(
+        (range, index) =>
+          edits.get(toKey(node.id, 0, `text${index}`)) ?? readText(doc, range),
+      ),
+    )
+    .filter((text) => text.trim())
+    .join("\n");
+
 // missed holds the keys of the edits, and "section:id" for each section with a
 // change, that the plain text does not have. A move can be seen from both of the
 // sections that traded places, so missedCount is what to tell people.
@@ -215,13 +228,16 @@ export const buildPlainText = (plainText, html, edits, layout) => {
   const doc = parseEmail(html);
   const containers = findSections(doc);
   const missed = new Set();
-  const changesFor = createCopyCache(edits, (view, item, copy) => {
+  // The edits of a removed section are only kept for an undo.
+  const shown = new Map(
+    [...edits].filter(([key]) => isPresent(containers, layout, parseKey(key).ref)),
+  );
+  const changesFor = createCopyCache(shown, (view, item, copy) => {
     const result = getPlainTextChanges(plainText, doc, view);
     result.missed.forEach((viewKey) => {
       const { id, property } = parseKey(viewKey);
       if (copy && !contains(item, id)) return;
-      const key = toKey(id, copy, property);
-      if (isPresent(containers, layout, parseKey(key).ref)) missed.add(key);
+      missed.add(toKey(id, copy, property));
     });
     return result.changes;
   });
@@ -231,9 +247,23 @@ export const buildPlainText = (plainText, html, edits, layout) => {
   }
 
   const { from, parts } = mapPlainText(plainText, doc, containers);
+  const present = new Set();
+  renderLayout({
+    containers,
+    layout,
+    join: () => "",
+    render: ({ first }, copy, renderInner) => {
+      present.add(first);
+      return renderInner?.();
+    },
+  });
+  // Without the section that had its link, a section gets lines of its own.
+  const isWritten = ({ linkFrom }) => linkFrom !== undefined && !present.has(linkFrom);
   // Asks about all sections inside when the item is a group.
   const isShared = (item) =>
-    [...parts.values()].some(({ first, isShared }) => isShared && contains(item, first));
+    [...parts.values()].some(
+      (part) => part.isShared && !isWritten(part) && contains(item, part.first),
+    );
 
   const join = (texts) => texts.filter((text) => text.trim()).join("\n\n");
   const sections = renderLayout({
@@ -243,6 +273,9 @@ export const buildPlainText = (plainText, html, edits, layout) => {
     render: (item, copy, renderInner) => {
       if (renderInner) return renderInner();
       const part = parts.get(item.first);
+      if (part && isWritten(part)) {
+        return writeSection(doc, item, viewEdits(shown, item, copy));
+      }
       return part && part.start !== null
         ? splice(plainText, changesFor(item, copy), part.start, part.end)
         : "";
@@ -251,6 +284,12 @@ export const buildPlainText = (plainText, html, edits, layout) => {
   const text = join([splice(plainText, changes, 0, from), sections]);
 
   // Rendering a duplicate can add its edits to missed, so this comes after it.
+  const written = [...parts.values()].filter(isWritten);
+  missed.forEach((key) => {
+    const { id, property } = parseKey(key);
+    const isText = property.startsWith("text");
+    if (isText && written.some((part) => contains(part, id))) missed.delete(key);
+  });
   let missedCount = missed.size;
   listSectionChanges(containers, layout).forEach(({ ref, item, crossed = [] }) => {
     const others = crossed.filter((other) => isShared(item) || isShared(other));
