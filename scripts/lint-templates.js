@@ -1,4 +1,5 @@
-// Each rule maps to a real Gmail rendering failure observed via real sends.
+// Each rule maps to a rendering failure in an email client. The Gmail ones were
+// observed via real sends.
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 
@@ -29,6 +30,11 @@ const RULES = [
     name: "non-absolute image src",
     pattern: /src="(?!https?:|data:|cid:)[^"]/,
     hint: "use absolute https URLs (assets live on https://nirajrajgor.github.io/email-templates/)",
+  },
+  {
+    name: "Samsung Mail link reset in a shared rule",
+    pattern: /#MessageViewBody a\s*,/,
+    hint: "give it a rule of its own without !important, which would recolor the text of every button",
   },
 ];
 
