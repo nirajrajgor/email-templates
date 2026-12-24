@@ -181,6 +181,10 @@ const LINK_RE =
 const toWords = (text) =>
   ` ${text} `.replace(/\s+/g, " ").replace(/(?<=\{\{) | (?=\}\})/g, "");
 
+// A sentence can go on after a link: "Open https://a.co/b, or (https://a.co/c)."
+const withoutPunctuation = (words) =>
+  words.replace(/ ["'(<[“‘]+/g, " ").replace(/[.,;:!?"')>\]”’…]+ /g, " ");
+
 // Compares the link of the main button with the text that writes it out, once
 // one of them was edited. Returns the keys of those that no longer match, each
 // with what the other one has. In one section, each duplicate has both, so a text
@@ -202,8 +206,10 @@ export const findLinkMismatches = (written, containers, layout, edits) => {
     const links =
       linkSection === textSection ? allLinks.filter(({ copy }) => copy === text.copy) : allLinks;
     if (!links.length || ![...links, text].some(({ isEdited }) => isEdited)) return;
-    const address = text.value.match(LINK_RE)?.[0];
-    const isWritten = ({ value }) => value && toWords(text.value).includes(toWords(value));
+    const words = toWords(text.value);
+    const isWritten = ({ value }) =>
+      value && `${words}${withoutPunctuation(words)}`.includes(toWords(value));
+    const address = withoutPunctuation(` ${text.value} `).match(LINK_RE)?.[0];
     if (!address || links.some(isWritten)) return;
     mismatches.set(text.key, links[0].value);
     links.forEach(({ key }) => mismatches.set(key, address));

@@ -320,6 +320,16 @@ test("a button and the text with its link are compared once one is edited", () =
   assert.deepEqual(find([[link, url], [text, "Ask us for help"]]), {});
   const site = "{{ .SiteURL }}";
   assert.deepEqual(find([[text, site]]), { [link]: site, [text]: old });
+  for (const written of [`${url}.`, `${url}, or call us`, `(${url})`, `"${url}"!`, `Open ${url}?`]) {
+    assert.deepEqual(find([[link, url], [text, written]]), {}, written);
+    assert.deepEqual(find([[text, written]]), { [link]: url, [text]: old }, written);
+  }
+  assert.deepEqual(find([[text, `Open ${old}.`]]), {});
+  assert.deepEqual(find([[link, `${url}_(b)`], [text, `${url}_(b)`]]), {});
+  assert.deepEqual(find([[link, url], [text, `${url}.html.`]]), {
+    [link]: `${url}.html`,
+    [text]: url,
+  });
   const target = "{{ .RedirectTo }}";
   assert.deepEqual(find([[text, target]]), { [link]: target, [text]: old });
   for (const name of ["Email", "NewEmail", "Token", "TokenHash", "Data.name"]) {
