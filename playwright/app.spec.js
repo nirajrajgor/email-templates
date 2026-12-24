@@ -700,7 +700,8 @@ test("one undo steps back through every change, whatever is selected", async ({
   for (const name of names) {
     states.pop();
     await expect(undo).toHaveAccessibleName(`Undo ${name}`);
-    await expect(page.getByText(`Last: ${name}`, { exact: true })).toBeVisible();
+    const label = `Last: ${name.replace(" change", "")}`;
+    await expect(page.getByText(label, { exact: true })).toBeVisible();
     expect(await undo.boundingBox()).toEqual(place);
     await undo.click();
     await expect.poll(() => readDownload(page)).toBe(states.at(-1));

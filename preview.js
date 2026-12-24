@@ -720,7 +720,8 @@ const syncChangeSummary = () => {
   // Moving a section and moving it back leaves no change, but two steps.
   changeSummary.hidden = !count && !step;
   const last = step ? `Last: ${step.name}` : "";
-  lastChange.textContent = last;
+  // "Last: text color" says enough, and the row has little room.
+  lastChange.textContent = last.replace(/ change$/, "");
   lastChange.title = last;
   changeStatus.textContent = [count ? `${pluralize(count)} included` : "No changes", last]
     .filter(Boolean)
