@@ -70,6 +70,12 @@ const toFact = (lines) => {
 const orderPrices = (line) =>
   line[0]?.isStruck && line[1]?.text ? [line[1], line[0], ...line.slice(2)] : line;
 
+// A link that shows its own address, or a phone number without the country.
+const isSameAddress = (label, address) =>
+  /^[+\d\s().-]+$/.test(label)
+    ? address.replace(/\D/g, "").endsWith(label.replace(/\D/g, ""))
+    : label.replace(/^https?:\/\//, "") === address.replace(/^https?:\/\//, "");
+
 const mergeRows = (blocks) =>
   blocks.reduce((merged, block) => {
     const last = merged.at(-1);
@@ -138,11 +144,15 @@ const joinCells = (cells) => {
     .filter((cell) => cell.length);
   const withLinks = cells.filter((cell) => cell.some(({ isLink }) => isLink));
   // Products beside each other, each with its own link.
-  if (withLinks.length > 1) return cells.map(toCard);
+  if (withLinks.filter((cell) => cell.some(({ isLink }) => !isLink)).length > 1) {
+    return cells.map(toCard);
+  }
   // A title keeps its own line beside a date or an icon.
   if (others.some((cell) => cell[0].isTitle)) {
-    return cells.flatMap((cell, index) =>
-      cell[0].isTitle ? cell : [{ lines: [toFact(lines[index])] }],
+    return cells.flatMap((cell) =>
+      cell.some(({ isTitle, isLink }) => isTitle || isLink)
+        ? cell
+        : [{ lines: [toFact(cell.flatMap((block) => block.lines))] }],
     );
   }
   if (lines.filter((cell) => cell.length > 1).length > 1) {
@@ -213,7 +223,7 @@ export const emailToText = (html) => {
         .map(({ text, label, address, isStruck, isGlued }) => {
           if (isStruck && line.length > 1) return ` (was ${text})`;
           if (text !== undefined) return isGlued ? text : ` ${text}`;
-          return address.replace(/\W/g, "").endsWith(label.replace(/^https?:|\W/g, ""))
+          return isSameAddress(label, address)
             ? ` ${label}`
             : ` ${label} ${address === NO_ADDRESS ? address : `(${address})`}`;
         })

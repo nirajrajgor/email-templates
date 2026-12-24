@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { isHidden, parseEmail, readText } from "../email-edits.js";
+import {
+  applyEdits,
+  getAttribute,
+  isHidden,
+  parseEmail,
+  readText,
+  sourceTag,
+} from "../email-edits.js";
 import {
   buildEmail,
   duplicateSection,
@@ -58,6 +65,25 @@ test("edits, moves, duplicates and removals reach the plain text", async () => {
   assert.doesNotMatch(textOf(removeSection(new Map(), section)), /Popular|\/pricing/);
 });
 
+test("a changed link reaches the plain text of every template", async () => {
+  for (const file of files) {
+    const html = await read(file);
+    const doc = parseEmail(html);
+    // A picture without a description repeats the link beside it.
+    const hasLabel = ({ id, last }) =>
+      doc.nodes
+        .slice(id, last + 1)
+        .some((node) => node.texts.length || getAttribute(sourceTag(doc, node), "alt"));
+    doc.nodes
+      .filter((node) => node.isBody && node.tag === "a" && hasLabel(node))
+      .forEach(({ id }) => {
+        const link = "https://new.example/a";
+        const text = emailToText(applyEdits(html, new Map([[`${id}:href`, link]])));
+        assert.ok(text.includes(link), `${id} in ${file}`);
+      });
+  }
+});
+
 test("the inbox preview comes first, and other hidden parts are left out", () => {
   assert.equal(
     inBody(
@@ -76,6 +102,8 @@ test("a link is on its own lines, or stays in its sentence", () => {
     inBody(`<p>Need help? <a href="https://a.co">Ask us</a>.</p>`),
     "Need help? Ask us (https://a.co).\n",
   );
+  assert.equal(inBody(`<p>See your <a href="https://a.co/cart">cart</a></p>`), "See your cart (https://a.co/cart)\n");
+  assert.equal(inBody(`<p>Call <a href="tel:+15550142290">(555) 014-2290</a></p>`), "Call (555) 014-2290\n");
   assert.equal(inBody(`<p>Write to <a href="mailto:a@a.co">a@a.co</a></p>`), "Write to a@a.co\n");
   assert.equal(
     inBody(`<p><a href="#">Terms</a> | <a href="{{ .URL }}">Privacy</a></p>`),
