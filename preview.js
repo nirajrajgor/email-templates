@@ -1,8 +1,7 @@
 import { initCustomizer } from "./customizer.js";
-import { createHistory } from "./history.js";
 import { applyDarkSimulation } from "./dark-mode.js";
 import { initElementPanel } from "./element-panel.js";
-import { buildEmail, createArrangement } from "./email-sections.js";
+import { createEditedEmail } from "./edited-email.js";
 import { emailToText } from "./email-to-text.js";
 import { previewTemplates } from "./preview-templates.js";
 
@@ -47,13 +46,7 @@ const FRAME_MIN_WIDTH = 624;
 const MOBILE_FRAME_WIDTH = 375;
 let frameResizeObserver = null;
 let viewportMode = "desktop";
-// The email is always rebuilt in one direction: the file, then the brand color,
-// then the edits and the order of the sections. An edited element therefore
-// keeps its own color.
-let originalHtml = null;
-let themedHtml = null;
-const edits = new Map();
-const arrangement = createArrangement();
+const email = createEditedEmail(template);
 
 const getFallbackFrameHeight = () => window.innerHeight - toolbar.offsetHeight;
 
@@ -86,10 +79,8 @@ const attachWhenParsed = () => {
 };
 
 const renderFrame = () => {
-  if (themedHtml === null) return;
-  const html = buildEmail(themedHtml, edits, arrangement.layout, {
-    withIds: true,
-  });
+  if (!email.isLoaded()) return;
+  const html = email.getHtml({ withIds: true });
   frame.srcdoc = stripsEmbeddedCss(viewportMode)
     ? removeStyleBlocks(html)
     : html;
@@ -105,7 +96,7 @@ backLink.setAttribute(
     ? `Back to ${template.integration} templates`
     : "Back to templates",
 );
-stage.style.setProperty("--template-bg", template.background);
+stage.style.setProperty("--template-bg", email.getBackground());
 downloadLink.href = template.file;
 downloadLink.download = template.file.split("/").pop();
 if (template.integration) {
@@ -421,41 +412,30 @@ const copyToClipboard = async (button, getContent) => {
 
 let downloadBlobUrl = null;
 
-const getEmailHtml = () =>
-  buildEmail(themedHtml, edits, arrangement.layout);
-
 // Edits live only in this page, so warn before leaving when the email differs
 // from both the original and the version last copied or downloaded.
 let savedHtml = null;
 window.addEventListener("beforeunload", (event) => {
-  if (themedHtml === null) return;
-  const html = getEmailHtml();
-  if (html !== originalHtml && html !== savedHtml) event.preventDefault();
+  if (!email.isLoaded()) return;
+  const html = email.getHtml();
+  if (html !== email.getOriginalHtml() && html !== savedHtml) event.preventDefault();
 });
 
 const updateDownload = () => {
-  if (themedHtml === null) return;
+  if (!email.isLoaded()) return;
   if (downloadBlobUrl) URL.revokeObjectURL(downloadBlobUrl);
   downloadBlobUrl = URL.createObjectURL(
-    new Blob([getEmailHtml()], { type: "text/html" }),
+    new Blob([email.getHtml()], { type: "text/html" }),
   );
   downloadLink.href = downloadBlobUrl;
 };
 
 let customizer = null;
-let brandChangeCount = 0;
 const pluralize = (count) => `${count} ${count === 1 ? "change" : "changes"}`;
 
-// Set once the email has loaded.
-let history = null;
-let originalState = null;
-
-const countAllChanges = () =>
-  elementPanel.countChanges() + brandChangeCount;
-
 const syncChangeSummary = () => {
-  const count = countAllChanges();
-  const step = history?.last();
+  const count = email.countChanges();
+  const step = email.lastStep();
   // Moving a section and moving it back leaves no change, but two steps.
   changeSummary.hidden = !count && !step;
   const last = step ? `Last: ${step.name}` : "";
@@ -486,36 +466,25 @@ const updateSoon = () => {
 };
 
 const recordChange = (change) => {
-  history.record(change);
+  email.record(change);
   updateSoon();
 };
 
 const elementPanel = initElementPanel({
-  edits,
-  arrangement,
+  email,
   onChange: recordChange,
   onSelect: closeDropdowns,
 });
 
-// Everything that a change can touch. An undo puts back the state before it.
-const readState = () => ({
-  edits: [...edits],
-  layout: [...arrangement.layout],
-  colors: customizer?.getColors(),
-});
-
-const restoreState = ({ edits: savedEdits, layout, colors }) => {
-  edits.clear();
-  savedEdits.forEach(([key, value]) => edits.set(key, value));
-  arrangement.layout = new Map(layout);
-  if (colors) customizer.setColors(colors);
-};
+const syncBackground = () =>
+  stage.style.setProperty("--template-bg", email.getBackground());
 
 const undo = () => {
-  const step = history?.undo();
+  const step = email.undo();
   if (!step) return;
   const focused = document.activeElement;
-  restoreState(step.state);
+  customizer.refresh();
+  syncBackground();
   elementPanel.showUndone(step.target);
   updateSoon();
 
@@ -545,7 +514,9 @@ const undoByKey = (event) => {
 document.addEventListener("keydown", undoByKey);
 
 resetButton.addEventListener("click", () => {
-  restoreState(originalState);
+  email.reset();
+  customizer.refresh();
+  syncBackground();
   elementPanel.refresh();
   recordChange({ name: "reset all" });
   undoButton.focus();
@@ -559,12 +530,12 @@ stage.addEventListener("click", () => {
 // The last keystroke may still be waiting for the redraw.
 downloadLink.addEventListener("click", () => {
   updateDownload();
-  if (themedHtml !== null) savedHtml = getEmailHtml();
+  if (email.isLoaded()) savedHtml = email.getHtml();
 });
 
 // The template may still be loading, or may have failed to load.
 const readEmail = async () =>
-  themedHtml === null ? getFileContent(template.file) : getEmailHtml();
+  email.isLoaded() ? email.getHtml() : getFileContent(template.file);
 
 copyHtmlMenuItem.addEventListener("click", async () => {
   copyDropdown.setOpen(false);
@@ -584,36 +555,26 @@ copyTextMenuItem.addEventListener("click", () => {
 });
 
 const init = async () => {
+  let html;
   try {
-    originalHtml = await getFileContent(template.file);
+    html = await getFileContent(template.file);
   } catch (error) {
     frame.src = template.file;
     return;
   }
-  themedHtml = originalHtml;
-  elementPanel.setSource(themedHtml);
-  elementPanel.selectMainElement();
+  email.load(html);
+  elementPanel.refresh(email.findMainRef());
   renderFrame();
 
-  if (template.brand) {
-    customizer = initCustomizer({
-      brand: template.brand,
-      accent: template.accent,
-      background: template.background,
-      pinned: template.pinned,
-      themedExtra: template.themedExtra,
-      html: originalHtml,
-      onApply: ({ html, background, changeCount }) => {
-        brandChangeCount = changeCount;
-        themedHtml = html;
-        elementPanel.setSource(html);
-        stage.style.setProperty("--template-bg", background);
-      },
-      onChange: recordChange,
-    });
-  }
-  originalState = readState();
-  history = createHistory(readState);
+  customizer = initCustomizer({
+    colors: email.colors,
+    onInput: (color, value, change) => {
+      email.setColor(color, value);
+      elementPanel.refresh();
+      syncBackground();
+      recordChange(change);
+    },
+  });
 };
 
 init();

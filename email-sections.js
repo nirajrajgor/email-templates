@@ -105,13 +105,6 @@ export const findSections = (doc) => {
   return containers;
 };
 
-// Copy numbers are never used twice, so a removed duplicate cannot lend its
-// edits to a new one.
-export const createArrangement = () => ({
-  layout: new Map(),
-  copyCount: 0,
-});
-
 const contains = ({ first, last }, id) => first <= id && id <= last;
 
 const splitRef = (ref) => {
