@@ -210,6 +210,7 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
   };
 
   const changeSection = (action, isKeyboard) => {
+    if (!email.canChangeSection(action, section)) return;
     const { name, done } = SECTION_ACTIONS[action];
     const noun = nameSection(section);
     const before = { name: `${name} ${noun.toLowerCase()}`, target };
