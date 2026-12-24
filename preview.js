@@ -1,9 +1,5 @@
 import { initCustomizer } from "./customizer.js";
-import {
-  applyDarkSimulation,
-  hideUntilSimulated,
-  simulateBackground,
-} from "./dark-mode.js";
+import { applyDarkSimulation, hideUntilSimulated } from "./dark-mode.js";
 import { initElementPanel } from "./element-panel.js";
 import { createEditedEmail } from "./edited-email.js";
 import { emailToText } from "./email-to-text.js";
@@ -368,7 +364,6 @@ const setDarkSimulation = (mode) => {
     item.setAttribute("aria-checked", String(isActive));
   });
 
-  syncBackground();
   syncFrameDarkSimulation();
 };
 
@@ -481,10 +476,7 @@ const elementPanel = initElementPanel({
 });
 
 const syncBackground = () =>
-  stage.style.setProperty(
-    "--template-bg",
-    simulateBackground(email.getBackground(), darkMode),
-  );
+  stage.style.setProperty("--template-bg", email.getBackground());
 
 const undo = () => {
   const step = email.undo();

@@ -205,7 +205,7 @@ test("dark mode never shows a light email after an edit", async ({ page, context
   const body = page.frameLocator("#template-frame").locator("body");
   await expect(frame).toHaveCSS("background-color", "rgb(240, 253, 244)");
   await selectOption(page, "#dark-menu-button", '[data-dark-mode="full"]');
-  await expect(frame).toHaveCSS("background-color", "rgb(26, 15, 23)");
+  await expect(frame).toHaveCSS("background-color", "rgb(20, 22, 26)");
   await page.locator("#element-fields textarea").first().fill("Edited");
   await expect(body).toContainText("Edited");
   await expect(body).toHaveAttribute("data-dark-sim-original", /./);

@@ -1,11 +1,6 @@
 // Approximate common dark-mode transformations for visual stress testing.
 
-import {
-  hslToRgb,
-  parseColor as parseCssColor,
-  relativeLuminance,
-  rgbToHsl,
-} from "./color.js";
+import { hslToRgb, relativeLuminance, rgbToHsl } from "./color.js";
 
 const ATTR = "data-dark-sim-original";
 
@@ -58,16 +53,9 @@ const remap = (color, role, mode) => {
     : null;
 };
 
-// The color that dark mode gives a background. A mode of "none" keeps it.
-export const simulateBackground = (value, mode) => {
-  const color = mode === "none" ? null : parseCssColor(value);
-  const next = color && remap(color, "background", mode);
-  return next ? toCss(next, color.a) : value;
-};
-
 // The browser can paint a new email once before a script can reach it. Until
-// the simulation is applied, only the frame's own background shows. Opacity
-// hides the email without taking the keyboard focus from it.
+// the simulation is applied, only the frame's own dark background shows.
+// Opacity hides the email without taking the keyboard focus from it.
 const HOLD_ATTR = "data-dark-sim-hold";
 const HOLD_STYLE = `<style ${HOLD_ATTR}>html,body{background:none!important}body{opacity:0!important}</style>`;
 export const hideUntilSimulated = (html) =>
