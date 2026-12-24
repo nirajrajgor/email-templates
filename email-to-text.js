@@ -55,7 +55,7 @@ const startsLowercase = (text) => /^\p{Ll}+(?:\s|$)/u.test(text);
 const toFact = (lines) => {
   const [first, second, ...rest] = lines;
   if (!second) return first;
-  if (NUMBER_RE.test(first) && !startsLowercase(lines.at(-1))) {
+  if (NUMBER_RE.test(first) && !/^\p{Ll}|\d/u.test(lines.at(-1))) {
     return `${lines.at(-1)}: ${joinFacts(lines.slice(0, -1))}`;
   }
   // "$48.00 per month", "Free shipping", "Nov 12" and "#1 Rated".
@@ -85,6 +85,11 @@ const mergeRows = (blocks) =>
     return merged;
   }, []);
 
+const writeLink = ({ label, address }) =>
+  isSameAddress(label, address)
+    ? [label]
+    : [`${label}${label.endsWith("?") ? "" : ":"}`, address];
+
 const toLinkBlocks = (all) => {
   // An icon, a name and a button beside each other often have the same link.
   const links = all.filter(
@@ -93,16 +98,21 @@ const toLinkBlocks = (all) => {
       all.findIndex((link) => link.address === address) === index,
   );
   return links.length > 1
-    ? [{ isRow: true, lines: links.map(({ label, address }) => `${label}: ${address}`) }]
-    : links.map(({ label, address }) => ({ isLink: true, lines: [`${label}:`, address] }));
+    ? [{ isRow: true, lines: links.map((link) => writeLink(link).join(" ")) }]
+    : links.map((link) => ({ isLink: true, link, lines: writeLink(link) }));
 };
 
-// The picture of a product often links to it, with the name as its description.
+// The picture of a product often links to it, with the name below it.
 const toCard = (blocks) => {
-  const labels = blocks.filter(({ isLink }) => isLink).map(({ lines }) => lines[0]);
-  const lines = blocks.flatMap((block) =>
-    block.isLink ? block.lines : block.lines.filter((line) => !labels.includes(`${line}:`)),
-  );
+  const lines = [];
+  blocks.forEach(({ link, lines: own }, index) => {
+    const [before, after] = [blocks[index - 1], blocks[index + 1]];
+    if (link?.isPicture && after && !after.link) {
+      lines.push(...writeLink({ ...link, label: after.lines[0] }));
+    } else {
+      lines.push(...(before?.link?.isPicture && !link ? own.slice(1) : own));
+    }
+  });
   return { lines };
 };
 
@@ -123,9 +133,7 @@ const joinCells = (cells) => {
   }
   const blocks = cells.flat();
   if (blocks.every(({ isLink }) => isLink)) {
-    return toLinkBlocks(
-      blocks.map(({ lines: [label, address] }) => ({ label: label.slice(0, -1), address })),
-    );
+    return toLinkBlocks(blocks.map(({ link }) => link));
   }
 
   const facts = cells.map((cell) => cell.filter(({ isLink }) => !isLink));
@@ -184,21 +192,32 @@ export const emailToText = (html) => {
   const isLeftOut = (node) =>
     isHidden(doc, node) || attribute(node, "aria-hidden") === "true";
 
-  const readLink = (node) => {
+  const readAddress = (node) => {
+    const href = attribute(node, "href");
+    return !href || href === "#" ? NO_ADDRESS : href.replace(/^(?:mailto|tel):(?!\?)/, "");
+  };
+  const readLabel = (node) => {
     const inside = nodes.slice(node.id, node.last + 1);
     const texts = inside.flatMap((item) => item.texts.map((range) => readText(doc, range)));
-    const alts = inside.filter(({ tag }) => tag === "img").map((item) => attribute(item, "alt"));
-    const names = alts.map((alt) => alt.replace(/ (?:icon|logo)$/i, ""));
-    const label = (texts.length ? texts : names)
+    const names = inside
+      .filter(({ tag }) => tag === "img")
+      .map((item) => attribute(item, "alt").replace(/ (?:icon|logo)$/i, ""));
+    return (texts.length ? texts : names)
       .filter(hasWords)
       .join(", ")
       .replace(/\s+/g, " ")
       .replace(/[\s.:!→]+$/, "");
-    const href = attribute(node, "href");
-    return {
-      label,
-      address: !href || href === "#" ? NO_ADDRESS : href.replace(/^(?:mailto|tel):(?!\?)/, ""),
-    };
+  };
+  // A link without a name often repeats the one beside it. It is left out then,
+  // or when it has no address either.
+  const readLink = (node) => {
+    const address = readAddress(node);
+    const isRepeated = () =>
+      nodes.some((item) => item.tag === "a" && readAddress(item) === address && readLabel(item));
+    const label =
+      readLabel(node) || (address === NO_ADDRESS || isRepeated() ? "" : "Link");
+    const isPicture = nodes.slice(node.id, node.last + 1).every(({ texts }) => !texts.length);
+    return { label, address, isPicture };
   };
 
   // One paragraph. A link has a place of its own when there are only separators

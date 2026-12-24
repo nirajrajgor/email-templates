@@ -4,6 +4,7 @@ import test from "node:test";
 
 import {
   applyEdits,
+  findWrittenLink,
   getAttribute,
   isHidden,
   parseEmail,
@@ -82,6 +83,39 @@ test("a changed link reaches the plain text of every template", async () => {
         assert.ok(text.includes(link), `${id} in ${file}`);
       });
   }
+});
+
+test("a duplicated button keeps its link when the original is removed", async () => {
+  for (const file of files) {
+    const html = await read(file);
+    const doc = parseEmail(html);
+    const written = findWrittenLink(doc);
+    if (!written) continue;
+    const containers = findSections(doc);
+    const { id } = written.link;
+    const layout = duplicateSection(new Map(), findSection(containers, new Map(), id), 1);
+    const removed = removeSection(layout, findSection(containers, layout, id));
+    const edits = new Map([[`${id}~1:href`, "https://new.example/a"]]);
+    const text = emailToText(buildEmail(html, edits, removed));
+    assert.ok(text.includes("https://new.example/a"), file);
+    assert.ok(text.includes(written.text.source), file);
+  }
+});
+
+test("a product keeps its link and its name when they are edited", () => {
+  const product = (name, alt, price) =>
+    `<a href="https://a.co/${price}"><img alt="${alt}"></a><p>${name}</p><p>$${price}</p>`;
+  assert.equal(
+    inRow(product("Rose candle", "Scented candle", 25), product("Mug", "", 14)),
+    "Rose candle:\nhttps://a.co/25\n$25\n\nMug:\nhttps://a.co/14\n$14\n",
+  );
+});
+
+test("a link without a name is kept, unless another one has its address", () => {
+  const icon = `<a href="https://a.co"><img alt=""></a>`;
+  assert.equal(inBody(`<p>${icon}</p>`), "Link:\nhttps://a.co\n");
+  assert.equal(inRow(icon, `<a href="https://a.co">Send</a>`), "Send:\nhttps://a.co\n");
+  assert.equal(inBody(`<p><a href="https://a.co">https://a.co</a></p>`), "https://a.co\n");
 });
 
 test("the inbox preview comes first, and other hidden parts are left out", () => {
