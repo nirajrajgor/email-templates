@@ -1,8 +1,6 @@
 # Free Responsive HTML Email Templates
 
-**Preview, customize, copy, and download responsive HTML email templates.**
-
----
+Browse templates for transactional, ecommerce, authentication, and marketing emails. Edit text, links, colors and images in your browser, then copy or download the HTML. No signup is required.
 
 ## Table of Contents
 
@@ -12,10 +10,6 @@
 4. [Integration Collections](#integration-collections)
 5. [Setup](#setup-instructions)
 6. [License](#license)
-
----
-
-Browse templates for transactional, ecommerce, authentication, and marketing emails. Edit text, links, colors and images in your browser, then copy or download the HTML. No signup is required.
 
 ![Email Templates homepage screenshot](public/homepage-screenshot.jpg)
 
@@ -116,10 +110,6 @@ If these templates are useful, consider starring the repository.
 ## Disclaimer
 
 All content in these templates is for demonstration purposes only. Brand names, prices, and other details are placeholder text. Images are used solely for preview and illustration purposes.
-
-## Keywords
-
-HTML email templates • responsive email • free email template • newsletter design
 
 ## License
 

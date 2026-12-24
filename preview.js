@@ -44,11 +44,8 @@ const viewportButtons = document.querySelectorAll("[data-viewport]");
 // Must exceed the largest template mobile breakpoint (623px, product-promotion).
 const FRAME_MIN_WIDTH = 624;
 const MOBILE_FRAME_WIDTH = 375;
-let frameResizeObserver = null;
 let viewportMode = "desktop";
 const email = createEditedEmail(template);
-
-const getFallbackFrameHeight = () => window.innerHeight - toolbar.offsetHeight;
 
 const stripsEmbeddedCss = (mode) => mode === "mobile-nocss";
 
@@ -91,79 +88,29 @@ const renderFrame = () => {
 
 document.title = `${template.title} | Email Template Preview`;
 titleNode.textContent = template.title.replace(/ Emailer$/, "");
-backLink.href = template.back || "./index.html";
-backLink.setAttribute(
-  "aria-label",
-  template.integration
-    ? `Back to ${template.integration} templates`
-    : "Back to templates",
-);
 stage.style.setProperty("--template-bg", email.getBackground());
 downloadLink.href = template.file;
 downloadLink.download = template.file.split("/").pop();
 if (template.integration) {
+  backLink.href = template.back;
+  backLink.setAttribute("aria-label", `Back to ${template.integration} templates`);
   copyHtmlMenuItem.querySelector("span").textContent =
     `Copy ${template.integration} HTML`;
 }
 
 const getFrameContentHeight = () => {
-  try {
-    const doc = frame.contentDocument;
-    if (!doc) return getFallbackFrameHeight();
-    const body = doc.body;
-    if (!body) return getFallbackFrameHeight();
-
-    const bodyTop = body.getBoundingClientRect().top;
-    const visibleChildren = Array.from(body.children).filter(
-      (element) => !["SCRIPT", "STYLE"].includes(element.tagName),
-    );
-    const childBottom = visibleChildren.reduce((max, element) => {
-      const rect = element.getBoundingClientRect();
-      return Math.max(max, rect.bottom - bodyTop);
-    }, 0);
-
-    return Math.ceil(Math.max(body.offsetHeight || 0, childBottom));
-  } catch (error) {
-    return getFallbackFrameHeight();
-  }
+  const body = frame.contentDocument?.body;
+  // There is no body to measure when the template failed to load.
+  if (!body) return window.innerHeight - toolbar.offsetHeight;
+  // A body with a fixed height, such as 100%, can be shorter than its content.
+  const bottoms = [body, ...body.children].map(
+    (element) => element.getBoundingClientRect().bottom,
+  );
+  return Math.ceil(Math.max(...bottoms) - body.getBoundingClientRect().top);
 };
 
-// Desktop uses a minimum width; a zero floor exposes raw mobile overflow.
-const getFrameScrollWidth = (floor = 0) => {
-  try {
-    const doc = frame.contentDocument;
-    if (!doc) return floor;
-    return Math.ceil(
-      Math.max(
-        floor,
-        doc.documentElement?.scrollWidth || 0,
-        doc.body?.scrollWidth || 0,
-      ),
-    );
-  } catch (error) {
-    return floor;
-  }
-};
-
-const bindFrameContentResize = () => {
-  try {
-    const doc = frame.contentDocument;
-    if (!doc) return;
-    frameResizeObserver?.disconnect();
-
-    const syncSoon = () => requestAnimationFrame(syncPreviewSize);
-    doc.querySelectorAll("img").forEach((image) => {
-      if (!image.complete) {
-        image.addEventListener("load", syncSoon, { once: true });
-        image.addEventListener("error", syncSoon, { once: true });
-      }
-    });
-
-    frameResizeObserver = new ResizeObserver(syncSoon);
-    frameResizeObserver.observe(doc.documentElement);
-    if (doc.body) frameResizeObserver.observe(doc.body);
-  } catch (error) {}
-};
+const getFrameScrollWidth = () =>
+  frame.contentDocument?.documentElement?.scrollWidth ?? 0;
 
 const STAGE_GUTTER = 32;
 
@@ -171,7 +118,6 @@ const STAGE_GUTTER = 32;
 const OVERFLOW_TOLERANCE = 8;
 
 const updateOverflowWarning = (overflowPx) => {
-  if (!overflowWarning) return;
   const isOverflowing = overflowPx > OVERFLOW_TOLERANCE;
   overflowWarning.hidden = !isOverflowing;
   if (isOverflowing) {
@@ -187,7 +133,7 @@ const syncPreviewSize = () => {
   if (!isMobile) {
     // Measure from the baseline, or a narrower leftover caps the reading.
     frame.style.width = `${FRAME_MIN_WIDTH}px`;
-    frameWidth = getFrameScrollWidth(FRAME_MIN_WIDTH);
+    frameWidth = Math.max(FRAME_MIN_WIDTH, getFrameScrollWidth());
   } else if (stripsEmbeddedCss(viewportMode)) {
     // With breakpoints removed, shrink the natural desktop layout to phone width.
     frame.style.width = `${MOBILE_FRAME_WIDTH}px`;
@@ -198,25 +144,17 @@ const syncPreviewSize = () => {
   }
   frame.style.width = `${frameWidth}px`;
 
-  if (isMobile && !stripsEmbeddedCss(viewportMode)) {
-    updateOverflowWarning(getFrameScrollWidth() - MOBILE_FRAME_WIDTH);
-  } else {
-    updateOverflowWarning(0);
-  }
+  updateOverflowWarning(
+    viewportMode === "mobile" ? getFrameScrollWidth() - MOBILE_FRAME_WIDTH : 0,
+  );
 
   // Some emails are at least as tall as the frame, so an earlier, taller email
   // would keep it from shrinking.
   frame.style.height = "";
   const frameHeight = getFrameContentHeight();
-  const available = Math.max(
-    0,
-    (stage.clientWidth || window.innerWidth) - STAGE_GUTTER,
-  );
+  const available = stage.clientWidth - STAGE_GUTTER;
   const targetWidth = isMobile ? MOBILE_FRAME_WIDTH : frameWidth;
-  const scale =
-    available > 0
-      ? Math.min(1, targetWidth / frameWidth, available / frameWidth)
-      : 1;
+  const scale = Math.min(targetWidth, available) / frameWidth;
 
   frame.style.height = `${frameHeight}px`;
 
@@ -230,31 +168,31 @@ const syncPreviewSize = () => {
   frameShell.style.height = `${Math.round(frameHeight * scale)}px`;
 };
 
-const syncToolbarHeight = () => {
-  document.documentElement.style.setProperty(
-    "--bar-height",
-    `${toolbar.offsetHeight}px`,
-  );
-  requestAnimationFrame(syncPreviewSize);
-};
+const syncSoon = () => requestAnimationFrame(syncPreviewSize);
+const frameResizeObserver = new ResizeObserver(syncSoon);
 
 frame.addEventListener("load", () => {
-  bindFrameContentResize();
+  const doc = frame.contentDocument;
+  frameResizeObserver.disconnect();
+  if (doc) {
+    frameResizeObserver.observe(doc.documentElement);
+    frameResizeObserver.observe(doc.body);
+  }
   syncPreviewSize();
   syncFrameDarkSimulation();
   // Animation frames stop in a background tab, so the load attaches it too.
   if (attachPanel()) cancelAnimationFrame(attachRequest);
   elementPanel.revealSection();
 });
-window.addEventListener("resize", syncToolbarHeight);
-new ResizeObserver(syncToolbarHeight).observe(toolbar);
+window.addEventListener("resize", syncSoon);
+syncSoon();
 
 // Coordinate all toolbar dropdowns so only one can remain open.
 const dropdowns = [];
 
 const closeDropdowns = () => dropdowns.forEach((menu) => menu.setOpen(false));
 
-const createDropdown = ({ root, button, list, canOpen = () => true }) => {
+const createDropdown = ({ root, button, list }) => {
   const menu = {
     button,
     root,
@@ -265,13 +203,7 @@ const createDropdown = ({ root, button, list, canOpen = () => true }) => {
     },
   };
 
-  button.addEventListener("click", (event) => {
-    event.stopPropagation();
-    if (!canOpen()) return;
-    const shouldOpen = !menu.isOpen();
-    closeDropdowns();
-    menu.setOpen(shouldOpen);
-  });
+  button.addEventListener("click", () => menu.setOpen(!menu.isOpen()));
 
   dropdowns.push(menu);
   return menu;
@@ -314,7 +246,6 @@ const setViewportMode = (mode) => {
     button.setAttribute("aria-checked", String(isActive));
   });
   viewportMenuLabel.textContent = VIEWPORT_LABELS[mode];
-  viewportMenuButton.classList.toggle("is-active", mode !== "desktop");
 
   // Stripping <style> changes the document, so re-render rather than resize.
   if (stripsEmbeddedCss(previous) !== stripsEmbeddedCss(mode)) {
@@ -339,13 +270,8 @@ const DARK_MODE_LABELS = {
   full: "Full inversion",
 };
 
-const syncFrameDarkSimulation = () => {
-  try {
-    const doc = frame.contentDocument;
-    if (!doc?.body) return;
-    applyDarkSimulation(doc, darkMode === "none" ? null : darkMode);
-  } catch (error) {}
-};
+const syncFrameDarkSimulation = () =>
+  applyDarkSimulation(frame.contentDocument, darkMode === "none" ? null : darkMode);
 
 const darkDropdown = createDropdown({
   root: darkMenu,
@@ -381,7 +307,6 @@ const copyDropdown = createDropdown({
   root: copyMenu,
   button: copyMenuButton,
   list: copyMenuList,
-  canOpen: () => !copyMenuButton.disabled,
 });
 
 const getFileContent = async (file) => {
@@ -391,24 +316,22 @@ const getFileContent = async (file) => {
 };
 
 // Returns the copied content, or null when the copy failed.
-const copyToClipboard = async (button, getContent) => {
-  const original = button.innerHTML;
-  button.disabled = true;
-  let restoreDelay = 1400;
+const copyToClipboard = async (getContent, message) => {
+  const original = copyMenuButton.innerHTML;
+  copyMenuButton.disabled = true;
   let copied = null;
   try {
-    const { content, message } = await getContent();
+    const content = await getContent();
     await navigator.clipboard.writeText(content);
-    button.textContent = message;
+    copyMenuButton.textContent = message;
     copied = content;
   } catch (error) {
-    button.textContent = "Copy failed";
-    restoreDelay = 1600;
+    copyMenuButton.textContent = "Copy failed";
   }
   setTimeout(() => {
-    button.innerHTML = original;
-    button.disabled = false;
-  }, restoreDelay);
+    copyMenuButton.innerHTML = original;
+    copyMenuButton.disabled = false;
+  }, 1400);
   return copied;
 };
 
@@ -541,19 +464,13 @@ const readEmail = async () =>
 
 copyHtmlMenuItem.addEventListener("click", async () => {
   copyDropdown.setOpen(false);
-  const copied = await copyToClipboard(copyMenuButton, async () => ({
-    content: await readEmail(),
-    message: "HTML copied",
-  }));
+  const copied = await copyToClipboard(readEmail, "HTML copied");
   savedHtml = copied ?? savedHtml;
 });
 
 copyTextMenuItem.addEventListener("click", () => {
   copyDropdown.setOpen(false);
-  copyToClipboard(copyMenuButton, async () => ({
-    content: emailToText(await readEmail()),
-    message: "Text copied",
-  }));
+  copyToClipboard(async () => emailToText(await readEmail()), "Text copied");
 });
 
 const init = async () => {

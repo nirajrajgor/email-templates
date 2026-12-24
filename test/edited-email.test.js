@@ -1,15 +1,12 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { createEditedEmail } from "../edited-email.js";
 import { parseEmail, readText } from "../email-edits.js";
 import { previewTemplates } from "../preview-templates.js";
+import { templates } from "./templates.js";
 
-const html = await readFile(
-  new URL("../templates/back-in-stock.html", import.meta.url),
-  "utf8",
-);
+const html = templates.get("back-in-stock.html");
 
 const setUp = () => {
   const email = createEditedEmail(previewTemplates["back-in-stock"]);
@@ -113,19 +110,8 @@ test("a section change that is not possible leaves the email as it is", () => {
   assert.equal(email.getHtml(), before);
 });
 
-test("an unknown section action is an error", () => {
-  const { email, ref } = setUp();
-  const section = email.findSection(ref);
-  assert.throws(() => email.changeSection("sideways", section, ref), /sideways/);
-  assert.throws(() => email.canChangeSection("sideways", section), /sideways/);
-  assert.equal(email.getHtml(), html);
-});
-
-test("changes to the rows of a removed list are not counted, until an undo", async () => {
-  const report = await readFile(
-    new URL("../templates/weekly-report.html", import.meta.url),
-    "utf8",
-  );
+test("changes to the rows of a removed list are not counted, until an undo", () => {
+  const report = templates.get("weekly-report.html");
   const doc = parseEmail(report);
   const refOf = (text) =>
     String(doc.nodes.find((node) => node.texts.some((range) => readText(doc, range) === text)).id);

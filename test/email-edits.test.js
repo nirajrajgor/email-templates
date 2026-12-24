@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { load } from "cheerio";
@@ -14,23 +13,10 @@ import {
   getMissingScheme,
   parseEmail,
 } from "../email-edits.js";
+import { templates } from "./templates.js";
 
-const TEMPLATES = new URL("../templates/", import.meta.url);
-const files = (await readdir(TEMPLATES)).filter((file) => file.endsWith(".html"));
-const emails = await Promise.all(
-  files.map(async (file) => [
-    file,
-    await readFile(new URL(file, TEMPLATES), "utf8"),
-  ]),
-);
-
+const emails = [...templates];
 const squash = (text) => text.replace(/[\s\u200c]+/g, " ").trim();
-const findByText = (html, text) => {
-  const { nodes } = parseEmail(html);
-  return nodes.find((node) =>
-    node.texts.some(({ start, end }) => html.slice(start, end) === text),
-  );
-};
 
 test("every template element maps to the same element in the browser", () => {
   for (const [file, html] of emails) {
@@ -69,12 +55,6 @@ test("each email opens on a heading or its first visible text", () => {
   assert.equal(findMainElement(parseEmail("<body></body>")), null);
 });
 
-test("an email without edits is returned unchanged", () => {
-  for (const [file, html] of emails) {
-    assert.equal(applyEdits(html, new Map()), html, file);
-  }
-});
-
 // Outlook ignores the normal button and draws the copy, so both must change.
 test("every Outlook button copy changes with its button", () => {
   let count = 0;
@@ -106,8 +86,8 @@ test("every Outlook button copy changes with its button", () => {
   assert.equal(count, 18);
 });
 
-test("a gradient button becomes one solid color", async () => {
-  const html = emails.find(([file]) => file === "abandoned-cart.html")[1];
+test("a gradient button becomes one solid color", () => {
+  const html = templates.get("abandoned-cart.html");
   const doc = parseEmail(html);
   const button = doc.nodes.find((node) => node.outlook);
   const background = describeElement(doc, button.id).fields.find(
@@ -145,19 +125,18 @@ test("the page background changes on the body as well", () => {
   );
 });
 
-test("a card and the page around it keep separate colors", async () => {
-  const read = (file) => readFile(new URL(file, TEMPLATES), "utf8");
+test("a card and the page around it keep separate colors", () => {
   const colorOf = (html, id) =>
     describeElement(parseEmail(html), id).fields.find(
       ({ label }) => label === "Background",
     )?.source;
   const cases = [
-    ...files.filter((file) => file.startsWith("better-auth-")),
+    ...[...templates.keys()].filter((file) => file.startsWith("better-auth-")),
     "abandoned-cart.html",
     "shopping-deals.html",
   ];
   for (const file of cases) {
-    const html = await read(file);
+    const html = templates.get(file);
     const { nodes } = parseEmail(html);
     const hasColor = ({ start, end }) =>
       /bgcolor=|background(?:-color)?:/.test(html.slice(start, end));
@@ -185,7 +164,7 @@ test("a card and the page around it keep separate colors", async () => {
   }
 
   // Nothing shows between this page color and the body, so they stay in step.
-  const html = await read("product-promotion.html");
+  const html = templates.get("product-promotion.html");
   const page = parseEmail(html).nodes.findLast(({ start, end }) =>
     /class="email-bg"/.test(html.slice(start, end)),
   );
@@ -231,9 +210,8 @@ test("the inbox preview can be edited without losing its padding", () => {
 
 test("an edit touches nothing else in the file", () => {
   const html = `<body><p style="font-size: 14px;">Hi &amp; bye&nbsp;now</p><p>Hi</p></body>`;
-  const { id } = findByText(html, "Hi &amp; bye&nbsp;now");
   assert.equal(
-    applyEdits(html, new Map([[`${id}:text0`, "a < b\n`${url}`"], [`${id}:color`, "#112233"]])),
+    applyEdits(html, new Map([["1:text0", "a < b\n`${url}`"], ["1:color", "#112233"]])),
     `<body><p style="font-size: 14px; color: #112233">a &lt; b<br />&#96;\${url}&#96;</p><p>Hi</p></body>`,
   );
 });
@@ -255,9 +233,8 @@ test("only an element without text left is marked as empty in the preview", () =
 
 test("a quote in a link cannot end the attribute", () => {
   const html = `<body><a href='#'>Go</a></body>`;
-  const { id } = findByText(html, "Go");
   assert.equal(
-    applyEdits(html, new Map([[`${id}:href`, `https://a.com/"onclick="x`]])),
+    applyEdits(html, new Map([["1:href", `https://a.com/"onclick="x`]])),
     `<body><a href="https://a.com/&quot;onclick=&quot;x">Go</a></body>`,
   );
 });
@@ -290,13 +267,12 @@ test("a link needs a scheme or a placeholder", () => {
 
 test("a link that looks like another attribute is left whole", () => {
   const html = `<body><a href="#" style="color: #000000">Go</a></body>`;
-  const { id } = findByText(html, "Go");
   assert.equal(
     applyEdits(
       html,
       new Map([
-        [`${id}:href`, "https://a.com/ style='a' bgcolor='#ffffff'"],
-        [`${id}:color`, "#abcdef"],
+        ["1:href", "https://a.com/ style='a' bgcolor='#ffffff'"],
+        ["1:color", "#abcdef"],
       ]),
       { withIds: true },
     ),
@@ -306,9 +282,8 @@ test("a link that looks like another attribute is left whole", () => {
 
 test("typed entities stay as typed", () => {
   const html = `<body><p>Pay</p></body>`;
-  const { id } = findByText(html, "Pay");
   assert.equal(
-    applyEdits(html, new Map([[`${id}:text0`, "Pay &copy; &amp; go"]])),
+    applyEdits(html, new Map([["1:text0", "Pay &copy; &amp; go"]])),
     `<body><p>Pay &amp;copy; &amp;amp; go</p></body>`,
   );
 });

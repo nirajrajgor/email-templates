@@ -1,13 +1,10 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { COLLECTIONS } from "../collections.js";
+import metadata from "../scripts/template-metadata.json" with { type: "json" };
 import { buildSearchIndex, search } from "../search-index.js";
 
-const readText = (file) => readFile(new URL(`../${file}`, import.meta.url), "utf8");
-
-const metadata = JSON.parse(await readText("scripts/template-metadata.json"));
 const index = buildSearchIndex(metadata);
 const hrefs = (templates) => templates.map(({ href }) => href);
 

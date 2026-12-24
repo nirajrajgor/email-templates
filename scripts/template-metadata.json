@@ -162,9 +162,7 @@
     "lastmod": "2026-01-19",
     "image": "reengagement-preview.png",
     "title": "Re-engagement HTML Email Template",
-    "homeTitle": "Re-engagement HTML Email",
     "description": "Win back an inactive user with what is new since their last visit and a welcome-back discount code.",
-    "homeDescription": "Reconnect with subscribers using this professionally designed re-engagement email template. Highlights new features, exclusive discounts, and personalized incentives to win back inactive users and boost retention rates.",
     "categories": [
       "marketing"
     ]
@@ -283,7 +281,6 @@
     "image": "order-adjustment-preview.webp",
     "title": "Order Adjustment HTML Email Template",
     "description": "Show which items are still on the way and which sold out, with a revised total and refund summary.",
-    "homeDescription": "Tell customers which items are still on the way and which sold out, with a revised total and refund summary.",
     "categories": [
       "ecommerce"
     ]
@@ -293,7 +290,6 @@
     "image": "order-cancelled-preview.webp",
     "title": "Order Cancelled HTML Email Template",
     "description": "Confirm a cancellation with a refund tracker, the cancelled items, and the refund total.",
-    "homeDescription": "Confirm a cancelled order with a refund tracker, the cancelled items, and the refund total.",
     "categories": [
       "ecommerce"
     ]
@@ -303,7 +299,6 @@
     "image": "order-delivered-preview.webp",
     "title": "Order Delivered HTML Email Template",
     "description": "Confirm a delivery with the drop-off time, the recipient, and a rate link for each item.",
-    "homeDescription": "Confirm a delivered order with the drop-off time, the recipient, and a rate link for each item.",
     "categories": [
       "ecommerce"
     ]
@@ -331,7 +326,6 @@
     "image": "usage-limit-preview.webp",
     "title": "Usage Limit HTML Email Template",
     "description": "Warn a user near their quota, with what is left, the date requests stop, and how to add more.",
-    "homeDescription": "Send a usage limit warning that shows quota left, the date requests stop, and how to add more.",
     "categories": [
       "account"
     ]
@@ -341,7 +335,6 @@
     "image": "login-alert-preview.webp",
     "title": "Login Alert HTML Email Template",
     "description": "Alert a user when a new device signs in, with the device, location, and time.",
-    "homeDescription": "Send a login alert when a new device signs in, with the device, location and time so readers can spot a stranger.",
     "categories": [
       "account"
     ]
@@ -351,7 +344,6 @@
     "image": "appointment-reminder-preview.webp",
     "title": "Appointment Reminder HTML Email Template",
     "description": "Remind a client the day before, with the time, address, and free-change deadline.",
-    "homeDescription": "Send an appointment reminder the day before, with the time, address and free-change deadline so fewer clients miss their slot.",
     "categories": [
       "account"
     ]

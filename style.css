@@ -41,10 +41,9 @@ body {
 }
 
 header {
-  background: rgba(255, 255, 255, 0.88) !important;
-  border-bottom: 1px solid rgba(230, 232, 236, 0.9) !important;
-  box-shadow: none !important;
-  padding: 0.75rem 0 !important;
+  background: rgba(255, 255, 255, 0.88);
+  border-bottom: 1px solid rgba(230, 232, 236, 0.9);
+  padding: 0.75rem 0;
 }
 
 header .container,
@@ -56,48 +55,43 @@ footer .container {
 }
 
 .header-actions a {
-  border-radius: 8px !important;
-  box-shadow: none !important;
-  font-weight: 600 !important;
+  border-radius: 8px;
+  font-weight: 600;
   height: 2.5rem;
-  /* The variable lets breakpoints override Tailwind's important padding. */
-  padding: 0 var(--header-action-pad, 1rem) !important;
+  padding: 0 1rem;
   transition:
     background-color 180ms ease,
     border-color 180ms ease,
-    color 180ms ease,
-    transform 180ms ease !important;
+    color 180ms ease;
 }
 
 .header-actions a:first-child {
-  background: var(--surface) !important;
-  border: 1px solid var(--border) !important;
-  color: #344054 !important;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: #344054;
 }
 
 .header-actions a:first-child:hover {
-  background: #f9fafb !important;
-  border-color: #d0d5dd !important;
+  background: #f9fafb;
+  border-color: #d0d5dd;
 }
 
 .header-actions a:last-child {
-  background: var(--accent) !important;
-  color: #ffffff !important;
-  transform: none !important;
+  background: var(--accent);
+  color: #ffffff;
 }
 
 .header-actions a:last-child:hover {
-  background: var(--accent-hover) !important;
+  background: var(--accent-hover);
 }
 
-/* Tailwind's undefined --ring makes its focus ring transparent. */
 .header-actions a:focus-visible {
-  outline: var(--focus-ring) !important;
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
 
 .header-actions a:last-child:focus-visible {
-  outline-color: rgba(29, 78, 216, 0.55) !important;
+  outline-color: rgba(29, 78, 216, 0.55);
 }
 
 /* Header search. Its script mounts it before the header buttons. */
@@ -170,7 +164,6 @@ footer .container {
   font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.06em;
-  margin: 0;
   padding: 0.5rem 0.5rem 0.25rem;
   text-transform: uppercase;
 }
@@ -178,19 +171,7 @@ footer .container {
 .site-search-status {
   color: #162033;
   font-size: 0.875rem;
-  margin: 0;
   padding: 0.5rem;
-}
-
-/* Hidden from view but still read out by screen readers. */
-.site-search-quiet {
-  clip-path: inset(50%);
-  height: 1px;
-  overflow: hidden;
-  padding: 0;
-  position: absolute;
-  white-space: nowrap;
-  width: 1px;
 }
 
 .site-search-option {
@@ -202,7 +183,6 @@ footer .container {
   font-weight: 600;
   gap: 0.75rem;
   padding: 0.5rem;
-  text-decoration: none;
 }
 
 .site-search-option:hover,
@@ -317,16 +297,13 @@ footer .container {
 .site-wordmark {
   align-items: center;
   border-radius: 8px;
-  color: var(--text);
   display: inline-flex;
   gap: 0.5rem;
   padding: 0.25rem 0.375rem;
-  text-decoration: none;
 }
 
 .site-wordmark-mark {
   height: 1.75rem;
-  width: auto;
 }
 
 .site-wordmark-text {
@@ -352,12 +329,12 @@ footer .container {
 }
 
 main.container {
-  padding-top: 5.25rem !important;
+  padding-top: 5.25rem;
 }
 
 main.container > section:first-of-type {
-  margin-bottom: 2.5rem !important;
-  margin-top: 0.5rem !important;
+  margin-bottom: 2.5rem;
+  margin-top: 0.5rem;
   text-align: center;
 }
 
@@ -370,23 +347,13 @@ main.container > section:first-of-type {
 }
 
 main.container > section:first-of-type h1 {
-  color: var(--text) !important;
-  font-size: clamp(1.875rem, 2.4vw, 2.75rem) !important;
-  font-weight: 800 !important;
-  letter-spacing: -0.015em !important;
-  line-height: 1.1 !important;
+  font-size: clamp(1.875rem, 2.4vw, 2.75rem);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
   margin-left: auto;
   margin-right: auto;
   max-width: 60rem;
-}
-
-main.container > section:first-of-type h2 {
-  color: var(--muted) !important;
-  font-size: 1.0625rem !important;
-  line-height: 1.7 !important;
-  margin-bottom: 0 !important;
-  margin-top: 0.875rem !important;
-  max-width: 680px !important;
 }
 
 .catalog-section {
@@ -402,7 +369,6 @@ main.container > section:first-of-type h2 {
 }
 
 .catalog-section-heading {
-  color: var(--text);
   font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -421,7 +387,6 @@ main.container > section:first-of-type h2 {
   font-size: 0.9375rem;
   font-weight: 600;
   padding: 0.375rem 0;
-  text-decoration: none;
 }
 
 .catalog-section-more:hover {
@@ -453,22 +418,16 @@ main.container > section:first-of-type h2 {
   }
 }
 
-.integration-card {
-  min-width: 0;
-}
-
 .integration-card-link {
   align-items: center;
   background: #ffffff;
   border: 1px solid #c7d2fe;
   border-radius: 10px;
-  color: inherit;
   display: grid;
   gap: 1.25rem;
   grid-template-columns: 8.5rem minmax(0, 1fr);
   height: 100%;
   padding: 0.875rem;
-  text-decoration: none;
   transition:
     border-color 180ms ease,
     box-shadow 180ms ease,
@@ -501,15 +460,10 @@ main.container > section:first-of-type h2 {
 }
 
 .integration-card-preview img {
-  display: block;
   height: 100%;
   object-fit: cover;
   object-position: top;
   width: 100%;
-}
-
-.integration-card-body {
-  min-width: 0;
 }
 
 .integration-card-heading {
@@ -524,7 +478,6 @@ main.container > section:first-of-type h2 {
   font-size: 1.0625rem;
   font-weight: 700;
   line-height: 1.35;
-  margin: 0;
 }
 
 .integration-card-heading span {
@@ -563,7 +516,6 @@ main.container > section:first-of-type h2 {
 }
 
 .template-grid {
-  align-items: stretch;
   display: grid;
   gap: 2rem 1rem;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -583,7 +535,6 @@ main.container > section:first-of-type h2 {
 }
 
 .catalog-card-preview {
-  display: block;
   position: relative;
 }
 
@@ -594,7 +545,7 @@ main.container > section:first-of-type h2 {
 }
 
 .catalog-card-preview:hover .catalog-card-frame {
-  border-color: #bfdbfe !important;
+  border-color: #bfdbfe;
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.1);
 }
 
@@ -641,11 +592,6 @@ main.container > section:first-of-type h2 {
   margin: 1.25rem 0 0.375rem;
 }
 
-.catalog-card-title a {
-  color: inherit;
-  text-decoration: none;
-}
-
 .catalog-card-title a:hover {
   color: var(--accent);
 }
@@ -673,7 +619,6 @@ main.container > section:first-of-type h2 {
   border-top: 1px solid var(--border);
   display: flex;
   gap: 0.75rem;
-  justify-content: space-between;
   margin-top: auto;
   padding-top: 0.75rem;
 }
@@ -681,7 +626,6 @@ main.container > section:first-of-type h2 {
 .catalog-card-tags {
   color: var(--muted);
   font-size: 0.8125rem;
-  margin: 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -703,7 +647,6 @@ main.container > section:first-of-type h2 {
   /* Keeps the button on the right when a card has no tags. */
   margin-left: auto;
   padding: 0 0.625rem;
-  text-decoration: none;
   transition:
     background-color 180ms ease,
     border-color 180ms ease;
@@ -727,8 +670,6 @@ main.container > section:first-of-type h2 {
 .catalog-card {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  min-width: 0;
 }
 
 .catalog-card-title {
@@ -736,7 +677,6 @@ main.container > section:first-of-type h2 {
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.35;
-  margin: 0;
   min-width: 0;
 }
 
@@ -760,50 +700,71 @@ main.container > section:first-of-type h2 {
 }
 
 .wrapper div[class*="aspect-"] {
-  background: var(--surface-muted) !important;
-  border: 1px solid rgba(230, 232, 236, 0.9) !important;
-  border-radius: 8px !important;
+  background: var(--surface-muted);
+  border: 1px solid rgba(230, 232, 236, 0.9);
+  border-radius: 8px;
   box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
 }
 
-.wrapper img {
-  border-radius: 6px !important;
-}
-
 main > div.mt-2 p {
-  color: #475467 !important;
-  font-size: 0.95rem !important;
-  font-weight: 600 !important;
+  color: #475467;
+  font-size: 0.95rem;
 }
 
 main.container > section:last-of-type {
-  max-width: 760px !important;
+  max-width: 760px;
 }
 
-main.container > section:last-of-type h2 {
-  color: #1f2937 !important;
+.how-to-accordion {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: #1f2937;
+  padding: 1.5rem;
 }
 
-details {
-  background: var(--surface) !important;
-  border-color: var(--border) !important;
-  border-radius: 8px !important;
-  box-shadow: none !important;
-  color: #1f2937 !important;
+.how-to-accordion summary {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  font-size: 1.125rem;
+  font-weight: 600;
+  gap: 1rem;
+  justify-content: space-between;
+  list-style: none;
 }
 
-details summary {
-  color: #1f2937 !important;
+.how-to-accordion summary::-webkit-details-marker {
+  display: none;
 }
 
-details p,
-details div,
-details li {
-  color: var(--muted) !important;
+.how-to-accordion summary:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid #3b82f6;
+  outline-offset: 4px;
+}
+
+.how-to-accordion summary::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%233b82f6' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='m5 7.5 5 5 5-5'/%3E%3C/svg%3E");
+  content: "";
+  flex: 0 0 1.25rem;
+  height: 1.25rem;
+  transition: transform 180ms ease;
+}
+
+.how-to-accordion[open] summary::after {
+  transform: rotate(180deg);
+}
+
+.how-to-answer {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.7;
+  margin-top: 1rem;
 }
 
 footer {
-  background: #ffffff !important;
+  background: #ffffff;
   border-top: 1px solid var(--border);
 }
 
@@ -815,16 +776,16 @@ footer {
     padding-right: 1rem;
   }
 
-  .header-actions {
-    --header-action-pad: 0.75rem;
+  .header-actions a {
+    padding: 0 0.75rem;
   }
 
   main.container {
-    padding-top: 5.75rem !important;
+    padding-top: 5.75rem;
   }
 
   main.container > section:first-of-type h1 {
-    font-size: 1.625rem !important;
+    font-size: 1.625rem;
   }
 
   .catalog-hero-copy {
@@ -833,7 +794,7 @@ footer {
   }
 
   main.container > section:first-of-type {
-    margin-bottom: 1.75rem !important;
+    margin-bottom: 1.75rem;
   }
 
   .catalog-section {
@@ -890,8 +851,8 @@ footer {
 
 /* The action group is most of the header's width, so it is what gives. */
 @media (max-width: 26rem) {
-  .header-actions {
-    --header-action-pad: 0.625rem;
+  .header-actions a {
+    padding: 0 0.625rem;
   }
 
   /* Visually hide the label to fit the search button, preserving its accessible name. */
@@ -918,7 +879,6 @@ footer {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
 

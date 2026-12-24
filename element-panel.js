@@ -212,7 +212,6 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
   };
 
   const changeSection = (action, isKeyboard) => {
-    if (!email.canChangeSection(action, section)) return;
     const { name, done } = SECTION_ACTIONS[action];
     const noun = nameSection(section);
     const before = { name: `${name} ${noun.toLowerCase()}`, target };
@@ -342,7 +341,6 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
   // Shows the current values after an undo or a brand color changed them.
   const refresh = (ref = target) => {
     renderInboxPreview();
-    syncFields();
     select(ref);
   };
 

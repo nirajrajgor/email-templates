@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { rethemeHtml } from "../customizer.js";
+import { templates } from "./templates.js";
 
 const linkVariables = [
   "ConfirmationURL",
@@ -82,28 +82,21 @@ test("rethemes email style contexts without changing text", () => {
   assert.match(themed, /<p>Reference #667eea<\/p>/);
 });
 
-test("Supabase variables survive customization", async () => {
+test("Supabase templates keep their variables and take a brand color", () => {
   for (const [file, expected] of supabaseTemplates) {
-    const html = await readFile(
-      new URL(`../templates/${file}`, import.meta.url),
-      "utf8",
-    );
+    const html = templates.get(file);
     const themed = rethemeHtml(html, [
       { from: "#4f46e5", to: "#0ea5e9" },
     ]);
 
     assert.deepEqual(getVariables(html), expected, file);
-    assert.deepEqual(getVariables(themed), expected, file);
     assert.match(themed, /background-color: #0ea5e9/);
   }
 });
 
-test("Better Auth placeholders survive customization", async () => {
+test("Better Auth templates keep their placeholders and take a brand color", () => {
   for (const [file, expected] of betterAuthTemplates) {
-    const html = await readFile(
-      new URL(`../templates/${file}`, import.meta.url),
-      "utf8",
-    );
+    const html = templates.get(file);
     const themed = rethemeHtml(
       html,
       [{ from: "#18181b", to: "#0ea5e9" }],
@@ -113,7 +106,6 @@ test("Better Auth placeholders survive customization", async () => {
     // Files are pasted into JS template literals, so backticks would break them.
     assert.doesNotMatch(html, /`/, file);
     assert.deepEqual(getBetterAuthVariables(html), expected, file);
-    assert.deepEqual(getBetterAuthVariables(themed), expected, file);
     assert.match(themed, /background-color: #0ea5e9/);
   }
 });

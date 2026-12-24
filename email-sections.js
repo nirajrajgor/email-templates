@@ -13,6 +13,7 @@ import {
   describeElement,
   getAttribute,
   getChanges,
+  getChildren,
   isHidden,
   parseEmail,
   sourceTag,
@@ -25,11 +26,6 @@ const BLOCK_TAGS = new Set(
 const CONDITIONAL_COMMENT_RE = /<!--\s*(?:\[if|<!\[endif)[\s\S]*?-->/gi;
 // Fewer parts than this inside a section are its content, not sections.
 const MIN_NESTED_SECTIONS = 4;
-
-const getChildren = ({ nodes }, node) =>
-  nodes
-    .slice(node.id + 1, node.last + 1)
-    .filter(({ parent }) => parent === node.id);
 
 // The first element, from this one inward, that holds parts below each other.
 const findStack = (doc, node) => {
@@ -104,10 +100,7 @@ const findRows = (doc, table) => {
   const similar = filled.filter((row) => spacingOf(row) === spacing);
   // A total below the rows can have their spacing, and only another label style.
   const labelStyle = findCommon(similar.map((row) => describeLabel(doc, row)));
-  const isTotal = (row) =>
-    row === similar.at(-1) &&
-    row === filled.at(-1) &&
-    describeLabel(doc, row) !== labelStyle;
+  const isTotal = (row) => row === filled.at(-1) && describeLabel(doc, row) !== labelStyle;
   const rows = similar.filter((row) => !isTotal(row));
   const textStyles = rows.map(textStyleOf);
   if (rows.length < 2 || findCommon(textStyles) === undefined) return null;
@@ -119,8 +112,7 @@ const findRows = (doc, table) => {
     getChildren(doc, row).filter((cell) => countContent(doc, cell) > 1).length < 2;
   // A heading or a total has its own text style. Another row that looks like
   // these is the first or last one, without a line that a duplicate would need.
-  const isEndRow = (row) =>
-    !rows.includes(row) && !isTotal(row) && textStyles.includes(textStyleOf(row));
+  const isEndRow = (row) => !similar.includes(row) && textStyles.includes(textStyleOf(row));
   return rows.every(isItem) && !filled.some(isEndRow) ? rows : null;
 };
 
@@ -149,8 +141,7 @@ const isDrawing = (doc, node) =>
 export const findSections = (doc) => {
   const containers = [];
   const body = doc.nodes.find(({ tag }) => tag === "body");
-  const root = body && findStack(doc, body);
-  if (!root) return containers;
+  const root = findStack(doc, body);
   const total = countContent(doc, body);
 
   // The rows are set for a list, where every row is a section.
@@ -170,9 +161,9 @@ export const findSections = (doc) => {
       if (outlook) addItem("fixed", start + outlook.index + outlook[0].length);
 
       const hasContent = countContent(doc, child) > 0;
-      const stack = hasContent && !rows && findStack(doc, child);
+      const stack = !rows && findStack(doc, child);
       const isMain = stack && isMainPart(doc, stack, total);
-      const lists = isMain || !hasContent || rows ? [] : findLists(doc, child);
+      const lists = isMain || rows ? [] : findLists(doc, child);
       if (isHidden(doc, child) || (rows && hasContent && !rows.includes(child))) {
         addItem("fixed", child.outerEnd, child);
       } else if (isMain || lists.length) {
@@ -465,58 +456,29 @@ export const describeRef = (doc, containers, ref, edits) => {
   };
 };
 
-// Calls render for each item in its new order, and joins what it returns. A group
-// renders its inner containers with the function that render gets.
-const renderLayout = ({ containers, layout, render, join }) => {
-  const renderContainer = (container) =>
-    join(
-      orderOf(container, layout).map(({ index, copy }) => {
-        const item = container.items[index];
-        return render(item, copy, renderContainer);
-      }),
-    );
-  return renderContainer(containers[0]);
-};
-
-// Keeps one result for each copy, since every section of it needs the same one.
-const createCopyCache = (edits, compute) => {
-  const cache = new Map();
-  return (item, copy) => {
-    const key = copy ? joinRef(item.first, copy) : "";
-    if (!cache.has(key)) cache.set(key, compute(viewEdits(edits, item, copy), item, copy));
-    return cache.get(key);
-  };
-};
-
 export const buildEmail = (html, edits, layout, { withIds = false } = {}) => {
   if (!layout.size) return applyEdits(html, viewEdits(edits, null, 0), { withIds });
   const doc = parseEmail(html);
-  const containers = findSections(doc);
-  const changesFor = createCopyCache(edits, (view, item, copy) =>
-    getChanges(doc, view, withIds ? ({ id }) => joinRef(id, copy) : null),
-  );
+  const [root] = findSections(doc);
+  const changesFor = (item, copy) =>
+    getChanges(doc, viewEdits(edits, item, copy), withIds ? ({ id }) => joinRef(id, copy) : null);
   const changes = changesFor(null, 0);
-  const sections = renderLayout({
-    containers,
-    layout,
-    join: (parts) => parts.join(""),
-    render: (item, copy, renderContainer) => {
-      if (!item.inner) return splice(html, changesFor(item, copy), item.start, item.end);
-      let { start } = item;
-      const parts = item.inner.map((container) => {
-        const before = splice(html, changes, start, container.start);
-        start = container.end;
-        return before + renderContainer(container);
-      });
-      return parts.join("") + splice(html, changes, start, item.end);
-    },
-  });
-  const [root] = containers;
-  return (
-    splice(html, changes, 0, root.start) +
-    sections +
-    splice(html, changes, root.end)
-  );
+
+  // Writes one item, with the containers inside it in their new order.
+  const writeItem = (item, copy) => {
+    if (copy) return splice(html, changesFor(item, copy), item.start, item.end);
+    let { start } = item;
+    const parts = (item.inner ?? []).map((container) => {
+      const before = splice(html, changes, start, container.start);
+      start = container.end;
+      const items = orderOf(container, layout).map((entry) =>
+        writeItem(container.items[entry.index], entry.copy),
+      );
+      return before + items.join("");
+    });
+    return parts.join("") + splice(html, changes, start, item.end);
+  };
+  return writeItem({ start: 0, end: html.length, inner: [root] }, 0);
 };
 
 // The length of the longest run that is still in the file's order. A section with
