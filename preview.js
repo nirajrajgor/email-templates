@@ -769,8 +769,12 @@ const undoByKey = (event) => {
     (event.metaKey || event.ctrlKey) &&
     !event.shiftKey &&
     !event.altKey;
-  // Half a color is not a change yet, so there the browser's undo is right.
-  if (!isUndo || event.target.matches?.(".is-invalid")) return;
+  if (!isUndo) return;
+  // Half a color, or none, is not a change yet, so there the browser's undo is
+  // right.
+  const { target } = event;
+  const isEmptyColor = target.matches?.(".color-row input") && !target.value;
+  if (isEmptyColor || target.matches?.(".is-invalid")) return;
   event.preventDefault();
   undo();
 };

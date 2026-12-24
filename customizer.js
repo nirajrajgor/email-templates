@@ -147,9 +147,11 @@ export const createColorInput = ({ label, value, onInput }) => {
       setError(hexInput.value.trim().length > 0);
       return;
     }
+    setError(false);
+    // Clearing the field and putting the same color back is not a change.
+    if (next.toLowerCase() === current.toLowerCase()) return;
     current = next;
     colorInput.value = next;
-    setError(false);
     onInput(current);
   });
 

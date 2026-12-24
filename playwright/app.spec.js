@@ -732,6 +732,45 @@ test("Ctrl+Z undoes from a field and from the email", async ({ page }) => {
   await expect(page.locator("#change-summary")).toBeHidden();
 });
 
+test("Ctrl+Z in a cleared color field puts back only the color", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const text = page.getByLabel("Text", { exact: true });
+  const undo = page.getByRole("button", { name: "Undo text change" });
+  await text.fill("Hello");
+
+  for (const label of ["Text color hex value", "Brand color hex value"]) {
+    const color = page.getByLabel(label);
+    const value = await color.inputValue();
+    await color.press("ControlOrMeta+a");
+    await color.press("Backspace");
+    await expect(color).toHaveValue("");
+    await color.press("ControlOrMeta+z");
+    await expect(color).toHaveValue(value);
+    await expect(text).toHaveValue("Hello");
+    await expect(undo).toBeVisible();
+  }
+});
+
+test("holding Enter on the last Undo does not download the email", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  await page.getByLabel("Text", { exact: true }).fill("Hello");
+  const download = page.getByRole("link", { name: "Download HTML" });
+  let downloads = 0;
+  page.on("download", () => (downloads += 1));
+
+  await page.getByRole("button", { name: "Undo text change" }).focus();
+  for (let press = 0; press < 4; press += 1) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(download).toBeFocused();
+  // The one download is from this press. Earlier ones would come before it.
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.keyboard.press("Enter"),
+  ]);
+  await file.path();
+  expect(downloads).toBe(1);
+});
+
 test("removing sections one after another by keyboard keeps the place", async ({
   page,
 }) => {
@@ -769,8 +808,21 @@ test("a key released on an element opens it only when it was pressed there", asy
   await heading.focus();
   await heading.dispatchEvent("keyup", { key: "Enter" });
   await expect(heading).toBeFocused();
+  const text = page.getByLabel("Text", { exact: true });
   await page.keyboard.press("Enter");
-  await expect(page.getByLabel("Text", { exact: true })).toBeFocused();
+  await expect(text).toBeFocused();
+
+  // Escape goes back to the email while Space is still held down.
+  await page.keyboard.down("Space");
+  await page.keyboard.press("Escape");
+  await page.keyboard.up("Space");
+  await expect(heading).toBeFocused();
+
+  // Escape also cancels a press that started in the email.
+  await page.keyboard.down("Space");
+  await page.keyboard.press("Escape");
+  await page.keyboard.up("Space");
+  await expect(heading).toBeFocused();
 });
 
 test("Tab follows the order of the page, also through a duplicate", async ({ page }) => {
