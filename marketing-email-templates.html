@@ -21,53 +21,9 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Marketing HTML email templates" />
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "CollectionPage",
-            "@id": "https://nirajrajgor.github.io/email-templates/marketing-email-templates.html#collection",
-            "url": "https://nirajrajgor.github.io/email-templates/marketing-email-templates.html",
-            "name": "Marketing Email Templates",
-            "description": "Free responsive marketing email templates in HTML for promotions, newsletters, product announcements, referrals, birthdays, and re-engagement campaigns.",
-            "isAccessibleForFree": true,
-            "inLanguage": "en",
-            "breadcrumb": {
-              "@id": "https://nirajrajgor.github.io/email-templates/marketing-email-templates.html#breadcrumb"
-            }
-          },
-          {
-            "@type": "BreadcrumbList",
-            "@id": "https://nirajrajgor.github.io/email-templates/marketing-email-templates.html#breadcrumb",
-            "itemListElement": [
-              {
-                "@type": "ListItem",
-                "position": 1,
-                "name": "Templates",
-                "item": "https://nirajrajgor.github.io/email-templates/"
-              },
-              {
-                "@type": "ListItem",
-                "position": 2,
-                "name": "Marketing",
-                "item": "https://nirajrajgor.github.io/email-templates/marketing-email-templates.html"
-              }
-            ]
-          }
-        ]
-      }
-    </script>
-    <link rel="icon" type="image/svg+xml" href="./logo.svg" />
-    <link rel="stylesheet" href="./style.css" />
-    <link rel="stylesheet" href="./collection.css" />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-      preconnect
-    />
+    <!-- include partials/collection-head.html -->
   </head>
-  <body class="dark:bg-gray-900">
+  <body>
     <!-- include partials/header.html -->
 
     <main class="collection-main">
@@ -77,11 +33,7 @@
         <span>Marketing</span>
       </nav>
 
-      <section class="collection-header" aria-labelledby="collection-title">
-        <div class="collection-header-copy">
-          <h1 id="collection-title">Marketing Email Templates</h1>
-        </div>
-      </section>
+      <h1>Marketing Email Templates</h1>
 
       <section
         class="collection-templates"
@@ -102,122 +54,46 @@
 
         <div class="how-to-questions">
           <details class="how-to-accordion" open>
-            <summary>
-              <span>What is the difference between a marketing email and a transactional email?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                A marketing email promotes something, such as a sale, a
-                newsletter, or a referral offer, and must include an unsubscribe
-                link. A transactional email is triggered by something the
-                recipient did, such as placing an order or resetting a password.
-              </p>
-            </div>
+            <summary>What is the difference between a marketing email and a transactional email?</summary>
+            <p class="how-to-answer">
+              A marketing email promotes something, such as a sale, a
+              newsletter, or a referral offer, and must include an unsubscribe
+              link. A transactional email is triggered by something the
+              recipient did, such as placing an order or resetting a password.
+            </p>
           </details>
 
           <details class="how-to-accordion">
-            <summary>
-              <span>Which marketing emails should a small business send first?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Start with a newsletter or a product announcement to stay in
-                touch with subscribers. Then add a promotional offer for sales,
-                and a re-engagement email for subscribers who have stopped
-                opening.
-              </p>
-            </div>
+            <summary>Which marketing emails should a small business send first?</summary>
+            <p class="how-to-answer">
+              Start with a newsletter or a product announcement to stay in
+              touch with subscribers. Then add a promotional offer for sales,
+              and a re-engagement email for subscribers who have stopped
+              opening.
+            </p>
           </details>
 
           <details class="how-to-accordion">
-            <summary>
-              <span>What is a re-engagement email?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                A re-engagement email goes to subscribers who have stopped
-                opening or clicking. It shows what is new, often with an offer,
-                and asks them to come back. Removing the people who still do not
-                respond keeps your list healthy.
-              </p>
-            </div>
+            <summary>What is a re-engagement email?</summary>
+            <p class="how-to-answer">
+              A re-engagement email goes to subscribers who have stopped
+              opening or clicking. It shows what is new, often with an offer,
+              and asks them to come back. Removing the people who still do not
+              respond keeps your list healthy.
+            </p>
           </details>
 
           <details class="how-to-accordion">
-            <summary>
-              <span>Do these templates work with Mailchimp or Klaviyo?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Yes. Each template is plain HTML with inline CSS, so it works in
-                any platform that accepts custom HTML, including Mailchimp and
-                Klaviyo. Replace the unsubscribe link with your platform's
-                unsubscribe tag before sending.
-              </p>
-            </div>
+            <summary>Do these templates work with Mailchimp or Klaviyo?</summary>
+            <p class="how-to-answer">
+              Yes. Each template is plain HTML with inline CSS, so it works in
+              any platform that accepts custom HTML, including Mailchimp and
+              Klaviyo. Replace the unsubscribe link with your platform's
+              unsubscribe tag before sending.
+            </p>
           </details>
 
-          <details class="how-to-accordion">
-            <summary>
-              <span>Are the templates free for commercial use?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Yes. Every template is free for personal and commercial
-                projects, and no attribution is required.
-              </p>
-            </div>
-          </details>
+          <!-- include partials/faq-license.html -->
         </div>
       </section>
 

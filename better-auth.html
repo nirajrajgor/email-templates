@@ -8,10 +8,6 @@
       name="description"
       content="Customize and download free Better Auth email templates for authentication, with responsive HTML and JavaScript placeholders aligned with Better Auth callback data."
     />
-    <meta
-      name="keywords"
-      content="Better Auth email templates, better-auth sendVerificationEmail template, verify email template, reset password email, magic link email, email OTP template, organization invitation email, change email template, delete account email, responsive HTML email"
-    />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Better Auth Email Templates" />
     <meta
@@ -28,53 +24,9 @@
       property="og:image:alt"
       content="Better Auth HTML Email Templates collection"
     />
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "CollectionPage",
-            "@id": "https://nirajrajgor.github.io/email-templates/better-auth.html#collection",
-            "url": "https://nirajrajgor.github.io/email-templates/better-auth.html",
-            "name": "Better Auth Email Templates",
-            "description": "Customize and download free Better Auth email templates for authentication, with responsive HTML and JavaScript placeholders aligned with Better Auth callback data.",
-            "isAccessibleForFree": true,
-            "inLanguage": "en",
-            "breadcrumb": {
-              "@id": "https://nirajrajgor.github.io/email-templates/better-auth.html#breadcrumb"
-            }
-          },
-          {
-            "@type": "BreadcrumbList",
-            "@id": "https://nirajrajgor.github.io/email-templates/better-auth.html#breadcrumb",
-            "itemListElement": [
-              {
-                "@type": "ListItem",
-                "position": 1,
-                "name": "Templates",
-                "item": "https://nirajrajgor.github.io/email-templates/"
-              },
-              {
-                "@type": "ListItem",
-                "position": 2,
-                "name": "Better Auth",
-                "item": "https://nirajrajgor.github.io/email-templates/better-auth.html"
-              }
-            ]
-          }
-        ]
-      }
-    </script>
-    <link rel="icon" type="image/svg+xml" href="./logo.svg" />
-    <link rel="stylesheet" href="./style.css" />
-    <link rel="stylesheet" href="./collection.css" />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-      preconnect
-    />
+    <!-- include partials/collection-head.html -->
   </head>
-  <body class="dark:bg-gray-900">
+  <body>
     <!-- include partials/header.html -->
 
     <main class="collection-main">
@@ -84,11 +36,7 @@
         <span>Better Auth</span>
       </nav>
 
-      <section class="collection-header" aria-labelledby="collection-title">
-        <div class="collection-header-copy">
-          <h1 id="collection-title">Better Auth Email Templates</h1>
-        </div>
-      </section>
+      <h1>Better Auth Email Templates</h1>
 
       <section class="collection-templates" aria-label="Auth email templates">
         <div class="template-grid">
@@ -108,88 +56,46 @@
 
         <div class="how-to-questions">
           <details class="how-to-accordion" open>
-            <summary>
-              <span>How do I customize and copy a template?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Choose a template above, open its live preview, and select your
-                brand color. When it is ready, choose
-                <strong>Copy Better Auth HTML</strong> or download the HTML
-                file.
-              </p>
-            </div>
+            <summary>How do I customize and copy a template?</summary>
+            <p class="how-to-answer">
+              Choose a template above, open its live preview, and select your
+              brand color. When it is ready, choose
+              <strong>Copy Better Auth HTML</strong> or download the HTML
+              file.
+            </p>
           </details>
 
           <details class="how-to-accordion">
-            <summary>
-              <span>How do I use the HTML with Better Auth?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Better Auth provides callbacks for sending authentication
-                emails. See the
-                <a
-                  class="font-medium text-blue-600 hover:underline"
-                  href="https://better-auth.com/docs/concepts/email"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  >Better Auth email documentation</a
-                >
-                to configure the appropriate callback. To use custom HTML, pass
-                the copied template as the HTML body through your email
-                provider; the exact setup depends on the provider you use.
-              </p>
-            </div>
+            <summary>How do I use the HTML with Better Auth?</summary>
+            <p class="how-to-answer">
+              Better Auth provides callbacks for sending authentication
+              emails. See the
+              <a
+                class="font-medium text-blue-600 hover:underline"
+                href="https://better-auth.com/docs/concepts/email"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Better Auth email documentation</a
+              >
+              to configure the appropriate callback. To use custom HTML, pass
+              the copied template as the HTML body through your email
+              provider; the exact setup depends on the provider you use.
+            </p>
           </details>
 
           <details class="how-to-accordion">
-            <summary>
-              <span>Which placeholders should I keep?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Keep <code>${url}</code>, <code>${otp}</code>,
-                <code>${email}</code>, <code>${newEmail}</code>,
-                <code>${inviteLink}</code>, <code>${inviterName}</code>, and
-                <code>${organizationName}</code> unchanged. They are plain
-                JavaScript template-literal placeholders, so define matching
-                variables from your callback&rsquo;s arguments, for example
-                <code>const email = user.email</code>. If you build the HTML
-                without template literals, swap them out with
-                <code>.replace()</code> instead.
-              </p>
-            </div>
+            <summary>Which placeholders should I keep?</summary>
+            <p class="how-to-answer">
+              Keep <code>${url}</code>, <code>${otp}</code>,
+              <code>${email}</code>, <code>${newEmail}</code>,
+              <code>${inviteLink}</code>, <code>${inviterName}</code>, and
+              <code>${organizationName}</code> unchanged. They are plain
+              JavaScript template-literal placeholders, so define matching
+              variables from your callback&rsquo;s arguments, for example
+              <code>const email = user.email</code>. If you build the HTML
+              without template literals, swap them out with
+              <code>.replace()</code> instead.
+            </p>
           </details>
         </div>
       </section>

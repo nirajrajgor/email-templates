@@ -8,10 +8,6 @@
       name="description"
       content="Customize and download free Supabase email templates for authentication, with responsive HTML and supported Supabase variables."
     />
-    <meta
-      name="keywords"
-      content="Supabase email templates, Supabase Auth templates, confirm signup email, change email address email, reauthentication email, reset password email, password changed email, magic link email, OTP email, invite user email, responsive HTML email"
-    />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Supabase Email Templates" />
     <meta
@@ -28,53 +24,9 @@
       property="og:image:alt"
       content="Supabase HTML Email Templates collection"
     />
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "CollectionPage",
-            "@id": "https://nirajrajgor.github.io/email-templates/supabase.html#collection",
-            "url": "https://nirajrajgor.github.io/email-templates/supabase.html",
-            "name": "Supabase Email Templates",
-            "description": "Customize and download free Supabase email templates for authentication, with responsive HTML and supported Supabase variables.",
-            "isAccessibleForFree": true,
-            "inLanguage": "en",
-            "breadcrumb": {
-              "@id": "https://nirajrajgor.github.io/email-templates/supabase.html#breadcrumb"
-            }
-          },
-          {
-            "@type": "BreadcrumbList",
-            "@id": "https://nirajrajgor.github.io/email-templates/supabase.html#breadcrumb",
-            "itemListElement": [
-              {
-                "@type": "ListItem",
-                "position": 1,
-                "name": "Templates",
-                "item": "https://nirajrajgor.github.io/email-templates/"
-              },
-              {
-                "@type": "ListItem",
-                "position": 2,
-                "name": "Supabase",
-                "item": "https://nirajrajgor.github.io/email-templates/supabase.html"
-              }
-            ]
-          }
-        ]
-      }
-    </script>
-    <link rel="icon" type="image/svg+xml" href="./logo.svg" />
-    <link rel="stylesheet" href="./style.css" />
-    <link rel="stylesheet" href="./collection.css" />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-      preconnect
-    />
+    <!-- include partials/collection-head.html -->
   </head>
-  <body class="dark:bg-gray-900">
+  <body>
     <!-- include partials/header.html -->
 
     <main class="collection-main">
@@ -84,11 +36,7 @@
         <span>Supabase</span>
       </nav>
 
-      <section class="collection-header" aria-labelledby="collection-title">
-        <div class="collection-header-copy">
-          <h1 id="collection-title">Supabase Email Templates</h1>
-        </div>
-      </section>
+      <h1>Supabase Email Templates</h1>
 
       <section class="collection-templates" aria-label="Auth email templates">
         <div class="template-grid">
@@ -108,75 +56,33 @@
 
         <div class="how-to-questions">
           <details class="how-to-accordion" open>
-            <summary>
-              <span>How do I customize and copy a template?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Choose a template above, open its live preview, and select your
-                brand color. When it is ready, choose
-                <strong>Copy Supabase HTML</strong> or download the HTML file.
-              </p>
-            </div>
+            <summary>How do I customize and copy a template?</summary>
+            <p class="how-to-answer">
+              Choose a template above, open its live preview, and select your
+              brand color. When it is ready, choose
+              <strong>Copy Supabase HTML</strong> or download the HTML file.
+            </p>
           </details>
 
           <details class="how-to-accordion">
-            <summary>
-              <span>How do I add the HTML to Supabase?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                In your Supabase Dashboard, go to
-                <strong>Authentication → Email Templates</strong>. Select the
-                matching email type, replace its content with your copied HTML,
-                and save.
-              </p>
-            </div>
+            <summary>How do I add the HTML to Supabase?</summary>
+            <p class="how-to-answer">
+              In your Supabase Dashboard, go to
+              <strong>Authentication → Email Templates</strong>. Select the
+              matching email type, replace its content with your copied HTML,
+              and save.
+            </p>
           </details>
 
           <details class="how-to-accordion">
-            <summary>
-              <span>Which Supabase variables should I keep?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Keep <code>{{ .ConfirmationURL }}</code>,
-                <code>{{ .Token }}</code>, <code>{{ .Email }}</code>, and
-                <code>{{ .NewEmail }}</code> unchanged. Supabase replaces them
-                when it sends the email. For Email OTP, use Supabase's
-                <strong>Magic Link</strong> template.
-              </p>
-            </div>
+            <summary>Which Supabase variables should I keep?</summary>
+            <p class="how-to-answer">
+              Keep <code>{{ .ConfirmationURL }}</code>,
+              <code>{{ .Token }}</code>, <code>{{ .Email }}</code>, and
+              <code>{{ .NewEmail }}</code> unchanged. Supabase replaces them
+              when it sends the email. For Email OTP, use Supabase's
+              <strong>Magic Link</strong> template.
+            </p>
           </details>
         </div>
       </section>

@@ -11,6 +11,7 @@ import {
   decodeEntities,
   findInboxPreview,
   getAttribute,
+  getChildren,
   isHidden,
   parseEmail,
   readText,
@@ -82,7 +83,7 @@ const mergeRows = (blocks) =>
     const last = merged.at(-1);
     const isSameTable = !last?.isDone && !block.isDone;
     if (last?.isRow && block.isRow && isSameTable) last.lines.push(...block.lines);
-    else merged.push({ ...block, lines: [...block.lines] });
+    else merged.push(block);
     return merged;
   }, []);
 
@@ -151,20 +152,15 @@ const joinCells = (cells) => {
     return toLinkBlocks(blocks.map(({ link }) => link));
   }
 
-  const facts = cells.map((cell) => cell.filter(({ isLink }) => !isLink));
-  const isFacts = facts.every((cell) => {
-    const lines = cell.flatMap((block) => block.lines);
-    return (
-      cell.every(({ isRow }) => !isRow) &&
-      lines.length <= MAX_FACTS &&
-      lines.every((line) => line.length <= MAX_FACT)
-    );
-  });
+  const lines = cells
+    .map((cell) => cell.flatMap((block) => (block.isLink ? [] : block.lines)))
+    .filter((cell) => cell.length);
+  const isFacts =
+    blocks.every(({ isLink, isRow }) => isLink || !isRow) &&
+    lines.every((cell) => cell.length <= MAX_FACTS) &&
+    lines.flat().every((line) => line.length <= MAX_FACT);
   if (!isFacts) return blocks;
 
-  const lines = facts
-    .map((cell) => cell.flatMap((block) => block.lines))
-    .filter((cell) => cell.length);
   const withLinks = cells.filter((cell) => cell.some(({ isLink }) => isLink));
   // Products beside each other, each with its own link.
   if (withLinks.filter((cell) => cell.some(({ isLink }) => !isLink)).length > 1) {
@@ -195,8 +191,6 @@ export const emailToText = (html) => {
   const { nodes } = doc;
   const attribute = (node, name) =>
     decodeEntities(getAttribute(sourceTag(doc, node), name) ?? "").trim();
-  const childrenOf = (node) =>
-    nodes.slice(node.id + 1, node.last + 1).filter(({ parent }) => parent === node.id);
 
   // A word can change its style halfway, as in TRAIL<span>FORGE</span>.
   const readToken = (range) => ({
@@ -214,9 +208,7 @@ export const emailToText = (html) => {
   const readLabel = (node) => {
     const inside = nodes.slice(node.id, node.last + 1);
     const texts = inside.flatMap((item) => item.texts.map((range) => readText(doc, range)));
-    const names = inside
-      .filter(({ tag }) => tag === "img")
-      .map((item) => attribute(item, "alt").replace(/ (?:icon|logo)$/i, ""));
+    const names = inside.map((item) => attribute(item, "alt").replace(/ (?:icon|logo)$/i, ""));
     return (texts.length ? texts : names)
       .filter(hasWords)
       .join(", ")
@@ -247,7 +239,7 @@ export const emailToText = (html) => {
     let isNew = true;
     lines.forEach((line) => {
       const links = line.filter(({ label }) => label);
-      const text = line.map((token) => token.text ?? "").join(" ");
+      const text = line.map((token) => token.text).join(" ");
       if (links.length && !hasWords(text)) {
         blocks.push(...toLinkBlocks(links));
         isNew = true;
@@ -291,7 +283,7 @@ export const emailToText = (html) => {
       : tokens;
   };
   const partsOf = (node) =>
-    [...node.texts, ...childrenOf(node)]
+    [...node.texts, ...getChildren(doc, node)]
       .filter((part) => !part.tag || !isLeftOut(part))
       .sort((a, b) => a.start - b.start);
   const readParts = (node) =>

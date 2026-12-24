@@ -67,7 +67,7 @@ const collectionOption = ({ label, href, count }) =>
   option(
     href,
     label,
-    el("span", "site-search-count", String(count), el("span", "site-search-quiet", " templates")),
+    el("span", "site-search-count", String(count), el("span", "sr-only", " templates")),
   );
 
 const templateOption = ({ name, image, collection, href }) => {
@@ -138,7 +138,7 @@ function render() {
   status.textContent = isMiss
     ? `No templates match “${query}”`
     : query && `${count} template${count === 1 ? "" : "s"}`;
-  status.classList.toggle("site-search-quiet", !isMiss);
+  status.classList.toggle("sr-only", !isMiss);
 
   options = [...list.querySelectorAll('[role="option"]')];
   options.forEach((node, position) => {
@@ -184,7 +184,6 @@ input.addEventListener("keydown", (event) => {
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
     setOpen(true);
-    if (options.length === 0) return;
     const step = event.key === "ArrowDown" ? 1 : -1;
     // From no selection, down goes to the first option and up to the last.
     const from = active === -1 && step === -1 ? 0 : active;
@@ -205,4 +204,4 @@ root.addEventListener("focusout", (event) => {
   if (event.relatedTarget && !root.contains(event.relatedTarget)) setOpen(false);
 });
 
-document.querySelector("header .header-actions")?.before(root);
+document.querySelector("header .header-actions").before(root);

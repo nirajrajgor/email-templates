@@ -21,7 +21,7 @@ const remapHsl = (hsl, from, to) => {
   const l =
     offset >= 0
       ? clamp01(to.l + (from.l >= 1 ? 0 : offset * ((1 - to.l) / (1 - from.l))))
-      : clamp01(to.l + (from.l <= 0 ? 0 : offset * (to.l / from.l)));
+      : clamp01(to.l + offset * (to.l / from.l));
   return { h, s, l };
 };
 
@@ -33,7 +33,7 @@ const STYLE_CONTEXT_RE =
 const rgbKey = ({ r, g, b }) => `${r},${g},${b}`;
 
 const hueDistance = (a, b) => {
-  const d = Math.abs(a - b) % 360;
+  const d = Math.abs(a - b);
   return d > 180 ? 360 - d : d;
 };
 
@@ -193,8 +193,6 @@ export const initCustomizer = ({ colors, onInput }) => {
 
   const fields = colors.map((color) => {
     const setColor = (value, { name = "change", key } = {}) => {
-      // Typing the same color again is not a change.
-      if (value.toLowerCase() === color.to.toLowerCase()) return;
       onInput(color, value, { name: `${color.label.toLowerCase()} ${name}`, key });
       reset.hidden = !isChanged(color);
     };

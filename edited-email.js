@@ -55,9 +55,6 @@ export const createEditedEmail = ({
   let containers = [];
   let writtenLink = null;
 
-  let history = null;
-  let originalState = null;
-
   const applyColors = () => {
     themedHtml = colors.some(isRecolored)
       ? rethemeHtml(originalHtml, colors, { pinned, themedExtra })
@@ -73,6 +70,9 @@ export const createEditedEmail = ({
     layout: [...layout],
     colors: colors.map(({ to }) => to),
   });
+  const originalState = readState();
+  const history = createHistory(readState);
+
   const restoreState = (state) => {
     edits.clear();
     state.edits.forEach(([key, value]) => edits.set(key, value));
@@ -86,9 +86,7 @@ export const createEditedEmail = ({
   const findChangedLayout = (action, section) => {
     if (action === "duplicate") return duplicateSection(layout, section, copyCount + 1);
     if (action === "remove") return removeSection(layout, section);
-    if (action === "up") return moveSection(layout, section, -1);
-    if (action === "down") return moveSection(layout, section, 1);
-    throw new Error(`Unknown section action: ${action}`);
+    return moveSection(layout, section, action === "up" ? -1 : 1);
   };
 
   return {
@@ -96,8 +94,6 @@ export const createEditedEmail = ({
     load: (html) => {
       originalHtml = html;
       applyColors();
-      originalState = readState();
-      history = createHistory(readState);
     },
     isLoaded: () => originalHtml !== null,
     getOriginalHtml: () => originalHtml,
@@ -156,10 +152,10 @@ export const createEditedEmail = ({
 
     // Call this after each change, with what createHistory takes.
     record: (change) => history.record(change),
-    lastStep: () => history?.last() ?? null,
+    lastStep: () => history.last(),
     // Returns the undone step, or null when there is none.
     undo: () => {
-      const step = history?.undo() ?? null;
+      const step = history.undo();
       if (step) restoreState(step.state);
       return step;
     },

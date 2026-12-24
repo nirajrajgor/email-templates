@@ -16,20 +16,18 @@
 
 .collection-breadcrumb a {
   color: #2563eb;
-  text-decoration: none;
 }
 
 .collection-breadcrumb a:hover {
   text-decoration: underline;
 }
 
-.collection-header h1 {
+.collection-main > h1 {
   color: #172033;
   font-size: clamp(1.625rem, 2.4vw, 2.75rem);
   font-weight: 800;
   letter-spacing: -0.015em;
   line-height: 1.1;
-  margin: 0;
 }
 
 .collection-templates {
@@ -69,9 +67,6 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   justify-content: center;
-  list-style: none;
-  margin: 0;
-  padding: 0;
 }
 
 .collection-links a {
@@ -83,7 +78,6 @@
   font-size: 0.875rem;
   font-weight: 600;
   padding: 0.5rem 0.875rem;
-  text-decoration: none;
 }
 
 .collection-links a:hover {
@@ -101,84 +95,8 @@
   gap: 1rem;
 }
 
-.how-to-accordion {
-  background: #ffffff !important;
-  border: 1px solid #e6e8ec !important;
-  border-radius: 8px !important;
-  padding: 1.5rem;
-}
-
-.how-to-accordion summary {
-  align-items: center;
-  color: #1f2937 !important;
-  cursor: pointer;
-  display: flex;
-  font-size: 1.125rem;
-  font-weight: 600;
-  gap: 1rem;
-  justify-content: space-between;
-  list-style: none;
-}
-
-.how-to-accordion summary::-webkit-details-marker {
-  display: none;
-}
-
-.how-to-accordion summary:focus-visible {
-  border-radius: 4px;
-  outline: 2px solid #3b82f6;
-  outline-offset: 4px;
-}
-
-.how-to-accordion summary svg {
-  color: #3b82f6;
-  flex: 0 0 1.25rem;
-  height: 1.25rem;
-  transition: transform 180ms ease;
-  width: 1.25rem;
-}
-
-.how-to-accordion[open] summary svg {
-  transform: rotate(180deg);
-}
-
-.how-to-answer {
-  color: #667085 !important;
-  font-size: 0.875rem;
-  line-height: 1.7;
-  margin-top: 1rem;
-}
-
-.how-to-answer p {
-  margin: 0;
-}
-
 .how-to-answer strong {
   color: #344054;
-}
-
-.how-to-answer pre {
-  background: #0f172a;
-  border-radius: 8px;
-  color: #e2e8f0;
-  font-family:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
-    monospace;
-  font-size: 0.75rem;
-  line-height: 1.65;
-  margin: 1rem 0 0;
-  overflow-x: auto;
-  padding: 1rem 1.25rem;
-}
-
-.how-to-answer pre code {
-  background: none;
-  border-radius: 0;
-  color: inherit;
-  display: block;
-  margin: 0;
-  padding: 0;
-  white-space: pre;
 }
 
 .how-to-answer code {
@@ -196,7 +114,6 @@
 }
 
 footer {
-  margin-top: 0 !important;
   padding: 2rem 0;
 }
 
@@ -215,7 +132,6 @@ footer div div {
 footer a {
   color: #667085;
   font-size: 0.8125rem;
-  text-decoration: none;
 }
 
 footer a:hover {

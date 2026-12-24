@@ -17,7 +17,7 @@ const INDEX_HTML = path.join(ROOT, "index.html");
 // The integration cards on the homepage are written by hand.
 const TEMPLATE_METADATA = require("./template-metadata.json");
 const INTEGRATION_CARD_IMAGES =
-  "#collection-grid [data-integration-card] .integration-card-preview img";
+  "#collection-grid .integration-card .integration-card-preview img";
 
 function getCardImageSources() {
   const sources = new Set(
@@ -25,24 +25,16 @@ function getCardImageSources() {
   );
   const $ = cheerio.load(fs.readFileSync(INDEX_HTML, "utf8"));
   $(INTEGRATION_CARD_IMAGES).each((_, el) => {
-    const src = $(el).attr("src");
-    if (src) sources.add(src.replace(/^\//, ""));
+    sources.add($(el).attr("src"));
   });
   return [...sources];
 }
 
 async function optimize() {
-  const sources = getCardImageSources();
-  if (sources.length === 0) {
-    console.warn("optimize-previews: no card preview images found");
-    return;
-  }
-
   let resized = 0;
-  let skipped = 0;
   const oversized = [];
 
-  for (const src of sources) {
+  for (const src of getCardImageSources()) {
     const file = path.join(PUBLIC_DIR, src);
     if (!fs.existsSync(file)) {
       console.warn(`optimize-previews: missing file ${src}`);
@@ -53,19 +45,14 @@ async function optimize() {
     const image = sharp(input);
     const { width, height } = await image.metadata();
 
-    if (!width || width <= MAX_WIDTH) {
-      skipped += 1;
-      continue;
-    }
+    if (width <= MAX_WIDTH) continue;
 
     if (CHECK) {
       oversized.push(`${src} (${width}px wide)`);
       continue;
     }
 
-    const output = await image
-      .resize({ width: MAX_WIDTH, withoutEnlargement: true })
-      .toBuffer();
+    const output = await image.resize({ width: MAX_WIDTH }).toBuffer();
     fs.writeFileSync(file, output);
 
     const newHeight = Math.round((height * MAX_WIDTH) / width);
@@ -88,9 +75,7 @@ async function optimize() {
     return;
   }
 
-  console.log(
-    `optimize-previews: done (${resized} resized, ${skipped} already <= ${MAX_WIDTH}px)`,
-  );
+  console.log(`optimize-previews: done (${resized} resized)`);
 }
 
 optimize().catch((err) => {

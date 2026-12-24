@@ -13,7 +13,7 @@ import {
 } from "./color.js";
 
 const TOKEN_RE =
-  /<!--[\s\S]*?-->|<!doctype[^>]*>|<(style|script|title)\b[\s\S]*?<\/\1\s*>|<\/([a-z][\w:-]*)\s*>|<([a-z][\w:-]*)(?:"[^"]*"|'[^']*'|[^"'>])*>/gi;
+  /<!--[\s\S]*?-->|<(style|script|title)\b[\s\S]*?<\/\1\s*>|<\/([a-z][\w:-]*)\s*>|<([a-z][\w:-]*)(?:"[^"]*"|'[^']*'|[^"'>])*>/gi;
 const VOID_TAGS = new Set(
   "area base br col embed hr img input link meta source track wbr".split(" "),
 );
@@ -78,7 +78,6 @@ export const parseEmail = (html) => {
     const start = from + raw.search(/\S/);
     const textEnd = from + raw.replace(PADDING_RE, "").length;
     stack.at(-1).texts.push({ start, end: textEnd });
-    outlook = null;
   };
 
   // Only the first closed node owns the end tag. The rest were left open in it.
@@ -90,7 +89,7 @@ export const parseEmail = (html) => {
   };
 
   for (const match of html.matchAll(TOKEN_RE)) {
-    const [token, rawTag, endTag, startTag] = match;
+    const [token, , endTag, startTag] = match;
     addText(end, match.index);
     end = match.index + token.length;
 
@@ -102,7 +101,6 @@ export const parseEmail = (html) => {
         (node) => node.tag === endTag.toLowerCase(),
       );
       if (depth >= 0) close(depth, match.index, end);
-      outlook = null;
     } else if (startTag) {
       const tag = startTag.toLowerCase();
       if (tag === "body") isBody = true;
@@ -121,8 +119,6 @@ export const parseEmail = (html) => {
       outlook = null;
       nodes.push(node);
       if (!VOID_TAGS.has(tag) && !token.endsWith("/>")) stack.push(node);
-    } else if (rawTag) {
-      outlook = null;
     }
   }
   close(0, html.length, html.length);
@@ -220,7 +216,7 @@ const recolorBorders = (tag, from, to) =>
       const color = parseColorToken(token);
       return color.a === 1 && rgbToHex(color) === from ? to : token;
     });
-    return recolored === border ? next : setStyle(next, property, recolored);
+    return setStyle(next, property, recolored);
   }, tag);
 
 const setBackground = (tag, value) => {
@@ -246,6 +242,9 @@ const setBackground = (tag, value) => {
 const hasPadding = (tag) => /[1-9]/.test(getStyle(tag, "padding") ?? "");
 
 export const sourceTag = ({ html }, node) => html.slice(node.start, node.end);
+
+export const getChildren = ({ nodes }, node) =>
+  nodes.slice(node.id + 1, node.last + 1).filter(({ parent }) => parent === node.id);
 
 export const isHidden = (doc, node) =>
   getStyle(sourceTag(doc, node), "display") === "none";
@@ -342,9 +341,7 @@ const describeNode = (doc, node, edits) => {
 
 // Layout cells have nothing to edit, so a click on one picks what is behind it.
 export const describeElement = (doc, id, edits = new Map()) => {
-  const node = doc.nodes[id];
-  if (!node?.isBody) return null;
-  for (const item of ancestorsOf(doc, node)) {
+  for (const item of ancestorsOf(doc, doc.nodes[id])) {
     const element = describeNode(doc, item, edits);
     if (element) return element;
   }
@@ -354,7 +351,7 @@ export const describeElement = (doc, id, edits = new Map()) => {
 // The element the page opens on: the main heading, or the first visible text.
 export const findMainElement = (doc) => {
   const elements = doc.nodes
-    .filter((node) => node.isBody && node.texts.length)
+    .filter((node) => node.texts.length)
     .filter((node) =>
       ancestorsOf(doc, node).every((item) => !isHidden(doc, item)),
     )
@@ -372,7 +369,7 @@ export const findWrittenLink = (doc) => {
     ({ id, tag }) => tag === "a" && describeElement(doc, id)?.label === "Button",
   );
   if (!button) return null;
-  const href = decodeEntities(getAttribute(sourceTag(doc, button), "href") ?? "");
+  const href = decodeEntities(getAttribute(sourceTag(doc, button), "href"));
   for (const node of doc.nodes) {
     if (ancestorsOf(doc, node).some(({ tag }) => tag === "a")) continue;
     const texts = node.texts.map((range) => readText(doc, range));
@@ -387,9 +384,7 @@ export const findWrittenLink = (doc) => {
 };
 
 export const findInboxPreview = (doc) =>
-  doc.nodes.find(
-    (node) => node.isBody && node.texts.length && isHidden(doc, node),
-  ) ?? null;
+  doc.nodes.find((node) => node.texts.length && isHidden(doc, node));
 
 // The hidden line that an inbox shows after the subject. Nobody can click it,
 // so the panel always offers it.
@@ -408,22 +403,18 @@ export const describeInboxPreview = (doc, edits = new Map()) => {
   };
 };
 
+const ROUNDRECT_RE = /<v:roundrect(?:"[^"]*"|[^">])*>/;
+
 const editOutlookCopy = (copy, property, value) => {
   if (property === "href") {
-    return copy.replace(/<v:roundrect(?:"[^"]*"|[^">])*>/, (tag) =>
-      setAttribute(tag, "href", encodeAttribute(value)),
-    );
+    return copy.replace(ROUNDRECT_RE, (tag) => setAttribute(tag, "href", encodeAttribute(value)));
   }
   if (property === "background") {
-    return copy.replace(/<v:roundrect(?:"[^"]*"|[^">])*>/, (tag) =>
-      getAttribute(tag, "strokecolor") === getAttribute(tag, "fillcolor")
-        ? setAttribute(
-            setAttribute(tag, "fillcolor", value),
-            "strokecolor",
-            value,
-          )
-        : setAttribute(tag, "fillcolor", value),
-    );
+    return copy.replace(ROUNDRECT_RE, (tag) => {
+      const isFilled = getAttribute(tag, "strokecolor") === getAttribute(tag, "fillcolor");
+      const next = setAttribute(tag, "fillcolor", value);
+      return isFilled ? setAttribute(next, "strokecolor", value) : next;
+    });
   }
   return copy.replace(
     /(<center\b[^>]*>)(\s*)([\s\S]*?)(\s*<\/center>)/,
@@ -448,11 +439,6 @@ export const splice = (text, changes, from = 0, to = text.length) => {
   return result + text.slice(end, to);
 };
 
-const splitKey = (key) => {
-  const [id, property] = key.split(":");
-  return [Number(id), property];
-};
-
 const isEmptied = (doc, node, edits) =>
   node.texts.length > 0 &&
   node.texts.every((_, index) => edits.get(`${node.id}:text${index}`)?.trim() === "") &&
@@ -461,7 +447,7 @@ const isEmptied = (doc, node, edits) =>
 // getMark returns the id that marks an element for the preview, so a click can
 // be traced back to the source. An element without text left is marked too, so
 // it stays clickable. Copied and downloaded HTML never carries the marks.
-export const getChanges = (doc, edits, getMark = null) => {
+export const getChanges = (doc, edits, getMark) => {
   const { html, nodes } = doc;
   const tags = new Map();
   const outlookCopies = new Map();
@@ -477,14 +463,11 @@ export const getChanges = (doc, edits, getMark = null) => {
   };
 
   edits.forEach((value, key) => {
-    const [id, property] = splitKey(key);
+    const [id, property] = key.split(":");
     const node = nodes[id];
-    if (!node) return;
 
     if (property.startsWith("text")) {
-      const range = node.texts[Number(property.slice(4))];
-      if (!range) return;
-      changes.push({ ...range, value: encodeContent(value) });
+      changes.push({ ...node.texts[property.slice(4)], value: encodeContent(value) });
       if (node.texts.length === 1) editOutlook(node, property, value);
     } else if (property === "background") {
       const original = getBackground(sourceTag(doc, node))?.value;

@@ -21,53 +21,9 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Ecommerce HTML email templates" />
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "CollectionPage",
-            "@id": "https://nirajrajgor.github.io/email-templates/ecommerce-email-templates.html#collection",
-            "url": "https://nirajrajgor.github.io/email-templates/ecommerce-email-templates.html",
-            "name": "Ecommerce Email Templates",
-            "description": "Free responsive ecommerce email templates in HTML for order confirmation, shipping, delivery, abandoned cart, back in stock, promotions, and review requests.",
-            "isAccessibleForFree": true,
-            "inLanguage": "en",
-            "breadcrumb": {
-              "@id": "https://nirajrajgor.github.io/email-templates/ecommerce-email-templates.html#breadcrumb"
-            }
-          },
-          {
-            "@type": "BreadcrumbList",
-            "@id": "https://nirajrajgor.github.io/email-templates/ecommerce-email-templates.html#breadcrumb",
-            "itemListElement": [
-              {
-                "@type": "ListItem",
-                "position": 1,
-                "name": "Templates",
-                "item": "https://nirajrajgor.github.io/email-templates/"
-              },
-              {
-                "@type": "ListItem",
-                "position": 2,
-                "name": "Ecommerce",
-                "item": "https://nirajrajgor.github.io/email-templates/ecommerce-email-templates.html"
-              }
-            ]
-          }
-        ]
-      }
-    </script>
-    <link rel="icon" type="image/svg+xml" href="./logo.svg" />
-    <link rel="stylesheet" href="./style.css" />
-    <link rel="stylesheet" href="./collection.css" />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-      preconnect
-    />
+    <!-- include partials/collection-head.html -->
   </head>
-  <body class="dark:bg-gray-900">
+  <body>
     <!-- include partials/header.html -->
 
     <main class="collection-main">
@@ -77,11 +33,7 @@
         <span>Ecommerce</span>
       </nav>
 
-      <section class="collection-header" aria-labelledby="collection-title">
-        <div class="collection-header-copy">
-          <h1 id="collection-title">Ecommerce Email Templates</h1>
-        </div>
-      </section>
+      <h1>Ecommerce Email Templates</h1>
 
       <section
         class="collection-templates"
@@ -102,123 +54,47 @@
 
         <div class="how-to-questions">
           <details class="how-to-accordion" open>
-            <summary>
-              <span>Which emails does an online store need?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Start with an order confirmation, a shipping confirmation, and a
-                delivery confirmation, because customers expect all three. Then
-                add an abandoned cart email and a review request. Order
-                adjustment and cancellation emails cover the cases where an
-                order changes.
-              </p>
-            </div>
+            <summary>Which emails does an online store need?</summary>
+            <p class="how-to-answer">
+              Start with an order confirmation, a shipping confirmation, and a
+              delivery confirmation, because customers expect all three. Then
+              add an abandoned cart email and a review request. Order
+              adjustment and cancellation emails cover the cases where an
+              order changes.
+            </p>
           </details>
 
           <details class="how-to-accordion">
-            <summary>
-              <span>When should I send an abandoned cart email?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Send the first email within a few hours, while the shopper still
-                remembers the cart. A common sequence is a reminder after one
-                hour, a second after 24 hours, and a last one after 72 hours.
-                Test the timing with your own customers.
-              </p>
-            </div>
+            <summary>When should I send an abandoned cart email?</summary>
+            <p class="how-to-answer">
+              Send the first email within a few hours, while the shopper still
+              remembers the cart. A common sequence is a reminder after one
+              hour, a second after 24 hours, and a last one after 72 hours.
+              Test the timing with your own customers.
+            </p>
           </details>
 
           <details class="how-to-accordion">
-            <summary>
-              <span>What is the difference between an abandoned cart email and a browse abandonment email?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                An abandoned cart email goes to a shopper who added an item to
-                the cart and left before paying. A browse abandonment email goes
-                to a shopper who viewed a product but never added it to the
-                cart.
-              </p>
-            </div>
+            <summary>What is the difference between an abandoned cart email and a browse abandonment email?</summary>
+            <p class="how-to-answer">
+              An abandoned cart email goes to a shopper who added an item to
+              the cart and left before paying. A browse abandonment email goes
+              to a shopper who viewed a product but never added it to the
+              cart.
+            </p>
           </details>
 
           <details class="how-to-accordion">
-            <summary>
-              <span>Do these templates work with Shopify or Klaviyo?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Yes. Each template is plain HTML with inline CSS, so it works in
-                any platform that accepts custom HTML, including Shopify
-                notifications and Klaviyo. Replace the sample order details with
-                the variables your platform provides.
-              </p>
-            </div>
+            <summary>Do these templates work with Shopify or Klaviyo?</summary>
+            <p class="how-to-answer">
+              Yes. Each template is plain HTML with inline CSS, so it works in
+              any platform that accepts custom HTML, including Shopify
+              notifications and Klaviyo. Replace the sample order details with
+              the variables your platform provides.
+            </p>
           </details>
 
-          <details class="how-to-accordion">
-            <summary>
-              <span>Are the templates free for commercial use?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Yes. Every template is free for personal and commercial
-                projects, and no attribution is required.
-              </p>
-            </div>
-          </details>
+          <!-- include partials/faq-license.html -->
         </div>
       </section>
 

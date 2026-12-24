@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
@@ -20,10 +19,8 @@ import {
   removeSection,
 } from "../email-sections.js";
 import { emailToText } from "../email-to-text.js";
+import { templates } from "./templates.js";
 
-const TEMPLATES = new URL("../templates/", import.meta.url);
-const files = (await readdir(TEMPLATES)).filter((file) => file.endsWith(".html"));
-const read = (id) => readFile(new URL(id, TEMPLATES), "utf8");
 const squash = (text) => text.replace(/[^\p{L}\p{N}$%{}]+/gu, " ").trim();
 // Avatars beside a name, and the color key of a chart.
 const LEFT_OUT = ["MC", "DO", "This week", "Last week"];
@@ -32,9 +29,8 @@ const inBody = (html) => emailToText(`<body>${html}</body>`);
 const inRow = (...cells) =>
   inBody(`<table><tr>${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr></table>`);
 
-test("the plain text has every text and placeholder that an email shows", async () => {
-  for (const file of files) {
-    const html = await read(file);
+test("the plain text has every text and placeholder that an email shows", () => {
+  for (const [file, html] of templates) {
     const doc = parseEmail(html);
     const isShown = (node) =>
       !node || (!isHidden(doc, node) && isShown(doc.nodes[node.parent]));
@@ -51,8 +47,8 @@ test("the plain text has every text and placeholder that an email shows", async 
   }
 });
 
-test("edits, moves, duplicates and removals reach the plain text", async () => {
-  const html = await read("weekly-report.html");
+test("edits, moves, duplicates and removals reach the plain text", () => {
+  const html = templates.get("weekly-report.html");
   const doc = parseEmail(html);
   const containers = findSections(doc);
   const idOf = (text) =>
@@ -69,9 +65,8 @@ test("edits, moves, duplicates and removals reach the plain text", async () => {
   assert.doesNotMatch(textOf(removeSection(new Map(), section)), /Popular|\/pricing/);
 });
 
-test("a changed link reaches the plain text of every template", async () => {
-  for (const file of files) {
-    const html = await read(file);
+test("a changed link reaches the plain text of every template", () => {
+  for (const [file, html] of templates) {
     const doc = parseEmail(html);
     // A picture without a description repeats the link beside it.
     const hasLabel = ({ id, last }) =>
@@ -88,9 +83,8 @@ test("a changed link reaches the plain text of every template", async () => {
   }
 });
 
-test("a duplicated button keeps its link when the original is removed", async () => {
-  for (const file of files) {
-    const html = await read(file);
+test("a duplicated button keeps its link when the original is removed", () => {
+  for (const [file, html] of templates) {
     const doc = parseEmail(html);
     const written = findWrittenLink(doc);
     if (!written) continue;
@@ -160,8 +154,9 @@ test("a phone number keeps an address that is not a phone link", () => {
   );
 });
 
-test("an old price that was emptied is left out", () => {
+test("an old price comes after the one to pay, and is left out when emptied", () => {
   assert.equal(inBody("<p><s>$129</s> $89</p>"), "$89 (was $129)\n");
+  assert.equal(inBody("<p><s>$129</s></p>"), "$129\n");
   assert.equal(inBody("<p><s></s> $89</p>"), "$89\n");
   assert.equal(inBody("<p>$89 <s> </s></p>"), "$89\n");
 });
@@ -232,9 +227,4 @@ test("a bar of a chart is read by its label", () => {
     inRow(bar("1,180", "Mon", "1,090"), bar("820", "Sat", "700")),
     "Mon: 1,180, last week 1,090\nSat: 820, last week 700\n",
   );
-});
-
-test("the price to pay comes before the old one", () => {
-  assert.equal(inBody("<p><s>$32</s> $25</p>"), "$25 (was $32)\n");
-  assert.equal(inBody("<p><s>$32</s></p>"), "$32\n");
 });

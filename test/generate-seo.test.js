@@ -20,7 +20,6 @@ test("FAQ structured data mirrors the visible questions and answers", () => {
         <div><p>Follow these steps:</p><ol><li>Download</li><li>Edit</li></ol></div>
       </details>
     </section>`,
-    { decodeEntities: false },
   );
 
   assert.deepEqual(buildFaqJsonLd($), {
@@ -49,7 +48,7 @@ test("FAQ structured data mirrors the visible questions and answers", () => {
 
 test("every homepage FAQ item has a question and an answer", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const $ = load(html, { decodeEntities: false });
+  const $ = load(html);
   const { mainEntity } = buildFaqJsonLd($);
 
   assert.equal(mainEntity.length, $("#faq details").length);

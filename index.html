@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark:bg-gray-900">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
@@ -33,36 +33,9 @@
     />
     <meta property="og:type" content="website" />
 
-    <!-- Canonical URL -->
-    <link
-      rel="canonical"
-      href="https://nirajrajgor.github.io/email-templates/"
-    />
-
-    <!-- Advanced Meta Tags -->
-    <meta
-      name="robots"
-      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
-    />
-    <meta name="author" content="Niraj Rajgor" />
+    <meta name="robots" content="max-image-preview:large" />
     <meta name="theme-color" content="#3B82F6" />
 
-    <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta
-      name="twitter:title"
-      content="Free Responsive HTML Email Templates | Customize and Download"
-    />
-    <meta
-      name="twitter:description"
-      content="Browse free responsive HTML email templates for transactional, ecommerce, marketing, newsletter, Supabase, and Better Auth emails. Customize them in your browser."
-    />
-    <meta
-      name="twitter:image"
-      content="https://nirajrajgor.github.io/email-templates/homepage-og.jpg"
-    />
-
-    <!-- Structured Data - JSON-LD -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -133,23 +106,13 @@
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
-      preconnect
     />
   </head>
-  <body class="dark:bg-gray-900">
-    <svg xmlns="http://www.w3.org/2000/svg" class="hidden" aria-hidden="true">
-      <symbol id="icon-chevron-down" viewBox="0 0 20 20" fill="currentColor">
-        <path
-          fill-rule="evenodd"
-          clip-rule="evenodd"
-          d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 10.585l3.71-3.354a.75.75 0 1 1 1.02 1.096l-4.2 3.8a.75.75 0 0 1-1.02 0l-4.2-3.8a.75.75 0 0 1 .02-1.06z"
-        ></path>
-      </symbol>
-    </svg>
+  <body>
     <!-- include partials/header.html -->
-    <main class="container mx-auto px-6 pb-8 pt-20">
-      <section class="catalog-hero">
-        <h1 class="catalog-hero-title animate-fade-down">
+    <main class="container mx-auto pb-8">
+      <section>
+        <h1 class="animate-fade-down">
           Free Responsive HTML Email Templates
         </h1>
         <p class="catalog-hero-copy animate-delay-300 animate-fade-down">
@@ -247,16 +210,13 @@
           Auth provider collections
         </h2>
         <div id="collection-grid" class="collection-grid">
-          <article
-            class="integration-card"
-            data-integration-card=""
-          >
+          <article class="integration-card">
             <a
               class="integration-card-link"
               href="./supabase.html"
               aria-label="View the Supabase Email Templates collection"
             >
-              <div class="integration-card-preview" aria-hidden="true">
+              <div class="integration-card-preview">
                 <img src="/supabase-collection-card-preview-v3.png" alt="" width="700" height="875" />
               </div>
               <div class="integration-card-body">
@@ -273,16 +233,13 @@
             </a>
           </article>
 
-          <article
-            class="integration-card"
-            data-integration-card=""
-          >
+          <article class="integration-card">
             <a
               class="integration-card-link"
               href="./better-auth.html"
               aria-label="View the Better Auth Email Templates collection"
             >
-              <div class="integration-card-preview" aria-hidden="true">
+              <div class="integration-card-preview">
                 <img src="/better-auth-collection-card-preview.png" alt="" width="700" height="875" />
               </div>
               <div class="integration-card-body">
@@ -301,62 +258,30 @@
         </div>
       </section>
       <div class="mt-2 text-center">
-        <p
-          class="text-lg font-semibold dark:text-neutral-100 text-neutral-700 animate-pulse"
-        >
+        <p class="text-lg font-semibold animate-pulse">
           More templates are coming soon! Stay tuned for updates.
         </p>
       </div>
 
       <!-- FAQ Section. The build turns each item into FAQPage structured data. -->
-      <section id="faq" class="mt-16 mb-12 max-w-4xl mx-auto px-4">
-        <h2
-          class="text-2xl font-bold text-center dark:text-white text-gray-800 mb-8"
-        >
+      <section id="faq" class="mt-16 mb-12 mx-auto px-4">
+        <h2 class="text-2xl font-bold text-center text-gray-800 mb-8">
           Frequently Asked Questions
         </h2>
 
         <div class="space-y-4">
-          <!-- FAQ Item 2 -->
-          <details
-            class="group bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 transition-colors"
-            open
-          >
-            <summary
-              class="flex items-center justify-between gap-3 cursor-pointer text-lg font-semibold dark:text-white text-gray-800 list-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
-            >
-              <span>Are the templates mobile responsive?</span>
-              <svg
-                class="h-5 w-5 text-blue-500 transition-transform duration-200 group-open:rotate-180"
-                viewBox="0 0 20 20"
-                aria-hidden="true"
-              >
-                <use href="#icon-chevron-down"></use>
-              </svg>
-            </summary>
-            <p class="dark:text-gray-300 text-gray-600 text-sm mt-4">
+          <details class="how-to-accordion" open>
+            <summary>Are the templates mobile responsive?</summary>
+            <p class="how-to-answer">
               Absolutely! Every template is fully responsive and optimized for
               mobile devices, ensuring perfect display on smartphones, tablets,
               and desktop computers.
             </p>
           </details>
 
-          <details
-            class="group bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 transition-colors"
-          >
-            <summary
-              class="flex items-center justify-between gap-3 cursor-pointer text-lg font-semibold dark:text-white text-gray-800 list-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
-            >
-              <span>Is a plain-text version included?</span>
-              <svg
-                class="h-5 w-5 text-blue-500 transition-transform duration-200 group-open:rotate-180"
-                viewBox="0 0 20 20"
-                aria-hidden="true"
-              >
-                <use href="#icon-chevron-down"></use>
-              </svg>
-            </summary>
-            <p class="dark:text-gray-300 text-gray-600 text-sm mt-4">
+          <details class="how-to-accordion">
+            <summary>Is a plain-text version included?</summary>
+            <p class="how-to-answer">
               Yes. Open any template's preview and choose
               <strong>Copy &rarr; Copy plain text</strong>. The plain text is
               built from the email, so it always includes your edits. Sending
@@ -365,46 +290,18 @@
             </p>
           </details>
 
-          <!-- FAQ Item 3 -->
-          <details
-            class="group bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 transition-colors"
-          >
-            <summary
-              class="flex items-center justify-between gap-3 cursor-pointer text-lg font-semibold dark:text-white text-gray-800 list-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
-            >
-              <span>How do I customize these email templates?</span>
-              <svg
-                class="h-5 w-5 text-blue-500 transition-transform duration-200 group-open:rotate-180"
-                viewBox="0 0 20 20"
-                aria-hidden="true"
-              >
-                <use href="#icon-chevron-down"></use>
-              </svg>
-            </summary>
-            <p class="dark:text-gray-300 text-gray-600 text-sm mt-4">
+          <details class="how-to-accordion">
+            <summary>How do I customize these email templates?</summary>
+            <p class="how-to-answer">
               Open any template and click the text, link, image or color you
               want to change. Then download or copy the finished HTML. No code
               needed.
             </p>
           </details>
 
-          <!-- FAQ Item 4 -->
-          <details
-            class="group bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 transition-colors"
-          >
-            <summary
-              class="flex items-center justify-between gap-3 cursor-pointer text-lg font-semibold dark:text-white text-gray-800 list-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
-            >
-              <span>What types of email templates are available?</span>
-              <svg
-                class="h-5 w-5 text-blue-500 transition-transform duration-200 group-open:rotate-180"
-                viewBox="0 0 20 20"
-                aria-hidden="true"
-              >
-                <use href="#icon-chevron-down"></use>
-              </svg>
-            </summary>
-            <p class="dark:text-gray-300 text-gray-600 text-sm mt-4">
+          <details class="how-to-accordion">
+            <summary>What types of email templates are available?</summary>
+            <p class="how-to-answer">
               We offer various categories including e-commerce templates
               (purchase confirmations, promotional offers, product
               announcements), business communication templates (newsletters,
@@ -413,49 +310,19 @@
             </p>
           </details>
 
-          <!-- FAQ Item 5 -->
-          <details
-            class="group bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 transition-colors"
-          >
-            <summary
-              class="flex items-center justify-between gap-3 cursor-pointer text-lg font-semibold dark:text-white text-gray-800 list-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
-            >
-              <span>Are these templates free to use?</span>
-              <svg
-                class="h-5 w-5 text-blue-500 transition-transform duration-200 group-open:rotate-180"
-                viewBox="0 0 20 20"
-                aria-hidden="true"
-              >
-                <use href="#icon-chevron-down"></use>
-              </svg>
-            </summary>
-            <p class="dark:text-gray-300 text-gray-600 text-sm mt-4">
+          <details class="how-to-accordion">
+            <summary>Are these templates free to use?</summary>
+            <p class="how-to-answer">
               Yes! All our email templates are completely free to use for both
               personal and commercial projects. No attribution required, though
               it's always appreciated.
             </p>
           </details>
 
-          <!-- FAQ Item 6 -->
-          <details
-            class="group bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 transition-colors"
-          >
-            <summary
-              class="flex items-center justify-between gap-3 cursor-pointer text-lg font-semibold dark:text-white text-gray-800 list-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
-            >
-              <span>How do I use these email templates?</span>
-              <svg
-                class="h-5 w-5 text-blue-500 transition-transform duration-200 group-open:rotate-180"
-                viewBox="0 0 20 20"
-                aria-hidden="true"
-              >
-                <use href="#icon-chevron-down"></use>
-              </svg>
-            </summary>
-            <div
-              class="dark:text-gray-300 text-gray-600 text-sm mt-4 space-y-2"
-            >
-              <p class="font-medium text-gray-700 dark:text-gray-200">
+          <details class="how-to-accordion">
+            <summary>How do I use these email templates?</summary>
+            <div class="how-to-answer space-y-2">
+              <p class="font-medium">
                 Follow these simple steps:
               </p>
               <ol class="list-decimal list-inside space-y-1 ml-4">
@@ -468,23 +335,9 @@
             </div>
           </details>
 
-          <!-- FAQ Item 7 -->
-          <details
-            class="group bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 transition-colors"
-          >
-            <summary
-              class="flex items-center justify-between gap-3 cursor-pointer text-lg font-semibold dark:text-white text-gray-800 list-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
-            >
-              <span>Do you plan to add more templates?</span>
-              <svg
-                class="h-5 w-5 text-blue-500 transition-transform duration-200 group-open:rotate-180"
-                viewBox="0 0 20 20"
-                aria-hidden="true"
-              >
-                <use href="#icon-chevron-down"></use>
-              </svg>
-            </summary>
-            <p class="dark:text-gray-300 text-gray-600 text-sm mt-4">
+          <details class="how-to-accordion">
+            <summary>Do you plan to add more templates?</summary>
+            <p class="how-to-answer">
               Yes! We regularly add new email templates to our collection.
               Follow our GitHub repository or bookmark this page to stay updated
               with the latest additions.
@@ -494,29 +347,28 @@
       </section>
     </main>
 
-    <!-- Footer with additional links -->
-    <footer class="bg-gray-100 dark:bg-gray-800 py-8 mt-16">
-      <div class="container mx-auto px-4 text-center">
-        <p class="dark:text-gray-400 text-gray-600 text-sm mb-4">
+    <footer class="py-8 mt-16">
+      <div class="container mx-auto text-center">
+        <p class="text-gray-600 text-sm mb-4">
           © 2026 Email Templates. All templates are free to use for personal
           and commercial projects.
         </p>
         <div class="flex justify-center space-x-6 text-sm">
           <a
             href="https://github.com/nirajrajgor/email-templates"
-            class="dark:text-gray-400 text-gray-600 hover:text-blue-500"
+            class="text-gray-600 hover:text-blue-500"
           >
             GitHub Repository
           </a>
           <a
             href="https://github.com/nirajrajgor/email-templates/issues"
-            class="dark:text-gray-400 text-gray-600 hover:text-blue-500"
+            class="text-gray-600 hover:text-blue-500"
           >
             Report Issues
           </a>
           <a
             href="https://github.com/nirajrajgor/email-templates/blob/main/README.md"
-            class="dark:text-gray-400 text-gray-600 hover:text-blue-500"
+            class="text-gray-600 hover:text-blue-500"
           >
             Documentation
           </a>

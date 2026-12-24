@@ -21,53 +21,9 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Account HTML email templates" />
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "CollectionPage",
-            "@id": "https://nirajrajgor.github.io/email-templates/account-email-templates.html#collection",
-            "url": "https://nirajrajgor.github.io/email-templates/account-email-templates.html",
-            "name": "Account Email Templates",
-            "description": "Free responsive account email templates in HTML for SaaS products, covering email verification, password reset, login alerts, failed payments, trial endings, and onboarding.",
-            "isAccessibleForFree": true,
-            "inLanguage": "en",
-            "breadcrumb": {
-              "@id": "https://nirajrajgor.github.io/email-templates/account-email-templates.html#breadcrumb"
-            }
-          },
-          {
-            "@type": "BreadcrumbList",
-            "@id": "https://nirajrajgor.github.io/email-templates/account-email-templates.html#breadcrumb",
-            "itemListElement": [
-              {
-                "@type": "ListItem",
-                "position": 1,
-                "name": "Templates",
-                "item": "https://nirajrajgor.github.io/email-templates/"
-              },
-              {
-                "@type": "ListItem",
-                "position": 2,
-                "name": "Account",
-                "item": "https://nirajrajgor.github.io/email-templates/account-email-templates.html"
-              }
-            ]
-          }
-        ]
-      }
-    </script>
-    <link rel="icon" type="image/svg+xml" href="./logo.svg" />
-    <link rel="stylesheet" href="./style.css" />
-    <link rel="stylesheet" href="./collection.css" />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-      preconnect
-    />
+    <!-- include partials/collection-head.html -->
   </head>
-  <body class="dark:bg-gray-900">
+  <body>
     <!-- include partials/header.html -->
 
     <main class="collection-main">
@@ -77,11 +33,7 @@
         <span>Account</span>
       </nav>
 
-      <section class="collection-header" aria-labelledby="collection-title">
-        <div class="collection-header-copy">
-          <h1 id="collection-title">Account Email Templates</h1>
-        </div>
-      </section>
+      <h1>Account Email Templates</h1>
 
       <section
         class="collection-templates"
@@ -102,144 +54,46 @@
 
         <div class="how-to-questions">
           <details class="how-to-accordion" open>
-            <summary>
-              <span>What is an account email?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                An account email is a transactional message a product sends
-                about a user's own account, such as an email verification, a
-                password reset, a login alert, or a failed payment notice. An
-                event triggers it, not a marketing campaign.
-              </p>
-            </div>
+            <summary>What is an account email?</summary>
+            <p class="how-to-answer">
+              An account email is a transactional message a product sends
+              about a user's own account, such as an email verification, a
+              password reset, a login alert, or a failed payment notice. An
+              event triggers it, not a marketing campaign.
+            </p>
           </details>
 
           <details class="how-to-accordion">
-            <summary>
-              <span>Which account emails does a SaaS product need?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Start with email verification, password reset, and a welcome
-                email. Then add payment failed and trial ending emails, because
-                both protect revenue. Login alerts and usage limit warnings come
-                next.
-              </p>
-            </div>
+            <summary>Which account emails does a SaaS product need?</summary>
+            <p class="how-to-answer">
+              Start with email verification, password reset, and a welcome
+              email. Then add payment failed and trial ending emails, because
+              both protect revenue. Login alerts and usage limit warnings come
+              next.
+            </p>
           </details>
 
           <details class="how-to-accordion">
-            <summary>
-              <span>When should I send a trial ending email?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Send it a few days before the trial ends, commonly three days,
-                so the user has time to decide and add a payment method. Many
-                products send a second reminder on the last day.
-              </p>
-            </div>
+            <summary>When should I send a trial ending email?</summary>
+            <p class="how-to-answer">
+              Send it a few days before the trial ends, commonly three days,
+              so the user has time to decide and add a payment method. Many
+              products send a second reminder on the last day.
+            </p>
           </details>
 
           <details class="how-to-accordion">
-            <summary>
-              <span>Do these templates work with Resend, SendGrid, or Postmark?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Yes. Each template is plain HTML with inline CSS, so any email
-                provider that accepts HTML can send it. Replace the sample
-                names, dates, and links with your own variables.
-              </p>
-            </div>
+            <summary>Do these templates work with Resend, SendGrid, or Postmark?</summary>
+            <p class="how-to-answer">
+              Yes. Each template is plain HTML with inline CSS, so any email
+              provider that accepts HTML can send it. Replace the sample
+              names, dates, and links with your own variables.
+            </p>
           </details>
 
-          <details class="how-to-accordion">
-            <summary>
-              <span>Are there templates for Supabase or Better Auth?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Yes. The <a href="./supabase.html"> Supabase collection</a> and
-                the <a href="./better-auth.html"> Better Auth collection</a> are
-                built for those providers and keep their template variables
-                intact.
-              </p>
-            </div>
-          </details>
+          <!-- include partials/faq-auth-providers.html -->
 
-          <details class="how-to-accordion">
-            <summary>
-              <span>Are the templates free for commercial use?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Yes. Every template is free for personal and commercial
-                projects, and no attribution is required.
-              </p>
-            </div>
-          </details>
+          <!-- include partials/faq-license.html -->
         </div>
       </section>
 
