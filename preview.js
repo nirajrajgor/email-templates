@@ -266,7 +266,8 @@ const copyMenuList = document.getElementById("copy-menu-list");
 const copyHtmlMenuItem = document.getElementById("copy-html-menu-item");
 const copyTextMenuItem = document.getElementById("copy-text-menu-item");
 const changeSummary = document.getElementById("change-summary");
-const changeCountLabel = document.getElementById("change-count");
+const changeStatus = document.getElementById("change-status");
+const lastChange = document.getElementById("last-change");
 const undoButton = document.getElementById("undo");
 const resetButton = document.getElementById("reset-all");
 const copyNote = document.getElementById("copy-note");
@@ -718,8 +719,15 @@ const syncChangeSummary = () => {
   const step = history?.last();
   // Moving a section and moving it back leaves no change, but two steps.
   changeSummary.hidden = !count && !step;
-  changeCountLabel.textContent = count ? `${pluralize(count)} included` : "No changes";
-  resetButton.hidden = !count;
+  const last = step ? `Last: ${step.name}` : "";
+  lastChange.textContent = last;
+  lastChange.title = last;
+  changeStatus.textContent = [count ? `${pluralize(count)} included` : "No changes", last]
+    .filter(Boolean)
+    .join(". ");
+  resetButton.textContent = count ? `Reset all (${count})` : "Reset all";
+  // Keeps its space, so that Undo stays under the pointer.
+  resetButton.style.visibility = count ? "" : "hidden";
   undoButton.hidden = !step;
   const label = step ? `Undo ${step.name}` : "Undo";
   undoButton.setAttribute("aria-label", label);
@@ -797,7 +805,7 @@ document.addEventListener("keydown", undoByKey);
 resetButton.addEventListener("click", () => {
   restoreState(originalState);
   elementPanel.refresh();
-  recordChange({ name: "reset" });
+  recordChange({ name: "reset all" });
   undoButton.focus();
 });
 

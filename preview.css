@@ -433,12 +433,32 @@ body {
   color: #344054;
   display: flex;
   font-size: 13px;
-  gap: 12px;
+  gap: 4px;
   margin: -4px 0 8px;
 }
 
-.change-summary > span {
+.sr-only {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.last-change {
   flex: 1;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Room for a count of two digits, so that Undo stays under the pointer. */
+#reset-all {
+  font-variant-numeric: tabular-nums;
+  min-width: 96px;
+  text-align: right;
 }
 
 .change-summary[hidden] {

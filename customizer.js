@@ -215,18 +215,18 @@ export const initCustomizer = ({
   };
 
   colors.forEach((color) => {
-    const setColor = (value, key) => {
+    const setColor = (value, { name = "change", key } = {}) => {
       // Typing the same color again is not a change.
       if (value.toLowerCase() === color.to.toLowerCase()) return;
       color.to = value;
       reset.hidden = !isChanged(color);
       applyTheme();
-      onChange({ name: color.label.toLowerCase(), key });
+      onChange({ name: `${color.label.toLowerCase()} ${name}`, key });
     };
     const input = createColorInput({
       label: color.label,
       value: color.from,
-      onInput: (value) => setColor(value, color.label),
+      onInput: (value) => setColor(value, { key: color.label }),
     });
     color.show = (value) => {
       color.to = value;
@@ -237,7 +237,7 @@ export const initCustomizer = ({
       label: color.label,
       onReset: ({ isKeyboard }) => {
         input.setValue(color.from);
-        setColor(color.from);
+        setColor(color.from, { name: "reset" });
         if (isKeyboard) input.focus();
       },
     });

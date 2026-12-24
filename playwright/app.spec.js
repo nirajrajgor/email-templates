@@ -431,25 +431,26 @@ test("a reset can be undone, also after another change", async ({ page }) => {
   await expect.poll(() => readDownload(page)).toContain("#7c3aed");
   const edited = await readDownload(page);
 
-  await page.getByRole("button", { name: "Reset all" }).click();
-  await expect(summary).toContainText("No changes");
+  await page.getByRole("button", { name: /^Reset all/ }).click();
+  await expect(summary).toContainText("No changes. Last: reset all");
+  await expect(page.getByRole("button", { name: /^Reset all/ })).toBeHidden();
   await expect(brand).toHaveValue(original);
   await expect.poll(() => readDownload(page)).not.toContain("#7c3aed");
 
   // Selecting something is not a change, nor is typing the same color again.
   await brand.fill(original.toUpperCase());
   await page.locator("#preview-stage").click({ position: { x: 4, y: 200 } });
-  await page.getByRole("button", { name: "Undo reset" }).click();
+  await page.getByRole("button", { name: "Undo reset all" }).click();
   await expect(summary).toContainText("4 changes included");
   await expect(brand).toHaveValue("#123456");
   await expect(accent).toHaveValue("#7c3aed");
   await expect.poll(() => readDownload(page)).toBe(edited);
 
-  await page.getByRole("button", { name: "Reset all" }).click();
+  await page.getByRole("button", { name: /^Reset all/ }).click();
   await brand.fill("#654321");
   await expect(summary).toContainText("1 change included");
-  await page.getByRole("button", { name: "Undo brand color" }).click();
-  await page.getByRole("button", { name: "Undo reset" }).click();
+  await page.getByRole("button", { name: "Undo brand color change" }).click();
+  await page.getByRole("button", { name: "Undo reset all" }).click();
   await expect.poll(() => readDownload(page)).toBe(edited);
 });
 
@@ -520,7 +521,7 @@ test("an edited element keeps its color when the brand color changes", async ({
   await page.getByLabel("Background hex value").fill("#0000cc");
   await expect(cell).toHaveCSS("background-color", "rgb(0, 0, 204)");
   // The brand color and the button's own color.
-  await expect(page.getByText("2 changes included")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reset all (2)" })).toBeVisible();
 
   await brand.fill("#660066");
   await expect(review).toHaveCSS("color", "rgb(102, 0, 102)");
@@ -559,7 +560,7 @@ test("the page opens on the main heading, and changes can be undone", async ({
 
   await brand.fill("#123456");
   await expect(summary).toContainText("2 changes included");
-  await page.getByRole("button", { name: "Reset all" }).click();
+  await page.getByRole("button", { name: /^Reset all/ }).click();
   await expect(summary).toContainText("No changes");
   await expect(brand).toHaveValue("#0f6b4f");
   await expect(page.getByLabel("Text color hex value")).toHaveValue("#14181f");
@@ -616,17 +617,17 @@ test("sections can be moved, duplicated and removed", async ({ page, context }) 
 
   await page.getByRole("button", { name: "Undo remove section" }).click();
   await expect(email.getByText("To do this week")).toHaveCount(1);
-  await page.getByRole("button", { name: "Undo text" }).click();
+  await page.getByRole("button", { name: "Undo text change" }).click();
   await expect(email.getByText("Popular pages")).toHaveCount(2);
   await page.getByRole("button", { name: "Undo duplicate section" }).click();
   await expect(email.getByText("Popular pages")).toHaveCount(1);
 
   await expect(summary).toContainText("2 changes included");
   const changed = await readDownload(page);
-  await page.getByRole("button", { name: "Reset all" }).click();
+  await page.getByRole("button", { name: /^Reset all/ }).click();
   await expect.poll(() => readDownload(page)).toBe(original);
   await expect(page.getByRole("button", { name: /^Undo .* section$/ })).toBeHidden();
-  await page.getByRole("button", { name: "Undo reset" }).click();
+  await page.getByRole("button", { name: "Undo reset all" }).click();
   await expect.poll(() => readDownload(page)).toBe(changed);
   await expect(page.getByRole("button", { name: "Undo move section" })).toBeVisible();
 });
@@ -688,16 +689,19 @@ test("one undo steps back through every change, whatever is selected", async ({
 
   const names = [
     "remove section",
-    "brand color",
+    "brand color change",
     "move section",
-    "text",
+    "text change",
     "duplicate section",
-    "text color",
-    "text",
+    "text color change",
+    "text change",
   ];
+  const place = await undo.boundingBox();
   for (const name of names) {
     states.pop();
     await expect(undo).toHaveAccessibleName(`Undo ${name}`);
+    await expect(page.getByText(`Last: ${name}`, { exact: true })).toBeVisible();
+    expect(await undo.boundingBox()).toEqual(place);
     await undo.click();
     await expect.poll(() => readDownload(page)).toBe(states.at(-1));
   }

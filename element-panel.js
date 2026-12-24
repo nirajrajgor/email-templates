@@ -238,9 +238,9 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     changeSection(button.dataset.sectionAction, event.detail === 0);
   });
 
-  const reportEdit = ({ label, key: fieldKey }, key) =>
+  const reportEdit = ({ label, key: fieldKey }, { name = "change", key } = {}) =>
     onChange({
-      name: label.toLowerCase(),
+      name: `${label.toLowerCase()} ${name}`,
       key,
       // The inbox preview can be edited whatever is selected.
       target: fieldKey === inboxPreviewKey ? undefined : target,
@@ -251,7 +251,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     // change leaves it alone.
     if (field.kind !== "color" && value === field.source) edits.delete(field.key);
     else edits.set(field.key, value);
-    reportEdit(field, field.key);
+    reportEdit(field, { key: field.key });
     syncFields();
   };
 
@@ -262,7 +262,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
       label: field.label,
       onReset: ({ isKeyboard }) => {
         edits.delete(field.key);
-        reportEdit(field);
+        reportEdit(field, { name: "reset" });
         refresh();
         if (isKeyboard) document.getElementById(inputId)?.focus();
       },
