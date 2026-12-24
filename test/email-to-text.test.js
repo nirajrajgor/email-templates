@@ -129,6 +129,46 @@ test("a picture is left out when the link below it goes to the same place", () =
   );
 });
 
+test("links with their own names all stay when they share an address", () => {
+  const link = (name) => `<a href="https://a.co">${name}</a>`;
+  const image = (name) => link(`<img alt="${name}">`);
+  const expected = "Manage preferences, Unsubscribe:\nhttps://a.co\n";
+  const names = ["Manage preferences", "Unsubscribe"];
+  assert.equal(inBody(`<p>${names.map(link).join(" · ")}</p>`), expected);
+  assert.equal(inBody(`<p>${names.map(image).join(" ")}</p>`), expected);
+  assert.equal(inRow(...names.map(link)), expected);
+  assert.equal(
+    inBody(names.map((name) => `<p>${image(name)}</p>`).join("")),
+    "Manage preferences:\nhttps://a.co\n\nUnsubscribe:\nhttps://a.co\n",
+  );
+  assert.equal(inRow(image("Mug"), link("Mug")), "Mug:\nhttps://a.co\n");
+  assert.equal(
+    inBody(`<p>${link("Shop")} · ${link("Trails")} · <a href="https://b.co">Journal</a></p>`),
+    "Shop, Trails: https://a.co\nJournal: https://b.co\n",
+  );
+});
+
+test("a phone number keeps an address that is not a phone link", () => {
+  const number = (address) => inBody(`<p><a href="${address}">+1 555 014 2290</a></p>`);
+  assert.equal(number("tel:+15550142290"), "+1 555 014 2290\n");
+  assert.equal(
+    number("https://wa.me/15550142290"),
+    "+1 555 014 2290:\nhttps://wa.me/15550142290\n",
+  );
+});
+
+test("an old price that was emptied is left out", () => {
+  assert.equal(inBody("<p><s>$129</s> $89</p>"), "$89 (was $129)\n");
+  assert.equal(inBody("<p><s></s> $89</p>"), "$89\n");
+  assert.equal(inBody("<p>$89 <s> </s></p>"), "$89\n");
+});
+
+test("a link that was emptied asks for one", () => {
+  assert.equal(inBody(`<p><a href="">Confirm email</a></p>`), "Confirm email:\n[add link]\n");
+  assert.equal(inBody(`<p>Go <a href=" ">here</a> now.</p>`), "Go here [add link] now.\n");
+  assert.equal(inBody(`<p><a name="top">Top</a></p>`), "Top\n");
+});
+
 test("a link without a name is kept, unless another one has its address", () => {
   const icon = `<a href="https://a.co"><img alt=""></a>`;
   assert.equal(inBody(`<p>${icon}</p>`), "Link:\nhttps://a.co\n");

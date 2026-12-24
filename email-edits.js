@@ -361,7 +361,7 @@ export const findMainElement = (doc) => {
   return elements.find(({ label }) => label === "Heading") ?? elements[0] ?? null;
 };
 
-export const ADDRESS_RE = /https?:\/\/\S+/;
+const ADDRESS_RE = /https?:\/\/\S+/;
 
 // Many emails write the link of their main button out as text too, for people
 // whose button does not work. That is the button's own link, or an example

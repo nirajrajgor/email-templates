@@ -71,8 +71,9 @@ const orderPrices = (line) =>
   line[0]?.isStruck && line[1]?.text ? [line[1], line[0], ...line.slice(2)] : line;
 
 // A link that shows its own address, or a phone number without the country.
+const isPhone = (text) => /^[+\d\s().-]+$/.test(text);
 const isSameAddress = (label, address) =>
-  /^[+\d\s().-]+$/.test(label)
+  isPhone(label) && isPhone(address)
     ? address.replace(/\D/g, "").endsWith(label.replace(/\D/g, ""))
     : label.replace(/^https?:\/\//, "") === address.replace(/^https?:\/\//, "");
 
@@ -90,13 +91,19 @@ const writeLink = ({ label, address }) =>
     ? [label]
     : [`${label}${label.endsWith("?") ? "" : ":"}`, address];
 
+// Links beside each other can have one address, such as a picture and its name, or
+// "Manage preferences" and "Unsubscribe". It is written once, after all the names.
+const joinSameLinks = (all) =>
+  all.flatMap((link, index) => {
+    if (link.address === NO_ADDRESS) return [link];
+    const same = all.filter(({ address }) => address === link.address);
+    if (all.indexOf(same[0]) !== index) return [];
+    const label = [...new Set(same.map((item) => item.label))].join(", ");
+    return [{ ...link, label, isPicture: link.isPicture && same.length === 1 }];
+  });
+
 const toLinkBlocks = (all) => {
-  // An icon, a name and a button beside each other often have the same link.
-  const links = all.filter(
-    ({ address }, index) =>
-      address === NO_ADDRESS ||
-      all.findIndex((link) => link.address === address) === index,
-  );
+  const links = joinSameLinks(all);
   return links.length > 1
     ? [{ isRow: true, lines: links.map((link) => writeLink(link).join(" ")) }]
     : links.map((link) => ({ isLink: true, link, lines: writeLink(link) }));
@@ -116,10 +123,11 @@ const toCard = (blocks) => {
   return { lines };
 };
 
-// A picture is left out when the link below it goes to the same place. Links that
-// have no address yet must also have the same name.
+// A picture is left out when the text link below it goes to the same place. Links
+// that have no address yet must also have the same name.
 const isRepeatedPicture = ({ link, lines }, next) =>
   link?.isPicture &&
+  !next?.link?.isPicture &&
   next?.lines[1] === link.address &&
   (link.address !== NO_ADDRESS || next.lines[0] === lines[0]);
 
@@ -268,13 +276,15 @@ export const emailToText = (html) => {
     const style = attribute(node, "style");
     if (node.tag === "br") return [{ isBreak: true }];
     if (node.tag === "img") return [];
-    if (node.tag === "a" && attribute(node, "href")) {
+    // A link that was emptied still is one, unlike an <a> that never had any.
+    if (node.tag === "a" && getAttribute(sourceTag(doc, node), "href") !== null) {
       const link = readLink(node);
       return link.label ? [link] : [];
     }
     const tokens = readParts(node);
     if (node.tag === "s" || node.tag === "del" || isStruck(style)) {
-      return [{ text: tokens.map(({ text }) => text).join(" "), isStruck: true }];
+      const text = tokens.map(({ text }) => text).join(" ");
+      return hasWords(text) ? [{ text, isStruck: true }] : [];
     }
     return /display:\s*block/i.test(style)
       ? [{ isBreak: true }, ...tokens, { isBreak: true }]

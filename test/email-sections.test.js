@@ -318,6 +318,13 @@ test("a button and the text with its link are compared once one is edited", () =
   assert.deepEqual(find([[link, url], [text, `Go to ${url}`]]), {});
   assert.deepEqual(find([[link, url], [text, `${url}/b`]]), { [link]: `${url}/b`, [text]: url });
   assert.deepEqual(find([[link, url], [text, "Ask us for help"]]), {});
+  const site = "{{ .SiteURL }}";
+  assert.deepEqual(find([[text, site]]), { [link]: site, [text]: old });
+  const long = `${site}/auth?token={{ .TokenHash }}&type=email`;
+  assert.deepEqual(find([[text, `Open ${long} now`]]), { [link]: long, [text]: old });
+  assert.deepEqual(find([[link, long], [text, `Open ${long} now`]]), {});
+  assert.deepEqual(find([[text, "Sent to {{ .Email }}"]]), {});
+  assert.deepEqual(find([[text, "{{.ConfirmationURL}}"]]), {});
   assert.deepEqual(find([[link, ""]]), { [link]: old, [text]: "" });
 
   // The text still matches the original button.

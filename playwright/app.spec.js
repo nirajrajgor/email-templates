@@ -1015,6 +1015,26 @@ test("changing a button's link points to the text with the old link", async ({
   await expect(hint).toHaveCount(0);
 });
 
+test("typing in another field does not scroll to a link warning", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("preview.html?template=supabase-confirm-signup");
+  const email = page.frameLocator("#template-frame");
+  await email.getByRole("link", { name: "Confirm email" }).click();
+  await page.getByLabel("Link", { exact: true }).fill("https://new.example/");
+  await expect(page.getByText("Both should match.")).toBeVisible();
+
+  const inboxPreview = page.getByLabel("Inbox preview", { exact: true });
+  await inboxPreview.scrollIntoViewIfNeeded();
+  await inboxPreview.click();
+  const before = await inboxPreview.boundingBox();
+  await page.keyboard.type("Hello");
+  await expect(inboxPreview).toBeInViewport({ ratio: 1 });
+  expect(await inboxPreview.boundingBox()).toEqual(before);
+  await page.locator(".field", { has: inboxPreview }).getByRole("button").click();
+  await expect(inboxPreview).toHaveValue(/^Confirm your email/);
+  await expect(inboxPreview).toBeInViewport({ ratio: 1 });
+});
+
 test("leaving with edits asks first, and downloading clears that", async ({
   page,
 }) => {

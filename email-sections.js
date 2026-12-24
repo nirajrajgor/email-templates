@@ -8,7 +8,6 @@
 // the containers that changed, so an empty layout is the original email.
 
 import {
-  ADDRESS_RE,
   applyEdits,
   countContent,
   describeElement,
@@ -173,6 +172,15 @@ export const isPresent = (containers, layout, ref) => {
   return findCopies(containers, layout, id).includes(copy);
 };
 
+// A web address, or a placeholder for one, such as {{ .SiteURL }} or ${inviteLink}.
+// More placeholders can follow, as in {{ .SiteURL }}?token={{ .Token }}.
+const LINK_RE =
+  /(?:https?:\/\/|\{\{[^}]*(?:url|link)\s*\}\}|\$\{[^}]*(?:url|link)\})(?:\{\{[^}]*\}\}|\S)*/i;
+
+// Surrounded by spaces, so that only whole words match. {{ .URL }} is {{.URL}}.
+const toWords = (text) =>
+  ` ${text} `.replace(/\s+/g, " ").replace(/(?<=\{\{) | (?=\}\})/g, "");
+
 // Compares the link of the main button with the text that writes it out, once
 // one of them was edited. Returns the keys of those that no longer match, each
 // with what the other one has.
@@ -190,10 +198,9 @@ export const findLinkMismatches = (written, containers, layout, edits) => {
     return mismatches;
   }
   const hasLink = (text) =>
-    links.some(({ value }) => value && ` ${text} `.replace(/\s+/g, " ").includes(` ${value} `));
+    links.some(({ value }) => value && toWords(text).includes(toWords(value)));
   texts.forEach(({ key, value }) => {
-    const address =
-      value === written.link.source ? value : value.match(ADDRESS_RE)?.[0];
+    const address = value.match(LINK_RE)?.[0];
     if (!address || hasLink(value)) return;
     mismatches.set(key, links[0].value);
     links.forEach((link) => mismatches.set(link.key, address));

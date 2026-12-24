@@ -178,10 +178,9 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   };
 
   // On a phone a warning can be below the part of the panel that shows.
-  const revealWarning = () =>
-    fieldList
-      .querySelector(".customize-error:not([hidden])")
-      ?.scrollIntoView({ block: "nearest" });
+  const revealWarning = (warning) => {
+    if (warning && !warning.hidden) warning.scrollIntoView({ block: "nearest" });
+  };
 
   const actionButton = (action) =>
     sectionButtons.querySelector(`[data-section-action="${action}"]`);
@@ -279,7 +278,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     const { warning } = controls.get(field.key);
     const wasHidden = warning?.hidden;
     syncFields();
-    if (wasHidden) revealWarning();
+    if (wasHidden) revealWarning(warning);
   };
 
   const renderField = (field) => {
@@ -291,7 +290,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
         edits.delete(field.key);
         reportEdit(field, { name: "reset" });
         refresh();
-        revealWarning();
+        revealWarning(controls.get(field.key)?.warning);
         if (isKeyboard) document.getElementById(inputId)?.focus();
       },
     });
@@ -418,7 +417,9 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     }
     // On a short panel the brand colors can push the fields out of view.
     scroller.scrollTop = panel.offsetTop;
-    if (!isKeyboard) return revealWarning();
+    if (!isKeyboard) {
+      return revealWarning(fieldList.querySelector(".customize-error:not([hidden])"));
+    }
     const field = fieldList.firstElementChild;
     if (!field) return;
     field.querySelector("label").control.focus({ preventScroll: true });
