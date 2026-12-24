@@ -678,6 +678,31 @@ test("sections can be moved, duplicated and removed", async ({ page, context }) 
   await expect(page.getByRole("button", { name: "Undo move section" })).toBeVisible();
 });
 
+test("removing the original of a duplicate leaves nothing to reset", async ({ page }) => {
+  await page.goto("preview.html?template=order-adjustment");
+  const heading = page.frameLocator("#template-frame").getByText("Still on its way");
+  const action = (name) => page.getByRole("button", { name, exact: true });
+  const reset = page.getByRole("button", { name: /^Reset all/ });
+  const original = await readDownload(page);
+
+  await heading.click();
+  await action("Duplicate").click();
+  await expect(heading).toHaveCount(2);
+  await expect(reset).toHaveText("Reset all (1)");
+  await heading.first().click();
+  await action("Remove").click();
+  await expect(heading).toHaveCount(1);
+  await expect(reset).toBeHidden();
+  await expect(page.locator("#change-summary")).toContainText("No changes");
+  await expect.poll(() => readDownload(page)).toBe(original);
+
+  await heading.click();
+  await page.getByLabel("Text", { exact: true }).fill("Shipped items");
+  await expect(reset).toHaveText("Reset all (1)");
+  await reset.click();
+  await expect.poll(() => readDownload(page)).toBe(original);
+});
+
 test("a single row of a list can be duplicated, moved and removed", async ({ page }) => {
   await page.goto("preview.html?template=replenishment-reminder");
   const email = page.frameLocator("#template-frame");
