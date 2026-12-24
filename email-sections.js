@@ -105,12 +105,15 @@ const findRows = (doc, table) => {
   return rows.every(isItem) && !filled.some(isEndRow) ? rows : null;
 };
 
-const findList = (doc, { id, last }) => {
+// A section can have several, such as the products of an order and its prices.
+const findLists = (doc, { id, last }) => {
+  const lists = [];
   for (const node of doc.nodes.slice(id, last + 1)) {
-    const rows = TABLE_TAGS.has(node.tag) && findRows(doc, node);
-    if (rows) return { node, rows };
+    if (!TABLE_TAGS.has(node.tag) || node.id <= lists.at(-1)?.node.last) continue;
+    const rows = findRows(doc, node);
+    if (rows) lists.push({ node, rows });
   }
-  return null;
+  return lists;
 };
 
 // A row of colored cells is worth a section. A single line or gap is not.
@@ -121,7 +124,7 @@ const isDrawing = (doc, node) =>
 
 // Returns the containers. The items of each one follow each other without gaps:
 // - section: what people remove, duplicate and move
-// - group: holds another container, which is the card or the rows of a list
+// - group: holds other containers, which are the card or the rows of its lists
 // - separator: a gap or line between sections
 // - fixed: Outlook's own wrappers and hidden text, which never move
 export const findSections = (doc) => {
@@ -150,16 +153,16 @@ export const findSections = (doc) => {
       const hasContent = countContent(doc, child) > 0;
       const stack = hasContent && !rows && findStack(doc, child);
       const isMain = stack && isMainPart(doc, stack, total);
-      const inner = isMain ? stack : hasContent && !rows && findList(doc, child);
+      const lists = isMain || !hasContent || rows ? [] : findLists(doc, child);
       if (isHidden(doc, child) || (rows && hasContent && !rows.includes(child))) {
         addItem("fixed", child.outerEnd, child);
-      } else if (inner) {
+      } else if (isMain || lists.length) {
         addItem("group", child.outerEnd, child);
-        items.at(-1).container = addContainer(inner);
+        items.at(-1).inner = (isMain ? [stack] : lists).map(addContainer);
         items.at(-1).hasOnlyRows =
-          !isMain &&
+          lists.length === 1 &&
           countContent(doc, child) ===
-            inner.rows.reduce((count, row) => count + countContent(doc, row), 0);
+            lists[0].rows.reduce((count, row) => count + countContent(doc, row), 0);
       } else {
         const isSection = hasContent || isDrawing(doc, child);
         addItem(isSection ? "section" : "separator", child.outerEnd, child);
@@ -206,7 +209,7 @@ export const findSection = (containers, layout, ref) => {
       (item) => isMovable(item.kind) && contains(item, id),
     );
     if (index < 0) continue;
-    const { kind, first, container: inner } = container.items[index];
+    const { kind, first, inner } = container.items[index];
     const copyAt = kind === "group" ? 0 : copy;
     const at = orderOf(container, layout).findIndex(
       (entry) => entry.index === index && entry.copy === copyAt,
@@ -214,7 +217,7 @@ export const findSection = (containers, layout, ref) => {
     if (at < 0) return null;
     const section = { container, index, at, copy: copyAt, ref: joinRef(first, copyAt) };
     if (kind === "section") return { ...section, block };
-    if (inner.isList) block = section;
+    if (inner[0].isList) block = section;
   }
   return block;
 };
@@ -388,7 +391,7 @@ export const duplicateSection = (layout, section, copy) => {
 const itemOf = (containers, id) =>
   containers
     .flatMap(({ items }) => items)
-    .find((item) => !item.container && contains(item, id));
+    .find((item) => !item.inner && contains(item, id));
 
 // The edits as one copy sees them: its own, and those outside the section.
 const viewEdits = (edits, item, copy) => {
@@ -434,13 +437,14 @@ export const describeRef = (doc, containers, ref, edits) => {
   };
 };
 
-// Calls render for each item in its new order, and joins what it returns.
+// Calls render for each item in its new order, and joins what it returns. A group
+// renders its inner containers with the function that render gets.
 const renderLayout = ({ containers, layout, render, join }) => {
   const renderContainer = (container) =>
     join(
       orderOf(container, layout).map(({ index, copy }) => {
         const item = container.items[index];
-        return render(item, copy, item.container && (() => renderContainer(item.container)));
+        return render(item, copy, renderContainer);
       }),
     );
   return renderContainer(containers[0]);
@@ -468,12 +472,16 @@ export const buildEmail = (html, edits, layout, { withIds = false } = {}) => {
     containers,
     layout,
     join: (parts) => parts.join(""),
-    render: (item, copy, renderInner) =>
-      renderInner
-        ? splice(html, changes, item.start, item.container.start) +
-          renderInner() +
-          splice(html, changes, item.container.end, item.end)
-        : splice(html, changesFor(item, copy), item.start, item.end),
+    render: (item, copy, renderContainer) => {
+      if (!item.inner) return splice(html, changesFor(item, copy), item.start, item.end);
+      let { start } = item;
+      const parts = item.inner.map((container) => {
+        const before = splice(html, changes, start, container.start);
+        start = container.end;
+        return before + renderContainer(container);
+      });
+      return parts.join("") + splice(html, changes, start, item.end);
+    },
   });
   const [root] = containers;
   return (

@@ -274,7 +274,7 @@ test("the last row takes the list along, unless the block shows more", () => {
   for (const { file, html, containers } of emails) {
     for (const { items } of containers.filter(({ isList }) => isList)) {
       const rows = items.filter(({ kind }) => kind === "section");
-      const block = containers.flatMap((container) => container.items).find(({ container }) => container?.items === items);
+      const block = containers.flatMap((container) => container.items).find(({ inner }) => inner?.some((list) => list.items === items));
       let layout = ORIGINAL;
       for (const { first } of rows.slice(0, -1)) {
         layout = removeSection(layout, findSection(containers, layout, first));
@@ -305,6 +305,25 @@ test("a heading or a total selects the whole block, which cannot be duplicated",
   const { start, end } = tax.container.items[tax.index];
   const copied = buildEmail(html, NO_EDITS, duplicateSection(ORIGINAL, tax, 1));
   assert.equal(copied.length - html.length, end - start);
+});
+
+test("a section with two lists has rows in both", () => {
+  const row = (name) => `<tr><td>${name}</td><td>$1</td></tr>`;
+  const table = (...names) => `<table>${names.map(row).join("")}</table>`;
+  const html = `<body><h1>Order</h1><div>${table("Watch", "Mug")}<p>Prices</p>${table("Tax", "Shipping")}</div></body>`;
+  const doc = parseEmail(html);
+  const containers = findSections(doc);
+  const find = (layout, text) => findSection(containers, layout, findText(doc, text));
+  let layout = duplicateSection(ORIGINAL, find(ORIGINAL, "Mug"), 1);
+  layout = moveSection(layout, find(layout, "Tax"), 1);
+  const words = (order) =>
+    buildEmail(html, NO_EDITS, order).replace(/\$1/g, "").replace(/<[^>]+>/g, " ").trim().split(/\s+/).join(" ");
+  assert.equal(words(layout), "Order Watch Mug Mug Prices Shipping Tax");
+  assert.equal(countChanges(containers, layout, NO_EDITS), 2);
+  layout = removeSection(layout, find(layout, "Watch"));
+  assert.equal(words(layout), "Order Mug Mug Prices Shipping Tax");
+  assert.equal(isListBlock(find(ORIGINAL, "Prices")), true);
+  assert.equal(words(removeSection(layout, find(layout, "Prices"))), "Order");
 });
 
 test("lines between sections stay between sections", () => {
