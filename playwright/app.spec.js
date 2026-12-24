@@ -587,7 +587,7 @@ test("a deleted text can be clicked and restored", async ({ page }) => {
   await expect(email.locator("h1")).toHaveText("8,420 visitors, up 12%");
 });
 
-test("a link without https:// gets a warning", async ({ page }) => {
+test("an empty link or one without https:// gets a warning", async ({ page }) => {
   await page.goto("preview.html?template=weekly-report");
   await page.frameLocator("#template-frame").getByText("Open dashboard").click();
   const link = page.getByLabel("Link", { exact: true });
@@ -599,6 +599,12 @@ test("a link without https:// gets a warning", async ({ page }) => {
   await expect(warning).toBeVisible();
   await link.fill("https://acme.com/pricing");
   await expect(warning).toBeHidden();
+
+  const emptyWarning = page.getByText("This link is empty.");
+  await link.fill("");
+  await expect(emptyWarning).toBeVisible();
+  await page.getByRole("button", { name: "Reset link" }).click();
+  await expect(emptyWarning).toBeHidden();
 });
 
 test("an edited element keeps its color when the brand color changes", async ({

@@ -130,7 +130,9 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
   const getWarning = (key, mismatches) => {
     const { property } = parseKey(key);
     const isLink = property === "href" || property === "src";
-    const scheme = isLink && getMissingScheme(email.getEdit(key) ?? "");
+    const link = isLink ? email.getEdit(key) : undefined;
+    if (link?.trim() === "") return "This link is empty.";
+    const scheme = link && getMissingScheme(link);
     if (scheme) return `Add ${scheme} so this link works.`;
     if (!mismatches.has(key)) return "";
     const other = mismatches.get(key);
