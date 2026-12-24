@@ -216,7 +216,7 @@ test("a card's last section cannot be removed", () => {
 const LISTS = {
   "abandoned-cart.html": [2, 3],
   "account-billing-update.html": [5, 3],
-  "ecommerce-order.html": [3],
+  "ecommerce-order.html": [2, 3],
   "gift-card.html": [3],
   "login-alert.html": [4],
   "music-event-promotion.html": [3],
