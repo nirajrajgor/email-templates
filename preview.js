@@ -64,6 +64,9 @@ const attachPanel = () => {
   const doc = frame.contentDocument;
   if (doc?.URL !== "about:srcdoc" || doc.readyState === "loading") return false;
   if (doc === attachedDocument) return false;
+  // The first draw needs its height now, or the email jumps back to the top once its
+  // images have loaded. A redraw is shorter until then, so it keeps its height.
+  if (!attachedDocument) syncPreviewSize();
   attachedDocument = doc;
   elementPanel.attach(doc);
   doc.addEventListener("keydown", undoByKey);
