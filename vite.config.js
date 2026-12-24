@@ -66,7 +66,20 @@ export default defineConfig({
   base: "/email-templates/",
   build: {
     rollupOptions: {
-      input: globSync("{*,templates/*}.html"),
+      // The pages are listed by name, because a deploy publishes whatever is
+      // built here, and a local draft must not go public with it.
+      input: [
+        "index.html",
+        "preview.html",
+        "supabase.html",
+        "better-auth.html",
+        "ecommerce-email-templates.html",
+        "marketing-email-templates.html",
+        "newsletter-email-templates.html",
+        "account-email-templates.html",
+        "auth-email-templates.html",
+        ...globSync("templates/*.html"),
+      ],
     },
   },
   plugins: [
