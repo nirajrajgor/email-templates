@@ -312,6 +312,8 @@ const attachPanel = () => {
   attachedDocument = doc;
   elementPanel.attach(doc);
   doc.addEventListener("keydown", undoByKey);
+  // The new document starts out light, and stays so if this waits for the load.
+  syncFrameDarkSimulation();
   return true;
 };
 const attachWhenParsed = () => {
