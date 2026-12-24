@@ -181,6 +181,12 @@ const withOrder = (layout, container, order) => {
   return next;
 };
 
+// A duplicate adds a place to the email, and slot holds its copy number there.
+// Sections move between the places, and the slot stays, so removing the
+// duplicate can take away the place that it added.
+const placeIn = ({ slot }, { index, copy }) =>
+  slot ? { index, copy, slot } : { index, copy };
+
 // Each action returns the new layout, or null when it is not possible.
 // A move swaps two sections, so the lines and gaps between them stay in place.
 export const moveSection = (layout, { container, at }, step) => {
@@ -188,35 +194,37 @@ export const moveSection = (layout, { container, at }, step) => {
   let to = at + step;
   while (order[to] && !isMovable(kindAt(container, order[to]))) to += step;
   if (!order[to]) return null;
-  [order[at], order[to]] = [order[to], order[at]];
+  [order[at], order[to]] = [
+    placeIn(order[at], order[to]),
+    placeIn(order[to], order[at]),
+  ];
   return withOrder(layout, container, order);
 };
 
 export const removeSection = (layout, { container, at, copy }) => {
-  const order = [...orderOf(container, layout)];
+  const isSection = (entry) => isMovable(kindAt(container, entry));
   const isSeparator = (entry) => kindAt(container, entry) === "separator";
+  let order = orderOf(container, layout);
   // An empty table can still take up space, so its last section stays.
-  if (order.filter((entry) => isMovable(kindAt(container, entry))).length < 2) {
-    return null;
-  }
-  // A duplicate goes with the line it came with. If they were moved apart, the
-  // sections between them close up, so every other line stays where it was.
-  const ownLineAt = order.findIndex(
-    (entry) => copy > 0 && entry.copy === copy && isSeparator(entry),
-  );
-  if (ownLineAt >= 0) {
-    const step = Math.sign(ownLineAt - at);
-    let gap = at;
-    for (let from = at + step; from !== ownLineAt; from += step) {
-      if (!isMovable(kindAt(container, order[from]))) continue;
-      order[gap] = order[from];
-      gap = from;
+  if (order.filter(isSection).length < 2) return null;
+
+  let removed = order[at];
+  if (copy) {
+    // Drop the duplicate's own line, and take it back to the place it added.
+    order = order.filter((entry) => !isSeparator(entry) || entry.copy !== copy);
+    const home = order.find(({ slot }) => slot === copy);
+    if (home) {
+      const others = order.filter((entry) => isSection(entry) && entry !== removed);
+      order = order.map((entry) =>
+        entry === home || !isSection(entry) ? entry : placeIn(entry, others.shift()),
+      );
+      removed = home;
     }
-    const kept = order.filter((_, index) => index !== gap && index !== ownLineAt);
-    return withOrder(layout, container, kept);
   }
-  // Otherwise leaves no double line, and none at the start or end.
-  const [before, removed, after] = [order[at - 1], order[at], order[at + 1]];
+
+  // Leave no double line, and none at the start or end.
+  const place = order.indexOf(removed);
+  const [before, after] = [order[place - 1], order[place + 1]];
   const lines = [before, after].filter(isSeparator);
   const isBetween = lines.length === 1 && before && after;
   const extraLine = isBetween ? null : (lines.find((line) => line.copy) ?? lines[0]);
@@ -243,7 +251,7 @@ export const duplicateSection = (layout, section, copy) => {
     at + 1,
     0,
     ...(separator ? [{ index: separator.index, copy }] : []),
-    { index, copy },
+    { index, copy, slot: copy },
   );
   return withOrder(layout, container, order);
 };
@@ -360,7 +368,8 @@ const findMoved = (indexes) => {
   return indexes.filter((index) => !longest.includes(index));
 };
 
-// What differs from the file: { type, ref, item } for each changed section.
+// What differs from the file: { type, ref, item } for each changed section. A
+// move also has the items that it is now on the other side of, as crossed.
 export const listSectionChanges = (containers, layout) =>
   containers
     .filter(({ id }) => layout.has(id))
@@ -380,7 +389,13 @@ export const listSectionChanges = (containers, layout) =>
           kind === "section" && !kept.includes(index) ? [change("remove", index)] : [],
         ),
         ...order.filter(({ copy }) => copy).map(({ index, copy }) => change("duplicate", index, copy)),
-        ...findMoved(kept).map((index) => change("move", index)),
+        ...findMoved(kept).map((index) => ({
+          ...change("move", index),
+          crossed: kept
+            .filter((other, at) => at < kept.indexOf(index) !== other < index)
+            .filter((other) => other !== index)
+            .map((other) => items[other]),
+        })),
       ];
     });
 

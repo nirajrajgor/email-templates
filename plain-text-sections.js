@@ -26,9 +26,9 @@ import {
 } from "./email-sections.js";
 
 const PARAGRAPH_RE = /\S(?:.|\r?\n(?!\s*(?:\n|$)))*/g;
-const PLACEHOLDER_LINK_RE = /\[add [^\]\n]*\]/g;
+const PLACEHOLDER_LINK_RE = /\[add ([^\]\n]*?)(?: url)?\]/gi;
 // A link is written as "Label:" with its target on the next line.
-const LINK_LINE_RE = /(:[ \t]*\r?\n[ \t]*)(?:\{\{[^}\n]+\}\}|\$\{[^}\n]+\}|https?:\S+)/g;
+const LINK_LINE_RE = /(:[ \t]*\r?\n[ \t]*)(\{\{[^}\n]+\}\}|\$\{[^}\n]+\}|https?:\S+)/g;
 // A section without a link can still mention what a link says.
 const NO_LINK_PENALTY = 0.2;
 const FILLED_IN_WEIGHT = 2;
@@ -49,6 +49,7 @@ const readSection = (doc, item) => {
   return {
     item,
     phrases: texts.map(toPhrase).filter((phrase) => phrase.trim()),
+    alts: alts.map(toPhrase),
     phrase: toPhrase([...texts, ...alts].join(" ")),
     words: new Set([...texts, ...alts].flatMap(toWords)),
     hasLink: nodes.some(({ tag }) => tag === "a"),
@@ -68,14 +69,24 @@ const readParagraphs = (plainText, from) =>
       text,
       words: new Set(toWords(words)),
       isLink: words !== text,
+      links: [...text.matchAll(PLACEHOLDER_LINK_RE), ...text.matchAll(LINK_LINE_RE)]
+        .map((link) => toWords(link.at(-1))),
     };
   });
 
 // A title that only the plain text has, such as "Cart items", belongs to the
-// paragraph below it.
-const isOwnTitle = ({ text }, sections) =>
-  /^[^\d\n:]*[^\d\n:.!?]$/.test(text) &&
-  !sections.some(({ phrase }) => phrase.includes(toPhrase(text)));
+// paragraph below it. A few words out of a longer sentence do not count as one
+// that the email has.
+const isOwnTitle = ({ text }, sections) => {
+  const title = toPhrase(text);
+  const isFragment = (phrase) => phrase !== title && phrase.includes(title);
+  return (
+    /^[^\d\n:]*[^\d\n:.!?]$/.test(text) &&
+    !sections.some(
+      ({ phrase, phrases }) => phrase.includes(title) && !phrases.some(isFragment),
+    )
+  );
+};
 
 const assignParagraphs = (paragraphs, sections) => {
   const countSections = (word) =>
@@ -140,23 +151,37 @@ export const mapPlainText = (plainText, doc, containers) => {
       start: own[0]?.start ?? null,
       end: own.at(-1)?.end ?? null,
       phrase: toPhrase(own.map(({ text }) => text).join("\n")),
+      links: own.flatMap(({ links }) => links),
       isShared: phrases.length > 0 && !own.length,
     };
   });
-  // Short texts such as "View order" can be in several sections.
-  sections.forEach(({ phrases }, index) =>
-    phrases
+  const share = (index, isMatch) => {
+    const other =
+      parts.slice(0, index).findLast(isMatch) ?? parts.slice(index + 1).find(isMatch);
+    if (!other) return;
+    other.isShared = true;
+    parts[index].isShared = true;
+  };
+  sections.forEach(({ phrases, alts, words }, index) => {
+    const part = parts[index];
+    // Short texts such as "View order" can be in several sections.
+    [...phrases, ...alts]
       .filter((phrase) => toWords(phrase).length > 1)
-      .filter((phrase) => !parts[index].phrase.includes(phrase))
-      .forEach((phrase) => {
-        const other = parts.find((part, at) =>
-          part.phrase.includes(phrase) && !sections[at].phrase.includes(phrase),
-        );
-        if (!other) return;
-        other.isShared = true;
-        parts[index].isShared = true;
-      }),
-  );
+      .filter((phrase) => !part.phrase.includes(phrase))
+      .forEach((phrase) =>
+        share(index, (other) =>
+          other.phrase.includes(phrase) &&
+          !sections[parts.indexOf(other)].phrase.includes(phrase),
+        ),
+      );
+    // "Button not working? Use this link" is often left out of the plain text,
+    // which then has the link only with the button.
+    if (part.start === null) {
+      share(index, ({ links }) =>
+        links.some((link) => link.length && link.every((word) => words.has(word))),
+      );
+    }
+  });
   return { from, parts: new Map(parts.map((part) => [part.first, part])) };
 };
 
@@ -180,10 +205,13 @@ const restoreShared = (layout, containers, isShared) => {
   return next;
 };
 
-// missed holds the keys of the edits, and "section:id" for each section change,
-// that the plain text does not have.
+// missed holds the keys of the edits, and "section:id" for each section with a
+// change, that the plain text does not have. A move can be seen from both of the
+// sections that traded places, so missedCount is what to tell people.
 export const buildPlainText = (plainText, html, edits, layout) => {
-  if (!edits.size && !layout.size) return { text: plainText, missed: new Set() };
+  if (!edits.size && !layout.size) {
+    return { text: plainText, missed: new Set(), missedCount: 0 };
+  }
   const doc = parseEmail(html);
   const containers = findSections(doc);
   const missed = new Set();
@@ -198,13 +226,22 @@ export const buildPlainText = (plainText, html, edits, layout) => {
     return result.changes;
   });
   const changes = changesFor(null, 0);
-  if (!layout.size) return { text: splice(plainText, changes), missed };
+  if (!layout.size) {
+    return { text: splice(plainText, changes), missed, missedCount: missed.size };
+  }
 
   const { from, parts } = mapPlainText(plainText, doc, containers);
-  const isShared = ({ first }) => parts.get(first)?.isShared ?? false;
-  listSectionChanges(containers, layout)
-    .filter(({ item }) => isShared(item))
-    .forEach(({ ref }) => missed.add(`section:${ref}`));
+  // Asks about all sections inside when the item is a group.
+  const isShared = (item) =>
+    [...parts.values()].some(({ first, isShared }) => isShared && contains(item, first));
+  let missedCount = missed.size;
+  listSectionChanges(containers, layout).forEach(({ ref, item, crossed = [] }) => {
+    const others = crossed.filter((other) => isShared(item) || isShared(other));
+    if (!others.length && !isShared(item)) return;
+    missedCount += 1;
+    missed.add(`section:${ref}`);
+    others.forEach(({ first }) => missed.add(`section:${first}`));
+  });
 
   const join = (texts) => texts.filter((text) => text.trim()).join("\n\n");
   const sections = renderLayout({
@@ -220,5 +257,5 @@ export const buildPlainText = (plainText, html, edits, layout) => {
     },
   });
   const text = join([splice(plainText, changes, 0, from), sections]);
-  return { text: `${text}\n`, missed };
+  return { text: `${text}\n`, missed, missedCount };
 };

@@ -199,15 +199,17 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     onChange();
   };
 
-  // Where Tab goes on after a section is removed.
-  const findStopBeside = ({ ref }) => {
+  // Where Tab goes on after a section is removed. The line beside it can be
+  // gone too, and with it a place that Tab stopped at.
+  const findStopBeside = ({ ref }, nextLayout) => {
     const removed = findMarked(ref);
     // A new duplicate can be removed before it is in the email.
     if (!removed) return focusedRef;
     const stops = [...frameDocument.querySelectorAll("[tabindex]")];
-    const isInside = (stop) => removed.contains(stop);
-    const next = stops[stops.findLastIndex(isInside) + 1];
-    return (next ?? stops.findLast((stop) => !isInside(stop))).dataset.editId;
+    const isLeft = ({ dataset }) => isPresent(containers, nextLayout, dataset.editId);
+    const last = stops.findLastIndex((stop) => removed.contains(stop));
+    const stop = stops.slice(last + 1).find(isLeft) ?? stops.findLast(isLeft);
+    return stop.dataset.editId;
   };
 
   const changeSection = (action, isKeyboard) => {
@@ -224,7 +226,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
       nextTarget = toCopy(target, copy);
     } else if (action === "remove") {
       next = removeSection(layout, section);
-      focusedRef = findStopBeside(section);
+      if (next) focusedRef = findStopBeside(section, next);
       nextTarget = null;
     } else {
       next = moveSection(layout, section, action === "up" ? -1 : 1);

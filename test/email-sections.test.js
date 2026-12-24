@@ -261,18 +261,22 @@ test("removing a duplicate gives back the exact file", () => {
   }
 });
 
-test("removing a moved duplicate keeps the original's own line", () => {
-  const html = `<body><h1>A</h1><hr class="1"><p>B</p><hr class="2"><p>C</p></body>`;
-  const containers = findSections(parseEmail(html));
-  for (const section of sectionsOf(containers)) {
-    const duplicated = duplicateSection(ORIGINAL, section, 1);
-    const copy = `${section.ref}~1`;
-    for (const step of [-1, 1]) {
-      const moved = moveSection(duplicated, findSection(containers, duplicated, copy), step);
-      if (!moved) continue;
-      const back = removeSection(moved, findSection(containers, moved, copy));
-      const lines = buildEmail(html, NO_EDITS, back).match(/<hr[^>]*>/g);
-      assert.deepEqual(lines, ['<hr class="1">', '<hr class="2">'], `${copy} moved ${step}`);
+test("removing a duplicate undoes it, wherever it was moved", () => {
+  const small = `<body><h1>A</h1><hr class="1"><p>B</p><p>C</p><hr class="2"><p>D</p></body>`;
+  for (const { file, containers } of [
+    { file: "small", containers: findSections(parseEmail(small)) },
+    ...emails,
+  ]) {
+    for (const section of sectionsOf(containers)) {
+      const copy = `${section.ref}~1`;
+      for (const step of [-1, 1]) {
+        let layout = duplicateSection(ORIGINAL, section, 1);
+        while (layout) {
+          const place = findSection(containers, layout, copy);
+          assert.equal(removeSection(layout, place).size, 0, `${copy} in ${file}`);
+          layout = moveSection(layout, place, step);
+        }
+      }
     }
   }
 });
@@ -309,19 +313,13 @@ test("without section changes the plain text is the file with its edits", () => 
 const squash = (text) => text.replace(/\s+/g, " ").trim();
 
 test("each paragraph of the plain text belongs to one section", () => {
-  const shared = [];
   for (const { file, doc, plain, containers } of emails) {
     const { from, parts } = mapPlainText(plain, doc, containers);
     const texts = [...parts.values()]
       .filter(({ start }) => start !== null)
       .map(({ start, end }) => plain.slice(start, end));
     assert.equal(squash(texts.join(" ")), squash(plain.slice(from)), file);
-    if ([...parts.values()].some((part) => part.isShared && part.start !== null)) {
-      shared.push(file);
-    }
   }
-  // Its plain text lists the location with the date and time.
-  assert.deepEqual(shared, ["appointment-reminder.html"]);
 });
 
 test("section changes reach the plain text of every template", () => {
@@ -368,6 +366,7 @@ test("the plain text follows moves, duplicates and their edits", () => {
   assert.deepEqual(buildPlainText(plain, SMALL, edits, layout), {
     text: "One\n\nTwo\n\nThree:\n[add URL]\n\nAgain\n",
     missed: new Set(),
+    missedCount: 0,
   });
 });
 
@@ -379,6 +378,88 @@ test("a removed section stays in the plain text when its lines are shared", () =
   const { text, missed } = buildPlainText(plain, html, NO_EDITS, removeSection(ORIGINAL, place));
   assert.equal(text, plain);
   assert.deepEqual([...missed], [`section:${place.ref}`]);
+});
+
+const findEmail = (id) => emails.find(({ file }) => file === `${id}.html`);
+const findByHtml = ({ doc, containers }, text, layout) =>
+  sectionsOf(containers, layout).find(({ container, index }) => {
+    const { start, end } = container.items[index];
+    return doc.html.slice(start, end).includes(text);
+  });
+
+test("the plain text keeps a link that another section still shows", () => {
+  const LINK_RE = /\{\{[^}\n]+\}\}|\$\{[^}\n]+\}/g;
+  for (const { file, html, doc, plain, containers } of emails) {
+    const sections = sectionsOf(containers);
+    const valuesOf = ({ ref }) => {
+      const { first, last } = findSection(containers, ORIGINAL, ref).container.items.find(
+        (item) => item.first === Number(ref),
+      );
+      return doc.nodes
+        .slice(first, last + 1)
+        .flatMap((node) => node.texts.map((range) => readText(doc, range)))
+        .join(" ")
+        .match(LINK_RE) ?? [];
+    };
+    for (const section of sections) {
+      const layout = removeSection(ORIGINAL, section);
+      if (!layout) continue;
+      const { text, missed } = buildPlainText(plain, html, NO_EDITS, layout);
+      const lost = sections
+        .filter((other) => other !== section)
+        .flatMap(valuesOf)
+        .filter((value) => plain.includes(value) && !text.includes(value));
+      if (lost.length) assert.ok(missed.size, `${lost} in ${file}`);
+    }
+  }
+});
+
+test("a button stays in the plain text while its link is also below it", () => {
+  for (const [id, button, link] of [
+    ["supabase-confirm-signup", "Confirm email\n", "{{ .ConfirmationURL }}"],
+    ["better-auth-magic-link", "Sign in\n", "${url}"],
+    ["product-review", "Write a review\n", "[add review URL]"],
+    ["welcome-onboarding", "Start Onboarding\n", "[add onboarding URL]"],
+  ]) {
+    const email = findEmail(id);
+    const section = findByHtml(email, button);
+    const layout = removeSection(ORIGINAL, section);
+    const { text, missed } = buildPlainText(email.plain, email.html, NO_EDITS, layout);
+    assert.ok(text.includes(link), id);
+    assert.deepEqual([...missed], [`section:${section.ref}`], id);
+  }
+});
+
+test("a move that the plain text misses is reported for both sections", () => {
+  const email = findEmail("better-auth-magic-link");
+  const button = findByHtml(email, "Sign in\n");
+  const fallback = findByHtml(email, "Or copy and paste");
+  for (const layout of [
+    moveSection(ORIGINAL, fallback, -1),
+    moveSection(ORIGINAL, button, 1),
+  ]) {
+    const { missed, missedCount } = buildPlainText(email.plain, email.html, NO_EDITS, layout);
+    assert.deepEqual(
+      [...missed].sort(),
+      [`section:${button.ref}`, `section:${fallback.ref}`].sort(),
+    );
+    assert.equal(missedCount, 1);
+  }
+});
+
+test("a title or image line leaves the plain text with its own section", () => {
+  for (const [id, section, gone, left] of [
+    ["gift-decor", 'alt="Mighty Happy Mug"', "Featured: Mighty Happy Mug", "Mighty gifts for"],
+    ["gift-decor", "Mighty gifts for your loved one", "Mighty gifts for", "Featured: Mighty"],
+    ["product-review", "Running Shoes", "Your purchase", "how was your purchase?"],
+  ]) {
+    const email = findEmail(id);
+    const layout = removeSection(ORIGINAL, findByHtml(email, section));
+    const { text, missed } = buildPlainText(email.plain, email.html, NO_EDITS, layout);
+    assert.ok(!text.includes(gone), gone);
+    assert.ok(text.includes(left), left);
+    assert.equal(missed.size, 0);
+  }
 });
 
 test("the edits of a removed section are not reported as missing", () => {

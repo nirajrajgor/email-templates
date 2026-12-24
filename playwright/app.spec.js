@@ -649,6 +649,23 @@ test("section buttons work from the keyboard and stop at the ends", async ({
   await expect(email.getByText("#6200600")).toHaveCount(1);
 });
 
+test("removing sections one after another by keyboard keeps the place", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=reengagement");
+  const email = page.frameLocator("#template-frame");
+  const focused = email.locator("[tabindex]:focus");
+  await email.locator("p[tabindex]", { hasText: "We miss you" }).focus();
+  // The line below the second section goes with it.
+  for (const next of ["New Features", "What's new"]) {
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Remove", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await expect(focused).toContainText(next);
+  }
+});
+
 test("a held key presses a section button once", async ({ page }) => {
   await page.goto("preview.html?template=order-cancelled");
   const headings = page.frameLocator("#template-frame").locator("h1");

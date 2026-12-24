@@ -793,14 +793,14 @@ copyTextMenuItem.addEventListener("click", async () => {
   copyDropdown.setOpen(false);
   let missedCount = 0;
   const copied = await copyToClipboard(copyMenuButton, async () => {
-    const { text, missed } = buildPlainText(
+    const result = buildPlainText(
       await getPlainText(),
       originalHtml,
       edits,
       arrangement.layout,
     );
-    missedCount = missed.size;
-    return { content: text, message: "Text copied" };
+    missedCount = result.missedCount;
+    return { content: result.text, message: "Text copied" };
   });
   copyNote.textContent = `The copied text is missing ${pluralize(missedCount)}.`;
   copyNote.hidden = copied === null || missedCount === 0;
