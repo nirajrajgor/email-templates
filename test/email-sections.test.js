@@ -320,6 +320,11 @@ test("a button and the text with its link are compared once one is edited", () =
   assert.deepEqual(find([[link, url], [text, "Ask us for help"]]), {});
   const site = "{{ .SiteURL }}";
   assert.deepEqual(find([[text, site]]), { [link]: site, [text]: old });
+  const target = "{{ .RedirectTo }}";
+  assert.deepEqual(find([[text, target]]), { [link]: target, [text]: old });
+  for (const name of ["Email", "NewEmail", "Token", "TokenHash", "Data.name"]) {
+    assert.deepEqual(find([[text, `{{ .${name} }}`]]), {}, name);
+  }
   const long = `${site}/auth?token={{ .TokenHash }}&type=email`;
   assert.deepEqual(find([[text, `Open ${long} now`]]), { [link]: long, [text]: old });
   assert.deepEqual(find([[link, long], [text, `Open ${long} now`]]), {});
@@ -335,6 +340,30 @@ test("a button and the text with its link are compared once one is edited", () =
     const layout = removeSection(ORIGINAL, findSection(containers, ORIGINAL, id));
     assert.deepEqual(find([[link, url], [text, "https://other.example"]], layout), {});
   }
+});
+
+test("a duplicate with a button and its link as text is compared with itself", () => {
+  const { doc, containers } = emails.find(({ file }) => file === "account-billing-update.html");
+  const written = findWrittenLink(doc);
+  const [link, text] = [written.link, written.text].map(({ id, property }) => `${id}:${property}`);
+  const [link1, text1] = [link, text].map((key) => key.replace(":", "~1:"));
+  const section = findSection(containers, ORIGINAL, written.link.id);
+  const layout = duplicateSection(ORIGINAL, section, 1);
+  const find = (edits, order = layout) =>
+    Object.fromEntries(findLinkMismatches(written, containers, order, new Map(edits)));
+  const [old, url] = ["https://acme.com/billing", "https://new.example/a"];
+
+  assert.deepEqual(find([[link, old], [link1, url]]), { [link1]: old, [text1]: url });
+  assert.deepEqual(find([[link, old], [link1, url], [text1, url]]), {});
+  // The original has no link yet, and nobody edited it.
+  assert.deepEqual(find([[link1, url]]), { [link1]: old, [text1]: url });
+  const withoutCopy = removeSection(layout, findSection(containers, layout, `${written.link.id}~1`));
+  assert.deepEqual(find([[link, old], [link1, url]], withoutCopy), {});
+  const withoutOriginal = removeSection(layout, findSection(containers, layout, written.link.id));
+  assert.deepEqual(find([[link, old], [link1, url]], withoutOriginal), {
+    [link1]: old,
+    [text1]: url,
+  });
 });
 
 test("an email in its original order is built as before", () => {

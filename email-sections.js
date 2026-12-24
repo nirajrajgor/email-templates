@@ -175,7 +175,7 @@ export const isPresent = (containers, layout, ref) => {
 // A web address, or a placeholder for one, such as {{ .SiteURL }} or ${inviteLink}.
 // More placeholders can follow, as in {{ .SiteURL }}?token={{ .Token }}.
 const LINK_RE =
-  /(?:https?:\/\/|\{\{[^}]*(?:url|link)\s*\}\}|\$\{[^}]*(?:url|link)\})(?:\{\{[^}]*\}\}|\S)*/i;
+  /(?:https?:\/\/|\{\{[^}]*(?:url|link|redirectto)\s*\}\}|\$\{[^}]*(?:url|link)\})(?:\{\{[^}]*\}\}|\S)*/i;
 
 // Surrounded by spaces, so that only whole words match. {{ .URL }} is {{.URL}}.
 const toWords = (text) =>
@@ -183,27 +183,30 @@ const toWords = (text) =>
 
 // Compares the link of the main button with the text that writes it out, once
 // one of them was edited. Returns the keys of those that no longer match, each
-// with what the other one has.
+// with what the other one has. In one section, each duplicate has both, so a text
+// is only compared with the button beside it.
 export const findLinkMismatches = (written, containers, layout, edits) => {
   const mismatches = new Map();
   if (!written) return mismatches;
   const read = ({ id, property, source }) =>
     findCopies(containers, layout, id).map((copy) => {
       const key = toKey(id, copy, property);
-      return { key, value: (edits.get(key) ?? source).trim(), isEdited: edits.has(key) };
+      const value = (edits.get(key) ?? source).trim();
+      return { copy, key, value, isEdited: edits.has(key) };
     });
-  const links = read(written.link);
-  const texts = read(written.text);
-  if (!links.length || ![...links, ...texts].some(({ isEdited }) => isEdited)) {
-    return mismatches;
-  }
-  const hasLink = (text) =>
-    links.some(({ value }) => value && toWords(text).includes(toWords(value)));
-  texts.forEach(({ key, value }) => {
-    const address = value.match(LINK_RE)?.[0];
-    if (!address || hasLink(value)) return;
-    mismatches.set(key, links[0].value);
-    links.forEach((link) => mismatches.set(link.key, address));
+  const [linkSection, textSection] = [written.link, written.text].map(
+    ({ id }) => findSection(containers, new Map(), id)?.ref,
+  );
+  const allLinks = read(written.link);
+  read(written.text).forEach((text) => {
+    const links =
+      linkSection === textSection ? allLinks.filter(({ copy }) => copy === text.copy) : allLinks;
+    if (!links.length || ![...links, text].some(({ isEdited }) => isEdited)) return;
+    const address = text.value.match(LINK_RE)?.[0];
+    const isWritten = ({ value }) => value && toWords(text.value).includes(toWords(value));
+    if (!address || links.some(isWritten)) return;
+    mismatches.set(text.key, links[0].value);
+    links.forEach(({ key }) => mismatches.set(key, address));
   });
   return mismatches;
 };

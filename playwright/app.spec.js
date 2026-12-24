@@ -1015,6 +1015,30 @@ test("changing a button's link points to the text with the old link", async ({
   await expect(hint).toHaveCount(0);
 });
 
+test("a duplicated button is compared with the link written below it", async ({ page }) => {
+  await page.goto("preview.html?template=account-billing-update");
+  const buttons = page
+    .frameLocator("#template-frame")
+    .getByRole("link", { name: "Review billing details" });
+  const link = page.getByLabel("Link", { exact: true });
+  const warning = page.getByText("and there it is https://acme.com/billing. Both should match.");
+  await buttons.click();
+  await link.fill("https://acme.com/billing");
+  await expect(warning).toHaveCount(0);
+  await page.getByRole("button", { name: "Duplicate" }).click();
+  await expect(buttons).toHaveCount(2);
+  await link.fill("https://new.example/");
+  await expect(warning).toBeVisible();
+
+  await buttons.first().click();
+  await expect(link).toHaveValue("https://acme.com/billing");
+  await expect(warning).toHaveCount(0);
+  await buttons.last().click();
+  await expect(warning).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(warning).toHaveCount(0);
+});
+
 test("typing in another field does not scroll to a link warning", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await page.goto("preview.html?template=supabase-confirm-signup");
