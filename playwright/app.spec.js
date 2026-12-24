@@ -199,6 +199,34 @@ test("dark mode stays on after an edit, before the images load again", async ({ 
   expect(state).not.toBe("complete");
 });
 
+test("dark mode never shows a light email after an edit", async ({ page, context }) => {
+  await page.goto("preview.html?template=back-in-stock");
+  const frame = page.locator("#template-frame");
+  const body = page.frameLocator("#template-frame").locator("body");
+  await expect(frame).toHaveCSS("background-color", "rgb(240, 253, 244)");
+  await selectOption(page, "#dark-menu-button", '[data-dark-mode="full"]');
+  await expect(frame).toHaveCSS("background-color", "rgb(26, 15, 23)");
+  await page.locator("#element-fields textarea").first().fill("Edited");
+  await expect(body).toContainText("Edited");
+  await expect(body).toHaveAttribute("data-dark-sim-original", /./);
+  await expect(body).toHaveCSS("opacity", "1");
+
+  // What the browser can paint before the page makes the new email dark.
+  const unscripted = await context.newPage();
+  await unscripted.setContent(await frame.getAttribute("srcdoc"));
+  const early = unscripted.locator("body");
+  await expect(early).toContainText("Edited");
+  await expect(early).toHaveCSS("opacity", "0");
+  await expect(early).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await unscripted.close();
+  expect(await readDownload(page)).not.toContain("data-dark-sim");
+
+  await selectOption(page, "#dark-menu-button", '[data-dark-mode="none"]');
+  await expect(frame).toHaveCSS("background-color", "rgb(240, 253, 244)");
+  await expect(frame).toHaveAttribute("srcdoc", /Edited/);
+  await expect(body).toHaveCSS("opacity", "1");
+});
+
 test("clicking a button edits it in the email, for Outlook and in the plain text", async ({
   page,
   context,

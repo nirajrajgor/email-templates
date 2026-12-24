@@ -214,12 +214,15 @@ test("a border follows the background only when it had the same color", () => {
 });
 
 test("the inbox preview can be edited without losing its padding", () => {
-  for (const [file, html] of emails) {
+  // The site's build parses each template and writes it again, which turns the
+  // padding's entities into characters.
+  const built = emails.map(([file, html]) => [`built ${file}`, load(html).html()]);
+  for (const [file, html] of [...emails, ...built]) {
     const field = describeInboxPreview(parseEmail(html));
     assert.ok(field.source, file);
     assert.doesNotMatch(field.source, /[\u200c\u00a0\n]/, file);
     const edited = applyEdits(html, new Map([[field.key, "New line"]]));
-    const count = (text) => text.split("&zwnj;").length;
+    const count = (text) => decodeEntities(text).split("\u200c").length;
     assert.equal(count(edited), count(html), file);
     assert.equal(describeInboxPreview(parseEmail(edited)).source, "New line", file);
   }
