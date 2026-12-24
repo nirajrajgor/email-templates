@@ -940,22 +940,6 @@ test("on a phone the panel stays closed until something is edited", async ({
   await expect(text).toBeInViewport({ ratio: 1 });
 });
 
-test("the panel says when an edit is not in the plain text", async ({
-  page,
-  context,
-}) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("preview.html?template=password-reset");
-  const email = page.frameLocator("#template-frame");
-  await email.getByText("Reset My Password").click();
-  await page.getByLabel("Text", { exact: true }).fill("Choose a password");
-  await expect(page.getByText("Plain text not updated.")).toBeVisible();
-
-  await page.locator("#copy-menu-button").click();
-  await page.locator("#copy-text-menu-item").click();
-  await expect(page.getByText("The copied text is missing 1 change.")).toBeVisible();
-});
-
 test("changing a button's link points to the text with the old link", async ({
   page,
 }) => {
@@ -1061,10 +1045,10 @@ test("copying reports a template that failed to load", async ({ page, context })
   await expect(button).toHaveText("Copy failed");
   await expect(button).toBeEnabled();
 
-  // The plain text is a separate file, so it still copies.
+  // The plain text is built from the same file.
   await button.click();
   await page.locator("#copy-text-menu-item").click();
-  await expect(button).toHaveText("Text copied");
+  await expect(button).toHaveText("Copy failed");
 });
 
 test("mobile, stripped-CSS, and dark preview modes remain usable", async ({

@@ -3,17 +3,30 @@ import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { isHidden, parseEmail, readText } from "../email-edits.js";
+import {
+  buildEmail,
+  duplicateSection,
+  findSection,
+  findSections,
+  moveSection,
+  removeSection,
+} from "../email-sections.js";
 import { emailToText } from "../email-to-text.js";
 
 const TEMPLATES = new URL("../templates/", import.meta.url);
 const files = (await readdir(TEMPLATES)).filter((file) => file.endsWith(".html"));
+const read = (id) => readFile(new URL(id, TEMPLATES), "utf8");
 const squash = (text) => text.replace(/[^\p{L}\p{N}$%{}]+/gu, " ").trim();
-// The avatars beside "Maya Chen" and "Daniel Okafor".
-const LEFT_OUT = ["MC", "DO"];
+// Avatars beside a name, and the color key of a chart.
+const LEFT_OUT = ["MC", "DO", "This week", "Last week"];
+
+const inBody = (html) => emailToText(`<body>${html}</body>`);
+const inRow = (...cells) =>
+  inBody(`<table><tr>${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr></table>`);
 
 test("the plain text has every text and placeholder that an email shows", async () => {
   for (const file of files) {
-    const html = await readFile(new URL(file, TEMPLATES), "utf8");
+    const html = await read(file);
     const doc = parseEmail(html);
     const isShown = (node) =>
       !node || (!isHidden(doc, node) && isShown(doc.nodes[node.parent]));
@@ -26,6 +39,79 @@ test("the plain text has every text and placeholder that an email shows", async 
     for (const [placeholder] of html.matchAll(/\{\{[^}\n]+\}\}|\$\{[^}\n]+\}/g)) {
       assert.ok(text.includes(placeholder), `${placeholder} in ${file}`);
     }
-    assert.doesNotMatch(text, /undefined|<\w|&\w+;|\n{3}/, file);
+    assert.doesNotMatch(text, /undefined|<\w|&\w+;| {2}|\n{3}/, file);
   }
+});
+
+test("edits, moves, duplicates and removals reach the plain text", async () => {
+  const html = await read("weekly-report.html");
+  const doc = parseEmail(html);
+  const containers = findSections(doc);
+  const { id } = doc.nodes.find((node) =>
+    node.texts.some((range) => readText(doc, range) === "Top pages"),
+  );
+  const section = findSection(containers, new Map(), id);
+  const edits = new Map([[`${id}:text0`, "Popular"], [`${id}~1:text0`, "Slow"]]);
+  const textOf = (layout) => emailToText(buildEmail(html, edits, layout));
+  assert.match(textOf(duplicateSection(new Map(), section, 1)), /Popular\n[\s\S]*Slow\n[\s\S]*To do/);
+  assert.match(textOf(moveSection(new Map(), section, 1)), /To do[\s\S]*Popular\n/);
+  assert.doesNotMatch(textOf(removeSection(new Map(), section)), /Popular|\/pricing/);
+});
+
+test("the inbox preview comes first, and other hidden parts are left out", () => {
+  assert.equal(
+    inBody(
+      `<div style="display: none">Preview&zwnj;&nbsp;</div><h1>Hi</h1>
+      <!--[if mso]><p>Outlook</p><![endif]--><p aria-hidden="true">Key</p>
+      <div style="display: none">More</div>`,
+    ),
+    "Preview\n\nHi\n",
+  );
+});
+
+test("a link is on its own lines, or stays in its sentence", () => {
+  assert.equal(inBody(`<p><a href="https://a.co/x?a=1&amp;b=2">Go</a></p>`), "Go:\nhttps://a.co/x?a=1&b=2\n");
+  assert.equal(inBody(`<p><a href="#">Go</a></p>`), "Go:\n[add link]\n");
+  assert.equal(
+    inBody(`<p>Need help? <a href="https://a.co">Ask us</a>.</p>`),
+    "Need help? Ask us (https://a.co).\n",
+  );
+  assert.equal(inBody(`<p>Write to <a href="mailto:a@a.co">a@a.co</a></p>`), "Write to a@a.co\n");
+  assert.equal(
+    inBody(`<p><a href="#">Terms</a> | <a href="{{ .URL }}">Privacy</a></p>`),
+    "Terms: [add link]\nPrivacy: {{ .URL }}\n",
+  );
+  assert.equal(inBody(`<a href="#"><img src="x" alt="Twitter icon"></a>`), "Twitter:\n[add link]\n");
+});
+
+test("cells beside each other read as one line or one group", () => {
+  assert.equal(inRow("Total", "$9.00"), "Total: $9.00\n");
+  assert.equal(inRow("Pro", "<p>$48.00</p><p>per month</p>"), "Pro: $48.00 per month\n");
+  assert.equal(inRow("Plan", "Seats", "Price"), "Plan | Seats | Price\n");
+  assert.equal(
+    inRow("<p>Signups</p><p>312</p><p>Up from 289</p>", "<p>Refunds</p><p>4</p>"),
+    "Signups: 312, Up from 289\nRefunds: 4\n",
+  );
+  assert.equal(inRow("<p>12</p><p>projects</p>", "<p>4</p><p>members</p>"), "12 projects\n4 members\n");
+  assert.equal(inRow("<p>Mug</p><p>Black</p>", "$18.00"), "Mug\nBlack\n$18.00\n");
+  assert.equal(inRow("1", "Open the app"), "1. Open the app\n");
+  assert.equal(inRow("MC", "<p>Maya Chen</p><p>Host</p>"), "Maya Chen\nHost\n");
+  assert.equal(
+    inRow("<p>Dec</p><p>10</p>", "<h1>Three emails</h1><p>11:00 AM</p>"),
+    "Dec 10\n\nThree emails\n\n11:00 AM\n",
+  );
+});
+
+test("a bar of a chart is read by its label", () => {
+  const bar = (value, day, last) =>
+    `<p>${value}</p><div role="img" aria-label="last week ${last}">&nbsp;</div><p>${day}</p>`;
+  assert.equal(
+    inRow(bar("1,180", "Mon", "1,090"), bar("820", "Sat", "700")),
+    "Mon: 1,180, last week 1,090\nSat: 820, last week 700\n",
+  );
+});
+
+test("the price to pay comes before the old one", () => {
+  assert.equal(inBody("<p><s>$32</s> $25</p>"), "$25 (was $32)\n");
+  assert.equal(inBody("<p><s>$32</s></p>"), "$32\n");
 });

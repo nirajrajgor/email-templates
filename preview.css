@@ -267,8 +267,7 @@ body {
   overflow-wrap: anywhere;
 }
 
-.element-hint,
-.copy-note {
+.element-hint {
   color: #475467;
   font-size: 13px;
   line-height: 1.45;

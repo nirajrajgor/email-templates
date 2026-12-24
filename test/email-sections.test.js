@@ -18,7 +18,6 @@ import {
   moveSection,
   removeSection,
 } from "../email-sections.js";
-import { buildPlainText, mapPlainText } from "../plain-text-sections.js";
 
 const TEMPLATES = new URL("../templates/", import.meta.url);
 const files = (await readdir(TEMPLATES)).filter((file) => file.endsWith(".html"));
@@ -31,7 +30,6 @@ const emails = await Promise.all(
       file,
       html,
       doc,
-      plain: await read(file.replace(/html$/, "txt")),
       containers: findSections(doc),
     };
   }),
@@ -305,238 +303,8 @@ test("an Outlook button keeps its own copy in a duplicate", async () => {
   assert.match(copies[1], /Second/);
 });
 
-test("without section changes the plain text is the file with its edits", () => {
-  for (const { file, html, plain } of emails) {
-    assert.equal(buildPlainText(plain, html, NO_EDITS, ORIGINAL).text, plain, file);
-  }
-});
-
-const squash = (text) => text.replace(/\s+/g, " ").trim();
-
-test("each paragraph of the plain text belongs to one section", () => {
-  for (const { file, doc, plain, containers } of emails) {
-    const { from, parts } = mapPlainText(plain, doc, containers);
-    const texts = [...parts.values()]
-      .filter(({ start }) => start !== null)
-      .map(({ start, end }) => plain.slice(start, end));
-    assert.equal(squash(texts.join(" ")), squash(plain.slice(from)), file);
-  }
-});
-
-test("section changes reach the plain text of every template", () => {
-  for (const { file, html, doc, plain, containers } of emails) {
-    const { from, parts } = mapPlainText(plain, doc, containers);
-    for (const section of sectionsOf(containers)) {
-      const { first } = section.container.items[section.index];
-      const part = parts.get(first);
-      const { remove, duplicate, up } = actionsOf(section);
-      const key = `section:${first}`;
-      for (const [layout, missedKey] of [[remove, key], [duplicate, `${key}~1`]]) {
-        if (!layout) continue;
-        const { missed } = buildPlainText(plain, html, NO_EDITS, layout);
-        assert.equal(missed.has(missedKey), part.isShared, `${missedKey} in ${file}`);
-      }
-      if (part.isShared || part.start === null) continue;
-      // Without this section, another one shows its link instead.
-      if ([...parts.values()].some(({ linkFrom }) => linkFrom === first)) continue;
-
-      const own = plain.slice(part.start, part.end);
-      const without = squash(plain.slice(from, part.start) + plain.slice(part.end));
-      const preview = squash(plain.slice(0, from));
-      const textOf = (layout) =>
-        squash(buildPlainText(plain, html, NO_EDITS, layout).text);
-      if (remove) assert.equal(textOf(remove), squash(`${preview} ${without}`), file);
-      assert.equal(
-        textOf(duplicate),
-        squash(`${plain.slice(0, part.end)} ${own} ${plain.slice(part.end)}`),
-        file,
-      );
-      if (up) {
-        const sort = (text) => squash(text).split(" ").sort();
-        assert.deepEqual(sort(textOf(up)), sort(plain), file);
-      }
-    }
-  }
-});
-
-test("the plain text follows moves, duplicates and their edits", () => {
-  const plain = "One\n\nTwo\n\nThree:\n[add URL]\n";
-  const two = idOf("Two");
-  const section = at(ORIGINAL, two);
-  const edits = new Map([[`${two}~1:text0`, "Again"]]);
-  let layout = duplicateSection(ORIGINAL, section, 1);
-  layout = moveSection(layout, at(layout, idOf("Three")), -1);
-  assert.deepEqual(buildPlainText(plain, SMALL, edits, layout), {
-    text: "One\n\nTwo\n\nThree:\n[add URL]\n\nAgain\n",
-    missed: new Set(),
-    missedCount: 0,
-  });
-});
-
-test("a removed section stays in the plain text when its lines are shared", () => {
-  const html = `<body><h1>Your visit</h1><p>Main street office</p><p>Bye now</p></body>`;
-  const plain = "Your visit\nMain street office\n\nBye now\n";
-  const containers = findSections(parseEmail(html));
-  const [, place] = sectionsOf(containers);
-  const { text, missed } = buildPlainText(plain, html, NO_EDITS, removeSection(ORIGINAL, place));
-  assert.equal(text, plain);
-  assert.deepEqual([...missed], [`section:${place.ref}`]);
-});
-
-const findEmail = (id) => emails.find(({ file }) => file === `${id}.html`);
-const findByHtml = ({ doc, containers }, text, layout) =>
-  sectionsOf(containers, layout).find(({ container, index }) => {
-    const { start, end } = container.items[index];
-    return doc.html.slice(start, end).includes(text);
-  });
-
-test("the plain text keeps a link that another section still shows", () => {
-  const LINK_RE = /\{\{[^}\n]+\}\}|\$\{[^}\n]+\}/g;
-  for (const { file, html, doc, plain, containers } of emails) {
-    const sections = sectionsOf(containers);
-    const valuesOf = ({ ref }) => {
-      const { first, last } = findSection(containers, ORIGINAL, ref).container.items.find(
-        (item) => item.first === Number(ref),
-      );
-      return doc.nodes
-        .slice(first, last + 1)
-        .flatMap((node) => node.texts.map((range) => readText(doc, range)))
-        .join(" ")
-        .match(LINK_RE) ?? [];
-    };
-    for (const section of sections) {
-      const layout = removeSection(ORIGINAL, section);
-      if (!layout) continue;
-      const { text, missed } = buildPlainText(plain, html, NO_EDITS, layout);
-      const lost = sections
-        .filter((other) => other !== section)
-        .flatMap(valuesOf)
-        .filter((value) => plain.includes(value) && !text.includes(value));
-      if (lost.length) assert.ok(missed.size, `${lost} in ${file}`);
-    }
-  }
-});
-
-test("the plain text has a link only while the email shows it", () => {
-  const BUTTON_URL = "https://new.example/button";
-  const LINK_URL = "https://new.example/link";
-  const countOf = (text, link) => text.split(link).length - 1;
-  let count = 0;
-  for (const { file, html, doc, plain, containers } of emails) {
-    const { parts } = mapPlainText(plain, doc, containers);
-    for (const { first, last, linkFrom } of parts.values()) {
-      if (linkFrom === undefined) continue;
-      count += 1;
-      const button = parts.get(linkFrom);
-      const plainLink = plain.slice(button.start, button.end).split("\n").at(-1);
-      const anchor = doc.nodes
-        .slice(button.first, button.last + 1)
-        .find(({ tag }) => tag === "a");
-      const node = doc.nodes
-        .slice(first, last + 1)
-        .findLast(({ texts }) => texts.length);
-      const link = readText(doc, node.texts[0]);
-      const at = (layout, id) => findSection(containers, layout, id);
-      const remove = (id) => (layout) => removeSection(layout, at(layout, id));
-      const removed = {
-        button: remove(linkFrom),
-        link: remove(first),
-        both: (layout) => remove(first)(remove(linkFrom)(layout)),
-      };
-      const before = [
-        ORIGINAL,
-        moveSection(ORIGINAL, at(ORIGINAL, first), -1),
-        moveSection(ORIGINAL, at(ORIGINAL, linkFrom), 1),
-      ];
-      for (const layout of before) {
-        for (const [name, apply] of Object.entries(removed)) {
-          for (const isEdited of [false, true]) {
-            const edits = new Map(
-              isEdited
-                ? [
-                    ...(anchor ? [[`${anchor.id}:href`, BUTTON_URL]] : []),
-                    [`${node.id}:text0`, LINK_URL],
-                  ]
-                : [],
-            );
-            const { text, missed } = buildPlainText(plain, html, edits, apply(layout));
-            const label = `${name} removed, ${isEdited ? "" : "not "}edited, in ${file}`;
-            const buttonLink = isEdited && anchor ? BUTTON_URL : plainLink;
-            const shownLink = isEdited ? LINK_URL : link;
-            // Another button can have the same link.
-            const own = (value) =>
-              countOf(text, value) -
-              countOf(plain.slice(0, button.start) + plain.slice(button.end), value);
-            if (name === "link") {
-              assert.equal(own(buttonLink), 1, label);
-              if (isEdited) assert.equal(own(LINK_URL), 0, label);
-            } else {
-              assert.equal(own(shownLink), name === "button" ? 1 : 0, label);
-              if (buttonLink !== shownLink) assert.equal(own(buttonLink), 0, label);
-              assert.equal(missed.size, 0, label);
-            }
-          }
-        }
-      }
-    }
-  }
-  assert.equal(count, 14);
-});
-
-test("a link that is copied out of a button is not edited with it in the plain text", () => {
-  const { html, plain, doc, containers } = findEmail("better-auth-magic-link");
-  const section = findByHtml({ doc, containers }, "Or copy and paste");
-  const node = doc.nodes.findLast(
-    ({ texts }) => texts.length === 1 && readText(doc, texts[0]) === "${url}",
-  );
-  const key = `${node.id}:text0`;
-  const edits = new Map([[key, "https://new.example/"]]);
-  const { text, missed } = buildPlainText(plain, html, edits, ORIGINAL);
-  assert.equal(text, plain);
-  assert.deepEqual([...missed], [key]);
-  const layout = duplicateSection(ORIGINAL, section, 1);
-  const button = findByHtml({ doc, containers }, "Sign in\n");
-  const copied = buildPlainText(
-    plain,
-    html,
-    new Map([[`${node.id}~1:text0`, "https://new.example/"]]),
-    removeSection(layout, findSection(containers, layout, button.ref)),
-  );
-  assert.ok(copied.text.includes("browser:\n${url}"));
-  assert.ok(copied.text.includes("browser:\nhttps://new.example/"));
-  assert.equal(copied.missed.size, 0);
-});
-
-test("a move that the plain text misses is reported for both sections", () => {
-  const email = findEmail("better-auth-magic-link");
-  const button = findByHtml(email, "Sign in\n");
-  const fallback = findByHtml(email, "Or copy and paste");
-  for (const layout of [
-    moveSection(ORIGINAL, fallback, -1),
-    moveSection(ORIGINAL, button, 1),
-  ]) {
-    const { missed, missedCount } = buildPlainText(email.plain, email.html, NO_EDITS, layout);
-    assert.deepEqual(
-      [...missed].sort(),
-      [`section:${button.ref}`, `section:${fallback.ref}`].sort(),
-    );
-    assert.equal(missedCount, 1);
-  }
-});
-
-test("an edit in a duplicate that the plain text misses is counted", () => {
-  const two = idOf("Two");
-  const edits = new Map([[`${two}~1:text0`, "New"]]);
-  const layout = duplicateSection(ORIGINAL, at(ORIGINAL, two), 1);
-  const plain = "One\n\nTwo words and more\n\nThree\n";
-  const { missed, missedCount } = buildPlainText(plain, SMALL, edits, layout);
-  assert.equal(missed.size, 1);
-  assert.equal(missedCount, 1);
-});
-
 test("a button and the text with its link are compared once one is edited", () => {
-  const email = findEmail("supabase-confirm-signup");
-  const { doc, containers } = email;
+  const { doc, containers } = emails.find(({ file }) => file === "supabase-confirm-signup.html");
   const written = findWrittenLink(doc);
   const [link, text] = [written.link, written.text].map(({ id, property }) => `${id}:${property}`);
   const find = (edits, layout = ORIGINAL) =>
@@ -560,30 +328,6 @@ test("a button and the text with its link are compared once one is edited", () =
     const layout = removeSection(ORIGINAL, findSection(containers, ORIGINAL, id));
     assert.deepEqual(find([[link, url], [text, "https://other.example"]], layout), {});
   }
-});
-
-test("a title or image line leaves the plain text with its own section", () => {
-  for (const [id, section, gone, left] of [
-    ["gift-decor", 'alt="Mighty Happy Mug"', "Featured: Mighty Happy Mug", "Mighty gifts for"],
-    ["gift-decor", "Mighty gifts for your loved one", "Mighty gifts for", "Featured: Mighty"],
-    ["product-review", "Running Shoes", "Your purchase", "how was your purchase?"],
-  ]) {
-    const email = findEmail(id);
-    const layout = removeSection(ORIGINAL, findByHtml(email, section));
-    const { text, missed } = buildPlainText(email.plain, email.html, NO_EDITS, layout);
-    assert.ok(!text.includes(gone), gone);
-    assert.ok(text.includes(left), left);
-    assert.equal(missed.size, 0);
-  }
-});
-
-test("the edits of a removed section are not reported as missing", () => {
-  const two = idOf("Two");
-  const edits = new Map([[`${two}:text0`, "New"]]);
-  const plain = "One\n\nOther words\n\nThree\n";
-  assert.equal(buildPlainText(plain, SMALL, edits, ORIGINAL).missed.size, 1);
-  const layout = removeSection(ORIGINAL, at(ORIGINAL, two));
-  assert.equal(buildPlainText(plain, SMALL, edits, layout).missed.has(`${two}:text0`), false);
 });
 
 test("an email in its original order is built as before", () => {

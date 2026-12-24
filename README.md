@@ -27,7 +27,7 @@ Browse templates for transactional, ecommerce, authentication, and marketing ema
 
 Open a template preview. The main heading is selected first. Click anything else in the email to select it. With a keyboard, press Tab to move through the email, Enter to edit an element, and Escape to go back to it. The panel shows what you can change for that element: its text, link, colors or image. Set the brand color once to recolor the whole email. Inbox preview is the hidden line that an inbox shows after the subject. An element you color yourself keeps its own color. You can also move, duplicate or remove the section around it, which has a dashed outline. Undo, or Ctrl+Z (Cmd+Z on a Mac), takes back your last change, and you can press it again for the ones before. Reset next to a field returns that field to the original, and Reset all does so for the whole email. You can undo a reset too.
 
-When you are finished, download or copy the HTML at the bottom of the panel. You can copy the plain text there too. Edits are not saved, so export before you leave the page.
+When you are finished, download or copy the HTML at the bottom of the panel. You can copy the plain text there too. It is built from the email, so it includes your edits. Edits are not saved, so export before you leave the page.
 
 ## Available Templates
 

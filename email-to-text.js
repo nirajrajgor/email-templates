@@ -2,7 +2,10 @@
 //
 // The email becomes blocks, which a blank line separates. A block has lines, and
 // - isLink: only a link, with its label and address on lines of their own
-// - isRow: label and value pairs, which follow each other without a blank line
+// - isRow: lines of a table or list, which follow each other without a blank line
+// - isTitle: a heading
+//
+// The rules are about how emails are built, never about one template.
 
 import {
   decodeEntities,
@@ -29,17 +32,38 @@ const MARKER_RE = /^(?:[•✓✔–-]|\d\.?)$/;
 // An avatar without a picture, such as "MC" beside "Maya Chen".
 const isInitials = (mark, name) =>
   /^\p{Lu}{1,2}$/u.test(mark) &&
-  name.split(" ").map(([letter]) => letter).join("").startsWith(mark);
+  name
+    .split(" ")
+    .map(([letter]) => letter)
+    .join("")
+    .startsWith(mark);
 
 const joinFacts = (facts) =>
-  facts.reduce((all, fact) => `${all}${/[:!?,]$/.test(all) ? "" : ","} ${fact}`);
+  facts.reduce((all, fact) => {
+    // "St." is not the end of a sentence.
+    const isEnded = /[:!?,]$|\p{L}{3}\.$/u.test(all);
+    return `${all}${isEnded ? "" : ","} ${fact}`;
+  });
 
-// "Signups: 312", but "$48.00 per month", "Free shipping" and "Nov 12".
-const VALUE_RE = /^(?:[~#<>+−-]?[$€£]?\d|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)$)/i;
-const toFact = ([first, second, ...rest]) => {
+const NUMBER_RE = /^[~<>+−-]?[$€£]?\d[\d.,]*[%+km]?$/i;
+const MONTH_RE = /^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)$/i;
+const startsWithNumber = (text) => /^[^\p{L}]?[$€£]?\d/u.test(text);
+const startsLowercase = (text) => /^\p{Ll}+(?:\s|$)/u.test(text);
+
+// Writes a few short lines as one: "Signups: 312, up from 289". The label can
+// also come last, as below a bar of a chart: "Mon: 1,180".
+const toFact = (lines) => {
+  const [first, second, ...rest] = lines;
   if (!second) return first;
-  const isPhrase = VALUE_RE.test(first) || /^\p{Ll}+(?:\s|$)/u.test(second) || /[:.!?,]$/.test(first);
-  return joinFacts([`${first}${isPhrase ? "" : ":"} ${second}`, ...rest]);
+  if (NUMBER_RE.test(first) && !startsLowercase(lines.at(-1))) {
+    return `${lines.at(-1)}: ${joinFacts(lines.slice(0, -1))}`;
+  }
+  // "$48.00 per month", "Free shipping", "Nov 12" and "#1 Rated".
+  const isPhrase =
+    startsLowercase(second) || MONTH_RE.test(first) || /^\S*\d\S*$/.test(first);
+  if (isPhrase) return joinFacts([`${first} ${second}`, ...rest]);
+  if (startsWithNumber(first) || /[:.!?,]$/.test(first)) return joinFacts(lines);
+  return joinFacts([`${first}: ${second}`, ...rest]);
 };
 
 // The price to pay comes before the one that is crossed out.
@@ -49,7 +73,8 @@ const orderPrices = (line) =>
 const mergeRows = (blocks) =>
   blocks.reduce((merged, block) => {
     const last = merged.at(-1);
-    if (last?.isRow && block.isRow && !last.isDone && !block.isDone) last.lines.push(...block.lines);
+    const isSameTable = !last?.isDone && !block.isDone;
+    if (last?.isRow && block.isRow && isSameTable) last.lines.push(...block.lines);
     else merged.push({ ...block, lines: [...block.lines] });
     return merged;
   }, []);
@@ -114,13 +139,22 @@ const joinCells = (cells) => {
   const withLinks = cells.filter((cell) => cell.some(({ isLink }) => isLink));
   // Products beside each other, each with its own link.
   if (withLinks.length > 1) return cells.map(toCard);
+  // A title keeps its own line beside a date or an icon.
+  if (others.some((cell) => cell[0].isTitle)) {
+    return cells.flatMap((cell, index) =>
+      cell[0].isTitle ? cell : [{ lines: [toFact(lines[index])] }],
+    );
+  }
   if (lines.filter((cell) => cell.length > 1).length > 1) {
     return [{ isRow: true, lines: lines.map(toFact) }];
   }
   // A product, with its name and details in one cell and its price in another.
   if (lines[0].length > 1 || withLinks.length) return [toCard(blocks)];
   if (lines.length > 2) return [{ isRow: true, lines: [lines.flat().join(" | ")] }];
-  return [{ isRow: true, lines: [toFact([lines[0][0], (VALUE_RE.test(lines[1][0]) ? toFact : joinFacts)(lines[1])])] }];
+  const [[label], value] = lines;
+  const text = startsWithNumber(value[0]) ? toFact(value) : joinFacts(value);
+  const isLabel = !startsWithNumber(label) && !/[:.!?,]$/.test(label);
+  return [{ isRow: true, lines: [isLabel ? `${label}: ${text}` : joinFacts([label, text])] }];
 };
 
 export const emailToText = (html) => {
@@ -137,23 +171,29 @@ export const emailToText = (html) => {
     isGlued: /[^\s>]<[^>]*>$/.test(html.slice(0, range.start)),
   });
 
+  const isLeftOut = (node) =>
+    isHidden(doc, node) || attribute(node, "aria-hidden") === "true";
+
   const readLink = (node) => {
     const inside = nodes.slice(node.id, node.last + 1);
     const texts = inside.flatMap((item) => item.texts.map((range) => readText(doc, range)));
     const alts = inside.filter(({ tag }) => tag === "img").map((item) => attribute(item, "alt"));
-    const label = (texts.length ? texts : alts.map((alt) => alt.replace(/ (?:icon|logo)$/i, "")))
+    const names = alts.map((alt) => alt.replace(/ (?:icon|logo)$/i, ""));
+    const label = (texts.length ? texts : names)
       .filter(hasWords)
       .join(", ")
       .replace(/\s+/g, " ")
       .replace(/[\s.:!→]+$/, "");
     const href = attribute(node, "href");
-    const address = !href || href === "#" ? NO_ADDRESS : href.replace(/^(?:mailto|tel):(?!\?)/, "");
-    return { label, address };
+    return {
+      label,
+      address: !href || href === "#" ? NO_ADDRESS : href.replace(/^(?:mailto|tel):(?!\?)/, ""),
+    };
   };
 
-  // One paragraph. A link has a place of its own when there is only separators
+  // One paragraph. A link has a place of its own when there are only separators
   // around it, and stays in the sentence otherwise.
-  const toBlocks = (tokens) => {
+  const toBlocks = (tokens, tag) => {
     const lines = [[]];
     tokens.forEach((token) => {
       if (token.isBreak) lines.push([]);
@@ -181,7 +221,7 @@ export const emailToText = (html) => {
         .replace(/\s+/g, " ")
         .trim();
       if (!hasWords(written) && !MARKER_RE.test(written)) return;
-      if (isNew) blocks.push({ lines: [] });
+      if (isNew) blocks.push({ isTitle: tag === "h1" || tag === "h2", lines: [] });
       blocks.at(-1).lines.push(written);
       isNew = false;
     });
@@ -206,23 +246,30 @@ export const emailToText = (html) => {
   };
   const partsOf = (node) =>
     [...node.texts, ...childrenOf(node)]
-      .filter((part) => !part.tag || !isHidden(doc, part))
+      .filter((part) => !part.tag || !isLeftOut(part))
       .sort((a, b) => a.start - b.start);
   const readParts = (node) =>
-    partsOf(node).flatMap((part) =>
-      part.tag ? readInline(part) : [readToken(part)],
-    );
+    partsOf(node).flatMap((part) => (part.tag ? readInline(part) : [readToken(part)]));
 
   const isShort = ({ lines, isRow, isLink }) =>
     !isRow && !isLink && lines.every((line) => line.length <= MAX_FACT && !/[.!?]$/.test(line));
 
+  const isInline = (part) =>
+    !part.tag ||
+    part.tag === "a" ||
+    nodes.slice(part.id, part.last + 1).every(({ tag }) => INLINE_TAGS.has(tag));
+
   const readBlock = (node) => {
+    // What a drawing says to a screen reader, such as a bar of a chart.
+    if (attribute(node, "role") === "img") {
+      return [{ lines: [attribute(node, "aria-label")] }];
+    }
     const blocks = [];
     let tokens = [];
     let side = [];
     let previous = null;
     const endLine = () => {
-      blocks.push(...toBlocks(tokens));
+      blocks.push(...toBlocks(tokens, node.tag));
       tokens = [];
     };
     const endSide = () => {
@@ -230,9 +277,7 @@ export const emailToText = (html) => {
       side = [];
     };
     partsOf(node).forEach((part) => {
-      const isInline = !part.tag || (INLINE_TAGS.has(part.tag) &&
-        !nodes.slice(part.id + 1, part.last + 1).some(({ tag }) => !INLINE_TAGS.has(tag) && part.tag !== "a"));
-      if (isInline) {
+      if (isInline(part)) {
         endSide();
         tokens.push(...(part.tag ? readInline(part) : [readToken(part)]));
         return;
@@ -246,7 +291,10 @@ export const emailToText = (html) => {
       }
       endSide();
       const last = blocks.at(-1);
-      if (part.tag === "li") inner[0] = { ...inner[0], isRow: true, lines: inner[0].lines.map((line, index) => (index ? line : `- ${line}`)) };
+      if (part.tag === "li") {
+        const [line, ...lines] = inner[0].lines;
+        inner[0] = { isRow: true, lines: [`- ${line}`, ...lines] };
+      }
       // A few short paragraphs, such as a name, a price and a note.
       const isFollowUp = part.tag === "p" && previous === "p";
       if (isFollowUp && inner.length === 1 && isShort(last) && isShort(inner[0])) {
@@ -257,12 +305,15 @@ export const emailToText = (html) => {
     endLine();
     endSide();
     blocks.forEach((block) => {
-      if (block.lines.length === 1 && /^[^:.!?]{1,30}: \S/.test(block.lines[0]) && !block.isLink) block.isRow = true;
+      const isPair = block.lines.length === 1 && /^[^:.!?]{1,30}: \S/.test(block.lines[0]);
+      if (isPair) block.isRow = true;
     });
     const merged = mergeRows(blocks);
     // The rows of one table do not run on into the next.
     if (/^(?:table|ul|ol)$/.test(node.tag)) {
-      merged.forEach((block) => { block.isDone ||= block.lines.length > 1; });
+      merged.forEach((block) => {
+        block.isDone ||= block.lines.length > 1;
+      });
     }
     return merged;
   };

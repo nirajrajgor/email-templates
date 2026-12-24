@@ -117,13 +117,12 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   let selected = null;
   let section = null;
   // What was just done to a section, until something else is selected.
-  let sectionChange = {};
+  let sectionMessage = "";
   let needsReveal = false;
   // The element that has the keyboard focus in the email, or had it last.
   let focusedRef = null;
   // Where Enter or Space went down in the email. A release alone opens nothing.
   let pressed = null;
-  let missed = new Set();
   let inboxPreviewKey = null;
   const controls = new Map();
 
@@ -168,10 +167,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
       arrangement.layout,
       edits,
     );
-    controls.forEach(({ note, noteText, reset, warning }, key) => {
-      const lines = [noteText, missed.has(key) ? "Plain text not updated." : ""];
-      note.textContent = lines.filter(Boolean).join(" ");
-      note.hidden = !note.textContent;
+    controls.forEach(({ reset, warning }, key) => {
       reset.hidden = !edits.has(key);
       if (!warning) return;
       const message = getWarning(key, mismatches);
@@ -191,8 +187,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     sectionButtons.querySelector(`[data-section-action="${action}"]`);
 
   const syncSection = () => {
-    const { message, ref } = sectionChange;
-    sectionControls.hidden = !section && !message;
+    sectionControls.hidden = !section && !sectionMessage;
     sectionLabel.hidden = !section;
     sectionButtons.hidden = !section;
     if (section) {
@@ -208,12 +203,8 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
         actionButton(action).setAttribute("aria-disabled", String(!result)),
       );
     }
-    const isMissed = missed.has(`section:${section?.ref ?? ref}`);
-    const note = [message, isMissed ? "Plain text not updated." : ""]
-      .filter(Boolean)
-      .join(" ");
-    if (sectionNote.textContent !== note) sectionNote.textContent = note;
-    sectionNote.hidden = !note;
+    if (sectionNote.textContent !== sectionMessage) sectionNote.textContent = sectionMessage;
+    sectionNote.hidden = !sectionMessage;
   };
 
   // Where Tab goes on after a section is removed. The line beside it can be
@@ -251,7 +242,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     if (!next) return;
     arrangement.layout = next;
     needsReveal = true;
-    select(nextTarget, { message, ref: section.ref });
+    select(nextTarget, message);
     onChange(before);
     // The buttons are gone, so a keyboard user would lose their place.
     if (action === "remove" && isKeyboard) undoButton.focus();
@@ -333,10 +324,13 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
       wrapper.append(warning);
     }
 
-    const note = document.createElement("p");
-    note.className = "field-note";
-    wrapper.append(note);
-    controls.set(field.key, { note, noteText: field.note, reset, warning });
+    if (field.note) {
+      const note = document.createElement("p");
+      note.className = "field-note";
+      note.textContent = field.note;
+      wrapper.append(note);
+    }
+    controls.set(field.key, { reset, warning });
     return wrapper;
   };
 
@@ -347,12 +341,12 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     emailSettings.hidden = false;
   };
 
-  const select = (ref, change = {}) => {
+  const select = (ref, message = "") => {
     const { layout } = arrangement;
     target = ref !== null && isPresent(containers, layout, ref) ? ref : null;
     selected = target && describeRef(source, containers, target, edits);
     section = target && findSection(containers, layout, target);
-    sectionChange = change;
+    sectionMessage = message;
     controls.forEach((_, key) => {
       if (key !== inboxPreviewKey) controls.delete(key);
     });
@@ -475,11 +469,6 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
       containers = findSections(source);
       writtenLink = findWrittenLink(source);
       refresh();
-    },
-    setMissed: (keys) => {
-      missed = keys;
-      syncFields();
-      syncSection();
     },
     // Each render replaces the document in the frame, so this runs every time.
     attach: (doc) => {

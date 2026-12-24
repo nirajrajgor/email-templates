@@ -113,7 +113,7 @@ export const createArrangement = () => ({
   copyCount: 0,
 });
 
-export const contains = ({ first, last }, id) => first <= id && id <= last;
+const contains = ({ first, last }, id) => first <= id && id <= last;
 
 const splitRef = (ref) => {
   const [id, copy = 0] = String(ref).split("~").map(Number);
@@ -126,7 +126,7 @@ export const parseKey = (key) => {
   const [ref, property] = key.split(":");
   return { ...splitRef(ref), ref, property };
 };
-export const toKey = (id, copy, property) => `${joinRef(id, copy)}:${property}`;
+const toKey = (id, copy, property) => `${joinRef(id, copy)}:${property}`;
 
 // The same element in a duplicate of its section.
 export const toCopy = (ref, copy) => joinRef(splitRef(ref).id, copy);
@@ -295,7 +295,7 @@ const itemOf = (containers, id) =>
     .find((item) => !item.container && contains(item, id));
 
 // The edits as one copy sees them: its own, and those outside the section.
-export const viewEdits = (edits, item, copy) => {
+const viewEdits = (edits, item, copy) => {
   const view = new Map();
   edits.forEach((value, key) => {
     const edit = parseKey(key);
@@ -339,7 +339,7 @@ export const describeRef = (doc, containers, ref, edits) => {
 };
 
 // Calls render for each item in its new order, and joins what it returns.
-export const renderLayout = ({ containers, layout, render, join }) => {
+const renderLayout = ({ containers, layout, render, join }) => {
   const renderContainer = (container) =>
     join(
       orderOf(container, layout).map(({ index, copy }) => {
@@ -351,7 +351,7 @@ export const renderLayout = ({ containers, layout, render, join }) => {
 };
 
 // Keeps one result for each copy, since every section of it needs the same one.
-export const createCopyCache = (edits, compute) => {
+const createCopyCache = (edits, compute) => {
   const cache = new Map();
   return (item, copy) => {
     const key = copy ? joinRef(item.first, copy) : "";
@@ -401,40 +401,22 @@ const findMoved = (indexes) => {
   return indexes.filter((index) => !longest.includes(index));
 };
 
-// What differs from the file: { type, ref, item } for each changed section. A
-// move also has the items that it is now on the other side of, as crossed.
-export const listSectionChanges = (containers, layout) =>
+// How many sections were removed, duplicated or moved.
+const countSectionChanges = (containers, layout) =>
   containers
     .filter(({ id }) => layout.has(id))
-    .flatMap((container) => {
-      const { items } = container;
-      const order = orderOf(container, layout).filter((entry) =>
-        isMovable(kindAt(container, entry)),
-      );
+    .reduce((count, container) => {
+      const isSection = ({ index }) => container.items[index].kind === "section";
+      const order = layout.get(container.id).filter((entry) => isMovable(kindAt(container, entry)));
       const kept = order.filter(({ copy }) => !copy).map(({ index }) => index);
-      const change = (type, index, copy = 0) => ({
-        type,
-        ref: joinRef(items[index].first, copy),
-        item: items[index],
-      });
-      return [
-        ...items.flatMap(({ kind }, index) =>
-          kind === "section" && !kept.includes(index) ? [change("remove", index)] : [],
-        ),
-        ...order.filter(({ copy }) => copy).map(({ index, copy }) => change("duplicate", index, copy)),
-        ...findMoved(kept).map((index) => ({
-          ...change("move", index),
-          crossed: kept
-            .filter((other, at) => at < kept.indexOf(index) !== other < index)
-            .filter((other) => other !== index)
-            .map((other) => items[other]),
-        })),
-      ];
-    });
+      const total = originalOrder(container).filter(isSection).length;
+      const left = order.filter((entry) => !entry.copy && isSection(entry)).length;
+      return count + (total - left) + (order.length - kept.length) + findMoved(kept).length;
+    }, 0);
 
 // An edit stays in the list when its section is removed, but is not counted.
 export const countChanges = (containers, layout, edits) =>
-  listSectionChanges(containers, layout).length +
+  countSectionChanges(containers, layout) +
   [...edits.keys()].filter((key) =>
     isPresent(containers, layout, parseKey(key).ref),
   ).length;
