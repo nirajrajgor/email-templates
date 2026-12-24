@@ -110,7 +110,7 @@ test("homepage sections lead to category pages that list their templates", async
   expect([...listed].sort()).toEqual([...catalogFiles].sort());
 
   await expect(
-    page.locator("#collection-grid > article[data-integration-card] h3"),
+    page.locator("#collection-grid > article.integration-card h3"),
   ).toHaveText(["Supabase", "Better Auth"]);
 });
 

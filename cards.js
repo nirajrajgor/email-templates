@@ -16,7 +16,7 @@ const newestFirst = (a, b) => b.lastmod.localeCompare(a.lastmod);
 // A category page lists its newest template first, and templates of one date
 // stay in metadata order. An integration page keeps metadata order throughout,
 // which follows the steps of signing up and managing an account.
-export function templatesIn(metadata, key) {
+function templatesIn(metadata, key) {
   const templates = Object.entries(metadata)
     .map(([file, entry]) => ({ file, ...entry, ...listingOf(file, entry) }))
     .filter(({ collections }) => collections.some((item) => item.key === key));
@@ -28,7 +28,7 @@ export function templatesIn(metadata, key) {
 
 // A homepage section shows the newest templates that list its category first,
 // so no template appears in two sections.
-export const featuredIn = (metadata, key) =>
+const featuredIn = (metadata, key) =>
   templatesIn(metadata, key)
     .filter(({ categories }) => categories[0] === key)
     .slice(0, FEATURED_PER_SECTION);
@@ -53,15 +53,12 @@ const renderCard = ({ template, heading, title, description, alt, tags }) => {
     tabindex="-1"
     aria-hidden="true"
   >
-    <div
-      class="catalog-card-frame relative w-full aspect-square overflow-hidden rounded-lg bg-[#f4f4f4] dark:bg-gray-800 dark:border dark:border-white/[0.1]"
-    >
+    <div class="catalog-card-frame aspect-square overflow-hidden">
       <img
         src="./${escapeHtml(image)}"
         alt="${escapeHtml(alt)}"
         loading="lazy"
-        class="blur-0 rounded-md w-full h-full object-cover object-top"
-        style="color: transparent"
+        class="rounded-md w-full h-full object-cover object-top"
       />
     </div>
   </a>

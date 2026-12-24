@@ -67,7 +67,7 @@ const collectionOption = ({ label, href, count }) =>
   option(
     href,
     label,
-    el("span", "site-search-count", String(count), el("span", "site-search-quiet", " templates")),
+    el("span", "site-search-count", String(count), el("span", "sr-only", " templates")),
   );
 
 const templateOption = ({ name, image, collection, href }) => {
@@ -138,7 +138,7 @@ function render() {
   status.textContent = isMiss
     ? `No templates match “${query}”`
     : query && `${count} template${count === 1 ? "" : "s"}`;
-  status.classList.toggle("site-search-quiet", !isMiss);
+  status.classList.toggle("sr-only", !isMiss);
 
   options = [...list.querySelectorAll('[role="option"]')];
   options.forEach((node, position) => {

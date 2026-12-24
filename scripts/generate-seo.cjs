@@ -39,6 +39,42 @@ function toPlainText($node) {
   return $node.text().replace(/\s+/g, " ").trim();
 }
 
+// Built from the heading, the description and the breadcrumb, which only the
+// collection pages have.
+function buildCollectionJsonLd($, url) {
+  const crumbs = $(".collection-breadcrumb")
+    .find("a, span:not([aria-hidden])")
+    .map((_, crumb) => toPlainText($(crumb)))
+    .get();
+  if (crumbs.length === 0) return null;
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": `${url}#collection`,
+        url,
+        name: toPlainText($("h1")),
+        description: $('meta[name="description"]').attr("content"),
+        isAccessibleForFree: true,
+        inLanguage: "en",
+        breadcrumb: { "@id": `${url}#breadcrumb` },
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${url}#breadcrumb`,
+        itemListElement: crumbs.map((name, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          name,
+          item: index === 0 ? BASE_URL : url,
+        })),
+      },
+    ],
+  };
+}
+
 // Built from the visible FAQ so the markup and the page cannot drift apart.
 function buildFaqJsonLd($) {
   const mainEntity = $("#faq details")
@@ -91,12 +127,14 @@ function injectSeo(htmlPath) {
     $("head").append(`\n    <link rel="canonical" href="${canonicalUrl}" />`);
   }
 
-  const faqJsonLd = noindex ? null : buildFaqJsonLd($);
-  if (faqJsonLd) {
+  const jsonLd = noindex
+    ? []
+    : [buildCollectionJsonLd($, canonicalUrl), buildFaqJsonLd($)].filter(Boolean);
+  jsonLd.forEach((data) => {
     // Escape "<" so answer text can never close the script element.
-    const json = JSON.stringify(faqJsonLd).replace(/</g, "\\u003c");
+    const json = JSON.stringify(data).replace(/</g, "\\u003c");
     $("head").append(`\n    <script type="application/ld+json">${json}</script>`);
-  }
+  });
 
   // X reads the title, description and image from the og: tags.
   if (!noindex && $('meta[name="twitter:card"]').length === 0) {

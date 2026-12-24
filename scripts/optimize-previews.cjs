@@ -17,7 +17,7 @@ const INDEX_HTML = path.join(ROOT, "index.html");
 // The integration cards on the homepage are written by hand.
 const TEMPLATE_METADATA = require("./template-metadata.json");
 const INTEGRATION_CARD_IMAGES =
-  "#collection-grid [data-integration-card] .integration-card-preview img";
+  "#collection-grid .integration-card .integration-card-preview img";
 
 function getCardImageSources() {
   const sources = new Set(

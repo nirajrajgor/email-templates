@@ -21,53 +21,9 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Newsletter HTML email templates" />
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "CollectionPage",
-            "@id": "https://nirajrajgor.github.io/email-templates/newsletter-email-templates.html#collection",
-            "url": "https://nirajrajgor.github.io/email-templates/newsletter-email-templates.html",
-            "name": "Newsletter Email Templates",
-            "description": "Free responsive newsletter email templates in HTML for article digests and product announcements. Set your brand color, then copy or download the HTML.",
-            "isAccessibleForFree": true,
-            "inLanguage": "en",
-            "breadcrumb": {
-              "@id": "https://nirajrajgor.github.io/email-templates/newsletter-email-templates.html#breadcrumb"
-            }
-          },
-          {
-            "@type": "BreadcrumbList",
-            "@id": "https://nirajrajgor.github.io/email-templates/newsletter-email-templates.html#breadcrumb",
-            "itemListElement": [
-              {
-                "@type": "ListItem",
-                "position": 1,
-                "name": "Templates",
-                "item": "https://nirajrajgor.github.io/email-templates/"
-              },
-              {
-                "@type": "ListItem",
-                "position": 2,
-                "name": "Newsletter",
-                "item": "https://nirajrajgor.github.io/email-templates/newsletter-email-templates.html"
-              }
-            ]
-          }
-        ]
-      }
-    </script>
-    <link rel="icon" type="image/svg+xml" href="./logo.svg" />
-    <link rel="stylesheet" href="./style.css" />
-    <link rel="stylesheet" href="./collection.css" />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-      preconnect
-    />
+    <!-- include partials/collection-head.html -->
   </head>
-  <body class="dark:bg-gray-900">
+  <body>
     <!-- include partials/header.html -->
 
     <main class="collection-main">
@@ -77,11 +33,7 @@
         <span>Newsletter</span>
       </nav>
 
-      <section class="collection-header" aria-labelledby="collection-title">
-        <div class="collection-header-copy">
-          <h1 id="collection-title">Newsletter Email Templates</h1>
-        </div>
-      </section>
+      <h1>Newsletter Email Templates</h1>
 
       <section
         class="collection-templates"
@@ -102,96 +54,34 @@
 
         <div class="how-to-questions">
           <details class="how-to-accordion" open>
-            <summary>
-              <span>What should an email newsletter include?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                A short introduction, a few stories or updates, and an
-                unsubscribe link. Give each item a headline, a summary of two or
-                three sentences, and one link to read more.
-              </p>
-            </div>
+            <summary>What should an email newsletter include?</summary>
+            <p class="how-to-answer">
+              A short introduction, a few stories or updates, and an
+              unsubscribe link. Give each item a headline, a summary of two or
+              three sentences, and one link to read more.
+            </p>
           </details>
 
           <details class="how-to-accordion">
-            <summary>
-              <span>How often should I send a newsletter?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Pick a schedule you can keep, weekly or monthly for most teams,
-                and send on the same day each time. A steady schedule matters
-                more than a frequent one.
-              </p>
-            </div>
+            <summary>How often should I send a newsletter?</summary>
+            <p class="how-to-answer">
+              Pick a schedule you can keep, weekly or monthly for most teams,
+              and send on the same day each time. A steady schedule matters
+              more than a frequent one.
+            </p>
           </details>
 
           <details class="how-to-accordion">
-            <summary>
-              <span>Do these templates work with Mailchimp or Klaviyo?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Yes. Each template is plain HTML with inline CSS, so it works in
-                any platform that accepts custom HTML, including Mailchimp and
-                Klaviyo. Replace the unsubscribe link with your platform's
-                unsubscribe tag before sending.
-              </p>
-            </div>
+            <summary>Do these templates work with Mailchimp or Klaviyo?</summary>
+            <p class="how-to-answer">
+              Yes. Each template is plain HTML with inline CSS, so it works in
+              any platform that accepts custom HTML, including Mailchimp and
+              Klaviyo. Replace the unsubscribe link with your platform's
+              unsubscribe tag before sending.
+            </p>
           </details>
 
-          <details class="how-to-accordion">
-            <summary>
-              <span>Are the templates free for commercial use?</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="m5 7.5 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                ></path>
-              </svg>
-            </summary>
-            <div class="how-to-answer">
-              <p>
-                Yes. Every template is free for personal and commercial
-                projects, and no attribution is required.
-              </p>
-            </div>
-          </details>
+          <!-- include partials/faq-license.html -->
         </div>
       </section>
 
