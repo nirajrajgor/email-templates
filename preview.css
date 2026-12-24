@@ -217,6 +217,10 @@ body {
   padding: 12px 16px 2px;
 }
 
+#element-panel {
+  padding-bottom: 0;
+}
+
 #email-settings:not([hidden]) + .rail-section {
   border-top: 1px solid var(--border);
 }
@@ -255,7 +259,7 @@ body {
   color: #475467;
   font-size: 13px;
   line-height: 1.45;
-  margin: 0 0 12px;
+  margin: 0 16px 14px;
 }
 
 .field {
@@ -369,7 +373,7 @@ body {
 
 .section-controls {
   border-top: 1px solid var(--border);
-  margin: 0 0 14px;
+  margin: 0 16px 14px;
   padding-top: 8px;
 }
 
@@ -377,7 +381,8 @@ body {
   margin: 6px 0 8px;
 }
 
-.element-title[hidden] ~ .section-controls {
+/* Only the message about a removed section is left. */
+#element-panel:has(.element-title[hidden]) + .section-controls {
   border-top: 0;
   padding-top: 0;
 }
@@ -702,5 +707,59 @@ body {
   .customize-rail:not(.is-open) .rail-footer {
     border-top: 0;
     padding-top: 0;
+  }
+}
+
+/* Keeps the section buttons in view under the fields. A phone held sideways is
+   too short for both. */
+@media (max-width: 60rem) and (min-height: 30rem) {
+  /* Even a small phone has room for a text field above the buttons. */
+  .customize-rail {
+    max-height: max(50vh, 320px);
+  }
+
+  /* A field or warning that is scrolled to stops above the buttons. */
+  .rail-body {
+    scroll-padding-bottom: 72px;
+  }
+
+  .section-controls {
+    background: var(--surface);
+    bottom: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    margin: 0 0 8px;
+    padding: 5px 16px 6px;
+    position: sticky;
+  }
+
+  .section-controls[hidden] {
+    display: none;
+  }
+
+  #element-panel:has(.element-title[hidden]) + .section-controls {
+    position: static;
+  }
+
+  .section-controls .field-label {
+    line-height: 17px;
+    margin: 0 8px 2px 0;
+  }
+
+  .section-controls .field-note {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0 0 2px;
+  }
+
+  .section-buttons {
+    display: flex;
+    gap: 6px;
+    grid-column: 1 / -1;
+  }
+
+  .section-buttons .action-button {
+    flex: 1 1 auto;
+    padding: 0 2px;
   }
 }

@@ -1108,6 +1108,27 @@ test("download and copy stay in reach on a phone", async ({ page }) => {
   await expect(page.locator("#copy-text-menu-item")).toBeInViewport({ ratio: 1 });
 });
 
+test("the section buttons stay in view on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("preview.html?template=weekly-report");
+  await page.frameLocator("#template-frame").locator("h1").click();
+  const buttons = page.locator("#section-buttons");
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(buttons).toBeInViewport({ ratio: 1 });
+  // They sit over the fields, so being in the viewport is not enough.
+  const field = await text.boundingBox();
+  const controls = await page.locator("#section-controls").boundingBox();
+  expect(field.y + field.height).toBeLessThanOrEqual(controls.y);
+
+  // The summary of changes and the message take some of the panel's height.
+  await page.getByRole("button", { name: "Move down" }).click();
+  await expect(page.getByText("Section moved down.")).toBeVisible();
+  await expect(buttons).toBeInViewport({ ratio: 1 });
+
+  await page.locator("#rail-body").evaluate((body) => (body.scrollTop = 0));
+  await expect(buttons).toBeInViewport({ ratio: 1 });
+});
+
 test("on a phone the panel stays closed until something is edited", async ({
   page,
 }) => {
