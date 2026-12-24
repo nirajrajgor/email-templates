@@ -59,18 +59,29 @@ const TABLE_TAGS = new Set(["table", "tbody"]);
 const SPACING_STYLE_RE = /^(?:border|padding)/i;
 const TEXT_STYLE_RE = /^(?:font|letter|text)/i;
 
+const describeStyles = (tag, styleRe) =>
+  (getAttribute(tag, "style") ?? "")
+    .split(";")
+    .map((style) => style.replace(/\s+/g, " ").trim())
+    .filter((style) => styleRe.test(style))
+    .sort()
+    .join(";");
+
 // What the cells of a row have in common with those of a similar row.
 const describeCells = (doc, row, styleRe) =>
   getChildren(doc, row)
     .map((cell) => {
       const tag = sourceTag(doc, cell);
-      const styles = (getAttribute(tag, "style") ?? "")
-        .split(";")
-        .map((style) => style.replace(/\s+/g, " ").trim())
-        .filter((style) => styleRe.test(style));
-      return [getAttribute(tag, "colspan"), getAttribute(tag, "align"), ...styles.sort()].join(";");
+      const attributes = [getAttribute(tag, "colspan"), getAttribute(tag, "align")];
+      return [...attributes, describeStyles(tag, styleRe)].join(";");
     })
     .join("|");
+
+// The text style of the element with the first text, which can be deep in a cell.
+const describeLabel = (doc, { id, last }) => {
+  const label = doc.nodes.slice(id, last + 1).find(({ texts }) => texts.length);
+  return label ? describeStyles(sourceTag(doc, label), TEXT_STYLE_RE) : "";
+};
 
 // The value that more than half of them are, if there is one.
 const findCommon = (values) =>
@@ -90,7 +101,14 @@ const findRows = (doc, table) => {
   const textStyleOf = (row) => describeCells(doc, row, TEXT_STYLE_RE);
 
   const spacing = findCommon(filled.map(spacingOf));
-  const rows = filled.filter((row) => spacingOf(row) === spacing);
+  const similar = filled.filter((row) => spacingOf(row) === spacing);
+  // A total below the rows can have their spacing, and only another label style.
+  const labelStyle = findCommon(similar.map((row) => describeLabel(doc, row)));
+  const isTotal = (row) =>
+    row === similar.at(-1) &&
+    row === filled.at(-1) &&
+    describeLabel(doc, row) !== labelStyle;
+  const rows = similar.filter((row) => !isTotal(row));
   const textStyles = rows.map(textStyleOf);
   if (rows.length < 2 || findCommon(textStyles) === undefined) return null;
 
@@ -101,7 +119,8 @@ const findRows = (doc, table) => {
     getChildren(doc, row).filter((cell) => countContent(doc, cell) > 1).length < 2;
   // A heading or a total has its own text style. Another row that looks like
   // these is the first or last one, without a line that a duplicate would need.
-  const isEndRow = (row) => !rows.includes(row) && textStyles.includes(textStyleOf(row));
+  const isEndRow = (row) =>
+    !rows.includes(row) && !isTotal(row) && textStyles.includes(textStyleOf(row));
   return rows.every(isItem) && !filled.some(isEndRow) ? rows : null;
 };
 
@@ -513,10 +532,11 @@ const findMoved = (indexes) => {
   return indexes.filter((index) => !longest.includes(index));
 };
 
-// How many sections were removed, duplicated or moved.
+// How many sections were removed, duplicated or moved. The rows of a list do not
+// count once the section around them is removed.
 const countSectionChanges = (containers, layout) =>
   containers
-    .filter(({ id }) => layout.has(id))
+    .filter(({ id }) => layout.has(id) && isPresent(containers, layout, id))
     .reduce((count, container) => {
       const isSection = (entry) => isMovable(kindAt(container, entry));
       const order = layout.get(container.id).filter(isSection);

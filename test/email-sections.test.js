@@ -222,7 +222,7 @@ const LISTS = {
   "music-event-promotion.html": [3],
   "payment-failed.html": [3],
   "price-drop.html": [2],
-  "product-confirmation.html": [3],
+  "product-confirmation.html": [2],
   "replenishment-reminder.html": [3],
   "subscription-cancelled.html": [4, 4],
   "support-ticket-confirmation.html": [3],
@@ -284,12 +284,31 @@ test("the last row takes the list along, unless the block shows more", () => {
       assert.equal(Boolean(removed), block.hasOnlyRows, file);
       if (!removed) continue;
       assertValid(buildEmail(html, NO_EDITS, removed), file);
-      assert.equal(countChanges(containers, removed, NO_EDITS), rows.length, file);
+      assert.equal(countChanges(containers, removed, NO_EDITS), 1, file);
       assert.equal(isPresent(containers, removed, String(first)), false, file);
       assert.equal(isPresent(containers, removed, String(block.first)), false, file);
       assert.equal(findSection(containers, removed, first), null, file);
     }
   }
+});
+
+test("a grand total is never a row", () => {
+  for (const { file, doc, containers } of emails) {
+    for (const container of containers.filter(({ isList }) => isList)) {
+      container.items.forEach(({ kind }, index) => {
+        if (kind !== "section") return;
+        assert.doesNotMatch(textsOf(doc, { container, index })[0], /^total\b/i, file);
+      });
+    }
+  }
+  const { doc, html, containers } = emails.find(({ file }) => file === "product-confirmation.html");
+  const total = findSection(containers, ORIGINAL, findText(doc, "Total"));
+  assert.equal(isListBlock(total), true);
+  assert.equal(duplicateSection(ORIGINAL, total, 1), null);
+  const vat = findSection(containers, ORIGINAL, findText(doc, "VAT (20.0%)"));
+  assert.equal(isRow(vat), true);
+  assert.equal(moveSection(ORIGINAL, vat, 1), null);
+  assertValid(buildEmail(html, NO_EDITS, duplicateSection(ORIGINAL, vat, 1)));
 });
 
 test("the only row left still gets the gap of its list when it is duplicated", () => {
