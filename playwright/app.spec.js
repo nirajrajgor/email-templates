@@ -595,7 +595,7 @@ test("the page opens on the main heading, and changes can be undone", async ({
 
 test("sections can be moved, duplicated and removed", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("preview.html?template=weekly-report");
+  await page.goto("preview.html?template=order-adjustment");
   const email = page.frameLocator("#template-frame");
   const summary = page.locator("#change-summary");
   const text = page.getByLabel("Text", { exact: true });
@@ -606,39 +606,39 @@ test("sections can be moved, duplicated and removed", async ({ page, context }) 
     return texts.toSorted((a, b) => html.indexOf(a) - html.indexOf(b));
   };
 
-  await email.getByText("Top pages").click();
-  await text.fill("Popular pages");
+  await email.getByText("Still on its way").click();
+  await text.fill("Shipped items");
   await action("Move down").click();
   await expect(page.getByText("Section moved down.")).toBeVisible();
-  await expect(text).toHaveValue("Popular pages");
-  await expect(email.locator("[data-edit-selected]")).toHaveText("Popular pages");
+  await expect(text).toHaveValue("Shipped items");
+  await expect(email.locator("[data-edit-selected]")).toHaveText("Shipped items");
   await expect
-    .poll(() => orderOf("Popular pages", "To do this week"))
-    .toEqual(["To do this week", "Popular pages"]);
+    .poll(() => orderOf("Shipped items", "Cancelled"))
+    .toEqual(["Cancelled", "Shipped items"]);
 
   await action("Duplicate").click();
-  await expect(email.getByText("Popular pages")).toHaveCount(2);
-  await text.fill("Slow pages");
-  await expect(email.getByText("Popular pages")).toHaveCount(1);
-  await expect(email.getByText("Slow pages")).toHaveCount(1);
+  await expect(email.getByText("Shipped items")).toHaveCount(2);
+  await text.fill("Later items");
+  await expect(email.getByText("Shipped items")).toHaveCount(1);
+  await expect(email.getByText("Later items")).toHaveCount(1);
 
-  await email.getByText("To do this week").click();
+  await email.getByText("Cancelled", { exact: true }).click();
   await action("Remove").click();
-  await expect(email.getByText("To do this week")).toHaveCount(0);
+  await expect(email.getByText("Cancelled", { exact: true })).toHaveCount(0);
   await expect(action("Remove")).toBeHidden();
   await page.locator("#copy-menu-button").click();
   await page.locator("#copy-text-menu-item").click();
   await expect(page.locator("#copy-menu-button")).toHaveText("Text copied");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toMatch(/Popular pages\n[\s\S]*Slow pages\n[\s\S]*Open dashboard/);
-  expect(copied).not.toContain("To do this week");
+  expect(copied).toMatch(/Shipped items\n[\s\S]*Later items\n[\s\S]*View order/);
+  expect(copied).not.toContain("Cancelled");
 
   await page.getByRole("button", { name: "Undo remove section" }).click();
-  await expect(email.getByText("To do this week")).toHaveCount(1);
+  await expect(email.getByText("Cancelled", { exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Undo text change" }).click();
-  await expect(email.getByText("Popular pages")).toHaveCount(2);
+  await expect(email.getByText("Shipped items")).toHaveCount(2);
   await page.getByRole("button", { name: "Undo duplicate section" }).click();
-  await expect(email.getByText("Popular pages")).toHaveCount(1);
+  await expect(email.getByText("Shipped items")).toHaveCount(1);
 
   await expect(summary).toContainText("2 changes included");
   const changed = await readDownload(page);
@@ -648,6 +648,84 @@ test("sections can be moved, duplicated and removed", async ({ page, context }) 
   await page.getByRole("button", { name: "Undo reset all" }).click();
   await expect.poll(() => readDownload(page)).toBe(changed);
   await expect(page.getByRole("button", { name: "Undo move section" })).toBeVisible();
+});
+
+test("a single row of a list can be duplicated, moved and removed", async ({ page }) => {
+  await page.goto("preview.html?template=replenishment-reminder");
+  const email = page.frameLocator("#template-frame");
+  const text = page.getByLabel("Text", { exact: true });
+  const action = (name) =>
+    page.getByRole("group", { name: "Row", exact: true }).getByRole("button", { name });
+  const items = email.getByText(
+    /^\s*(Dark roast beans|Oat milk, barista|Paper filters|Coffee cups)\s*$/,
+  );
+  const original = await readDownload(page);
+
+  await email.getByText("Paper filters").click();
+  await expect(email.locator("tr[data-edit-section]")).toContainText("100 count");
+  await action("Duplicate").click();
+  await expect(page.getByText("Row duplicated.")).toBeVisible();
+  await text.fill("Coffee cups");
+  await expect(items).toHaveText([
+    "Dark roast beans",
+    "Oat milk, barista",
+    "Paper filters",
+    "Coffee cups",
+  ]);
+  await expect(action("Move down")).toHaveAttribute("aria-disabled", "true");
+  await action("Move up").click();
+  await expect(items).toHaveText([
+    "Dark roast beans",
+    "Oat milk, barista",
+    "Coffee cups",
+    "Paper filters",
+  ]);
+
+  await action("Remove").click();
+  await expect(items).toHaveCount(3);
+  await expect.poll(() => readDownload(page)).toBe(original);
+  await page.getByRole("button", { name: "Undo remove row" }).click();
+  await expect(items).toHaveCount(4);
+
+  // The last row takes the empty list along.
+  for (let count = 4; count > 0; count -= 1) {
+    await expect(items).toHaveCount(count);
+    await items.first().click();
+    await action("Remove").click();
+  }
+  await expect(items).toHaveCount(0);
+  await expect(email.locator("[data-edit-section]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo remove row" }).click();
+  await expect(items).toHaveCount(1);
+  await page.getByRole("button", { name: /^Reset all/ }).click();
+  await expect.poll(() => readDownload(page)).toBe(original);
+});
+
+test("the heading of a list selects the whole block", async ({ page }) => {
+  await page.goto("preview.html?template=webinar-invitation");
+  const email = page.frameLocator("#template-frame");
+  await email.getByText("Speakers").click();
+  const section = page.getByRole("group", { name: "Section", exact: true });
+  await expect(section.getByRole("button")).toHaveText([/Move up/, /Move down/, /Remove/]);
+  const hint = page.getByText("This is the whole section.");
+  await expect(hint).toBeVisible();
+
+  await email.getByText("Maya Chen").click();
+  await expect(hint).toBeHidden();
+  const row = page.getByRole("group", { name: "Row", exact: true });
+  await expect(row.getByRole("button", { name: "Duplicate" })).toBeVisible();
+  await row.getByRole("button", { name: "Remove" }).click();
+  await email.getByText("Daniel Okafor").click();
+  await expect(page.getByText("The last row can't be removed.")).toBeVisible();
+  await expect(row.getByRole("button", { name: "Remove" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+
+  await email.getByText("Speakers").click();
+  await section.getByRole("button", { name: "Remove" }).click();
+  await expect(email.getByText("Daniel Okafor")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Undo remove section" })).toBeVisible();
 });
 
 test("section buttons work from the keyboard and stop at the ends", async ({
