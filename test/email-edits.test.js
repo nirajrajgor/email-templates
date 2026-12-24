@@ -10,10 +10,10 @@ import {
   describeElement,
   describeInboxPreview,
   findMainElement,
+  findWrittenLink,
   getMissingScheme,
   parseEmail,
 } from "../email-edits.js";
-import { buildPlainText } from "../plain-text-sections.js";
 
 const TEMPLATES = new URL("../templates/", import.meta.url);
 const files = (await readdir(TEMPLATES)).filter((file) => file.endsWith(".html"));
@@ -24,8 +24,6 @@ const emails = await Promise.all(
   ]),
 );
 
-const applyPlainTextEdits = (plainText, html, edits) =>
-  buildPlainText(plainText, html, edits, new Map());
 const squash = (text) => text.replace(/[\s\u200c]+/g, " ").trim();
 const findByText = (html, text) => {
   const { nodes } = parseEmail(html);
@@ -228,44 +226,6 @@ test("the inbox preview can be edited without losing its padding", () => {
   assert.equal(describeInboxPreview(parseEmail("<body><p>Hi</p></body>")), null);
 });
 
-test("the inbox preview changes only the first line of the plain text", () => {
-  const html = `<body><div style="display: none">Your code</div><p>Hello</p></body>`;
-  const edit = (plain) =>
-    applyPlainTextEdits(plain, html, new Map([["1:text0", "Hi there"]]));
-  assert.deepEqual(edit("Your code\n\nHello\n"), {
-    text: "Hi there\n\nHello\n",
-    missed: new Set(),
-    missedCount: 0,
-  });
-  assert.equal(edit("Your code\n\nYour code\n").text, "Hi there\n\nYour code\n");
-  for (const other of [
-    "Hello\nYour code\n",
-    "Your code expires soon\n",
-    "Your\n\ncode\n",
-    "",
-  ]) {
-    assert.deepEqual(edit(other), { text: other, missed: new Set(), missedCount: 0 });
-  }
-});
-
-test("other edits never change the inbox preview in the plain text", () => {
-  const html = `<body><div style="display: none">Visa for $5</div><b>Visa</b><i>$5</i></body>`;
-  const plain = "Visa for $5\n\nTotal: $5\n";
-  const edits = [["1:text0", "Update now."], ["2:text0", "Amex"], ["3:text0", "$9"]];
-  for (const order of [edits, edits.toReversed()]) {
-    assert.deepEqual(applyPlainTextEdits(plain, html, new Map(order)), {
-      text: "Update now.\n\nTotal: $9\n",
-      missed: new Set(["2:text0"]),
-      missedCount: 1,
-    });
-  }
-  assert.deepEqual(applyPlainTextEdits(plain, html, new Map([edits[1]])), {
-    text: plain,
-    missed: new Set(["2:text0"]),
-    missedCount: 1,
-  });
-});
-
 test("an edit touches nothing else in the file", () => {
   const html = `<body><p style="font-size: 14px;">Hi &amp; bye&nbsp;now</p><p>Hi</p></body>`;
   const { id } = findByText(html, "Hi &amp; bye&nbsp;now");
@@ -359,36 +319,16 @@ test("every template entity is decoded for editing", () => {
   }
 });
 
-test("a non-breaking space matches a normal space in the plain text", () => {
-  const html = "<body><p>8,420 visitors, up&nbsp;12%</p></body>";
-  const { text, missed } = applyPlainTextEdits(
-    "Report\n8,420 visitors, up 12%\n",
-    html,
-    new Map([["1:text0", "9,100 visitors"]]),
-  );
-  assert.equal(text, "Report\n9,100 visitors\n");
-  assert.equal(missed.size, 0);
-});
-
-test("plain text changes only where the old text appears once", () => {
-  const html = `<body><b>4</b><i>Total</i><u>Twice</u><u>Twice</u><a href="#">Open</a></body>`;
-  const plain = "Refunds: 4, not $4,180 or 14\nTotal and Total\nTwice\nOpen:\n[add URL]\n";
-  const key = (text, property) => `${findByText(html, text).id}:${property}`;
-  const { text, missed } = applyPlainTextEdits(
-    plain,
-    html,
-    new Map([
-      [key("4", "text0"), "9"],
-      [key("Total", "text0"), "Sum"],
-      [key("Twice", "text0"), "Once"],
-      [key("Open", "text0"), "See it"],
-      [key("Open", "href"), "https://acme.com"],
-      [key("Open", "color"), "#000000"],
-    ]),
-  );
-  assert.equal(
-    text,
-    "Refunds: 9, not $4,180 or 14\nTotal and Total\nTwice\nSee it:\nhttps://acme.com\n",
-  );
-  assert.deepEqual([...missed], [key("Total", "text0"), key("Twice", "text0")]);
+test("the templates that write out the link of their button are known", () => {
+  const written = emails
+    .filter(([, html]) => /copy and\s+paste|Paste th/i.test(html))
+    .map(([file]) => file);
+  const found = emails
+    .map(([file, html]) => [file, findWrittenLink(parseEmail(html))])
+    .filter(([, link]) => link);
+  assert.deepEqual(found.map(([file]) => file), written);
+  assert.equal(found.length, 16);
+  for (const [file, { link, text }] of found) {
+    if (link.source !== "#") assert.equal(text.source, link.source, file);
+  }
 });

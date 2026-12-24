@@ -992,20 +992,71 @@ test("on a phone the panel stays closed until something is edited", async ({
   await expect(text).toBeInViewport({ ratio: 1 });
 });
 
-test("the panel says when an edit is not in the plain text", async ({
+test("changing a button's link points to the text with the old link", async ({
   page,
-  context,
 }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("preview.html?template=password-reset");
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("preview.html?template=supabase-confirm-signup");
   const email = page.frameLocator("#template-frame");
-  await email.getByText("Reset My Password").click();
-  await page.getByLabel("Text", { exact: true }).fill("Choose a password");
-  await expect(page.getByText("Plain text not updated.")).toBeVisible();
+  const button = email.getByRole("link", { name: "Confirm email" });
+  await button.click();
+  const hint = page.getByText("and there it is {{ .ConfirmationURL }}. Both should match.");
+  await expect(hint).toHaveCount(0);
+  await page.getByLabel("Link", { exact: true }).fill("https://new.example/");
+  await expect(hint).toBeInViewport({ ratio: 1 });
 
-  await page.locator("#copy-menu-button").click();
-  await page.locator("#copy-text-menu-item").click();
-  await expect(page.getByText("The copied text is missing 1 change.")).toBeVisible();
+  await email.getByText("{{ .ConfirmationURL }}").click();
+  const other = page.getByText("The button's link is https://new.example/. Both should match.");
+  await expect(other).toBeVisible();
+  await page.getByLabel("Text", { exact: true }).fill("https://new.example/");
+  await expect(other).toHaveCount(0);
+  await button.click();
+  await expect(page.getByLabel("Link", { exact: true })).toHaveValue("https://new.example/");
+  await expect(hint).toHaveCount(0);
+});
+
+test("a duplicated button is compared with the link written below it", async ({ page }) => {
+  await page.goto("preview.html?template=account-billing-update");
+  const buttons = page
+    .frameLocator("#template-frame")
+    .getByRole("link", { name: "Review billing details" });
+  const link = page.getByLabel("Link", { exact: true });
+  const warning = page.getByText("and there it is https://acme.com/billing. Both should match.");
+  await buttons.click();
+  await link.fill("https://acme.com/billing");
+  await expect(warning).toHaveCount(0);
+  await page.getByRole("button", { name: "Duplicate" }).click();
+  await expect(buttons).toHaveCount(2);
+  await link.fill("https://new.example/");
+  await expect(warning).toBeVisible();
+
+  await buttons.first().click();
+  await expect(link).toHaveValue("https://acme.com/billing");
+  await expect(warning).toHaveCount(0);
+  await buttons.last().click();
+  await expect(warning).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(warning).toHaveCount(0);
+});
+
+test("typing in another field does not scroll to a link warning", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("preview.html?template=supabase-confirm-signup");
+  const email = page.frameLocator("#template-frame");
+  await email.getByRole("link", { name: "Confirm email" }).click();
+  await page.getByLabel("Link", { exact: true }).fill("https://new.example/");
+  await expect(page.getByText("Both should match.")).toBeVisible();
+
+  const inboxPreview = page.getByLabel("Inbox preview", { exact: true });
+  await inboxPreview.scrollIntoViewIfNeeded();
+  await inboxPreview.click();
+  const before = await inboxPreview.boundingBox();
+  await page.keyboard.type("Hello");
+  await expect(inboxPreview).toBeInViewport({ ratio: 1 });
+  expect(await inboxPreview.boundingBox()).toEqual(before);
+  await page.locator(".field", { has: inboxPreview }).getByRole("button").click();
+  await expect(inboxPreview).toHaveValue(/^Confirm your email/);
+  await expect(inboxPreview).toBeInViewport({ ratio: 1 });
 });
 
 test("leaving with edits asks first, and downloading clears that", async ({
@@ -1090,10 +1141,10 @@ test("copying reports a template that failed to load", async ({ page, context })
   await expect(button).toHaveText("Copy failed");
   await expect(button).toBeEnabled();
 
-  // The plain text is a separate file, so it still copies.
+  // The plain text is built from the same file.
   await button.click();
   await page.locator("#copy-text-menu-item").click();
-  await expect(button).toHaveText("Text copied");
+  await expect(button).toHaveText("Copy failed");
 });
 
 test("mobile, stripped-CSS, and dark preview modes remain usable", async ({

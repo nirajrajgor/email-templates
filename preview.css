@@ -264,10 +264,12 @@ body {
   font-size: 12px;
   line-height: 1.4;
   margin: 8px 0 0;
+  overflow-wrap: anywhere;
+  /* Scrolling to it must not leave it cut off at the edge of the panel. */
+  scroll-margin-block: 8px;
 }
 
-.element-hint,
-.copy-note {
+.element-hint {
   color: #475467;
   font-size: 13px;
   line-height: 1.45;

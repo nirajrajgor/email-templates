@@ -3,7 +3,7 @@ import { createHistory } from "./history.js";
 import { applyDarkSimulation } from "./dark-mode.js";
 import { initElementPanel } from "./element-panel.js";
 import { buildEmail, createArrangement } from "./email-sections.js";
-import { buildPlainText } from "./plain-text-sections.js";
+import { emailToText } from "./email-to-text.js";
 
 const supabaseTemplate = (title) => ({
   title: `Supabase ${title}`,
@@ -251,7 +251,6 @@ const template = {
   ...templates[id],
   file: `./templates/${id}.html`,
 };
-const plainTextFile = template.file.replace(/\.html$/, ".txt");
 const titleNode = document.getElementById("template-title");
 const backLink = document.getElementById("back-link");
 const frame = document.getElementById("template-frame");
@@ -270,7 +269,6 @@ const changeStatus = document.getElementById("change-status");
 const lastChange = document.getElementById("last-change");
 const undoButton = document.getElementById("undo");
 const resetButton = document.getElementById("reset-all");
-const copyNote = document.getElementById("copy-note");
 const overflowWarning = document.getElementById("overflow-warning");
 const darkMenu = document.getElementById("dark-menu");
 const darkMenuButton = document.getElementById("dark-menu-button");
@@ -657,29 +655,6 @@ const copyToClipboard = async (button, getContent) => {
   return copied;
 };
 
-let plainTextRequest = null;
-const getPlainText = () =>
-  (plainTextRequest ??= getFileContent(plainTextFile).catch((error) => {
-    plainTextRequest = null;
-    throw error;
-  }));
-
-const syncMissedEdits = async () => {
-  if (!edits.size && !arrangement.layout.size) {
-    return elementPanel.setMissed(new Set());
-  }
-  try {
-    const plainText = await getPlainText();
-    const { missed } = buildPlainText(
-      plainText,
-      originalHtml,
-      edits,
-      arrangement.layout,
-    );
-    elementPanel.setMissed(missed);
-  } catch (error) {}
-};
-
 let downloadBlobUrl = null;
 
 const getEmailHtml = () =>
@@ -733,7 +708,6 @@ const syncChangeSummary = () => {
   const label = step ? `Undo ${step.name}` : "Undo";
   undoButton.setAttribute("aria-label", label);
   undoButton.title = label;
-  copyNote.hidden = true;
 };
 
 // Redraw once after a burst of picker or keyboard input.
@@ -744,7 +718,6 @@ const updateSoon = () => {
   updateTimer = setTimeout(() => {
     renderFrame();
     updateDownload();
-    syncMissedEdits();
   }, 150);
 };
 
@@ -825,34 +798,25 @@ downloadLink.addEventListener("click", () => {
   if (themedHtml !== null) savedHtml = getEmailHtml();
 });
 
+// The template may still be loading, or may have failed to load.
+const readEmail = async () =>
+  themedHtml === null ? getFileContent(template.file) : getEmailHtml();
+
 copyHtmlMenuItem.addEventListener("click", async () => {
   copyDropdown.setOpen(false);
   const copied = await copyToClipboard(copyMenuButton, async () => ({
-    // The template may still be loading, or may have failed to load.
-    content:
-      themedHtml === null
-        ? await getFileContent(template.file)
-        : getEmailHtml(),
+    content: await readEmail(),
     message: "HTML copied",
   }));
   savedHtml = copied ?? savedHtml;
 });
 
-copyTextMenuItem.addEventListener("click", async () => {
+copyTextMenuItem.addEventListener("click", () => {
   copyDropdown.setOpen(false);
-  let missedCount = 0;
-  const copied = await copyToClipboard(copyMenuButton, async () => {
-    const result = buildPlainText(
-      await getPlainText(),
-      originalHtml,
-      edits,
-      arrangement.layout,
-    );
-    missedCount = result.missedCount;
-    return { content: result.text, message: "Text copied" };
-  });
-  copyNote.textContent = `The copied text is missing ${pluralize(missedCount)}.`;
-  copyNote.hidden = copied === null || missedCount === 0;
+  copyToClipboard(copyMenuButton, async () => ({
+    content: emailToText(await readEmail()),
+    message: "Text copied",
+  }));
 });
 
 const init = async () => {

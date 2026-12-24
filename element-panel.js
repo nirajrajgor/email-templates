@@ -5,6 +5,7 @@ import { createColorInput, createFieldHead } from "./customizer.js";
 import {
   describeInboxPreview,
   findMainElement,
+  findWrittenLink,
   getMissingScheme,
   parseEmail,
 } from "./email-edits.js";
@@ -13,10 +14,12 @@ import {
   countChanges,
   describeRef,
   duplicateSection,
+  findLinkMismatches,
   findSection,
   findSections,
   isPresent,
   moveSection,
+  parseKey,
   removeSection,
   toCopy,
 } from "./email-sections.js";
@@ -106,6 +109,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
 
   let source = null;
   let containers = [];
+  let writtenLink = null;
   let frameDocument = null;
   // target is what was clicked. The selected element can be one behind it, such
   // as the card, while the section is still the one around the target.
@@ -113,13 +117,12 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   let selected = null;
   let section = null;
   // What was just done to a section, until something else is selected.
-  let sectionChange = {};
+  let sectionMessage = "";
   let needsReveal = false;
   // The element that has the keyboard focus in the email, or had it last.
   let focusedRef = null;
   // Where Enter or Space went down in the email. A release alone opens nothing.
   let pressed = null;
-  let missed = new Set();
   let inboxPreviewKey = null;
   const controls = new Map();
 
@@ -142,25 +145,48 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     findMarked(id)?.setAttribute(attribute, "");
   };
 
+  // What to fix about a link or about the text that writes one out.
+  const getWarning = (key, mismatches) => {
+    const { property } = parseKey(key);
+    const isLink = property === "href" || property === "src";
+    const scheme = isLink && getMissingScheme(edits.get(key) ?? "");
+    if (scheme) return `Add ${scheme} so this link works.`;
+    if (!mismatches.has(key)) return "";
+    const other = mismatches.get(key);
+    if (!isLink && !other) return "The button has no link.";
+    // Either one can be the outdated one, so this does not say which to change.
+    return isLink
+      ? `The email also shows this link as text, and there it is ${other}. Both should match.`
+      : `The button's link is ${other}. Both should match.`;
+  };
+
   const syncFields = () => {
-    controls.forEach(({ note, noteText, reset, warning }, key) => {
-      const lines = [noteText, missed.has(key) ? "Plain text not updated." : ""];
-      note.textContent = lines.filter(Boolean).join(" ");
-      note.hidden = !note.textContent;
+    const mismatches = findLinkMismatches(
+      writtenLink,
+      containers,
+      arrangement.layout,
+      edits,
+    );
+    controls.forEach(({ reset, warning }, key) => {
       reset.hidden = !edits.has(key);
       if (!warning) return;
-      const scheme = getMissingScheme(edits.get(key) ?? "");
-      warning.textContent = scheme ? `Add ${scheme} so this link works.` : "";
-      warning.hidden = !scheme;
+      const message = getWarning(key, mismatches);
+      // Writing the same text again would make a screen reader repeat it.
+      if (warning.textContent !== message) warning.textContent = message;
+      warning.hidden = !message;
     });
+  };
+
+  // On a phone a warning can be below the part of the panel that shows.
+  const revealWarning = (warning) => {
+    if (warning && !warning.hidden) warning.scrollIntoView({ block: "nearest" });
   };
 
   const actionButton = (action) =>
     sectionButtons.querySelector(`[data-section-action="${action}"]`);
 
   const syncSection = () => {
-    const { message, ref } = sectionChange;
-    sectionControls.hidden = !section && !message;
+    sectionControls.hidden = !section && !sectionMessage;
     sectionLabel.hidden = !section;
     sectionButtons.hidden = !section;
     if (section) {
@@ -176,12 +202,8 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
         actionButton(action).setAttribute("aria-disabled", String(!result)),
       );
     }
-    const isMissed = missed.has(`section:${section?.ref ?? ref}`);
-    const note = [message, isMissed ? "Plain text not updated." : ""]
-      .filter(Boolean)
-      .join(" ");
-    if (sectionNote.textContent !== note) sectionNote.textContent = note;
-    sectionNote.hidden = !note;
+    if (sectionNote.textContent !== sectionMessage) sectionNote.textContent = sectionMessage;
+    sectionNote.hidden = !sectionMessage;
   };
 
   // Where Tab goes on after a section is removed. The line beside it can be
@@ -219,7 +241,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     if (!next) return;
     arrangement.layout = next;
     needsReveal = true;
-    select(nextTarget, { message, ref: section.ref });
+    select(nextTarget, message);
     onChange(before);
     // The buttons are gone, so a keyboard user would lose their place.
     if (action === "remove" && isKeyboard) undoButton.focus();
@@ -253,7 +275,10 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     if (field.kind !== "color" && value === field.source) edits.delete(field.key);
     else edits.set(field.key, value);
     reportEdit(field, { key: field.key });
+    const { warning } = controls.get(field.key);
+    const wasHidden = warning?.hidden;
     syncFields();
+    if (wasHidden) revealWarning(warning);
   };
 
   const renderField = (field) => {
@@ -265,6 +290,7 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
         edits.delete(field.key);
         reportEdit(field, { name: "reset" });
         refresh();
+        revealWarning(controls.get(field.key)?.warning);
         if (isKeyboard) document.getElementById(inputId)?.focus();
       },
     });
@@ -290,17 +316,21 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     text.htmlFor = inputId;
 
     let warning = null;
-    if (field.kind === "url") {
+    if (field.kind === "url" || field.kind === "text") {
       warning = document.createElement("p");
       warning.className = "customize-error";
+      warning.hidden = true;
       warning.setAttribute("role", "status");
       wrapper.append(warning);
     }
 
-    const note = document.createElement("p");
-    note.className = "field-note";
-    wrapper.append(note);
-    controls.set(field.key, { note, noteText: field.note, reset, warning });
+    if (field.note) {
+      const note = document.createElement("p");
+      note.className = "field-note";
+      note.textContent = field.note;
+      wrapper.append(note);
+    }
+    controls.set(field.key, { reset, warning });
     return wrapper;
   };
 
@@ -311,12 +341,12 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     emailSettings.hidden = false;
   };
 
-  const select = (ref, change = {}) => {
+  const select = (ref, message = "") => {
     const { layout } = arrangement;
     target = ref !== null && isPresent(containers, layout, ref) ? ref : null;
     selected = target && describeRef(source, containers, target, edits);
     section = target && findSection(containers, layout, target);
-    sectionChange = change;
+    sectionMessage = message;
     controls.forEach((_, key) => {
       if (key !== inboxPreviewKey) controls.delete(key);
     });
@@ -387,7 +417,9 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     }
     // On a short panel the brand colors can push the fields out of view.
     scroller.scrollTop = panel.offsetTop;
-    if (!isKeyboard) return;
+    if (!isKeyboard) {
+      return revealWarning(fieldList.querySelector(".customize-error:not([hidden])"));
+    }
     const field = fieldList.firstElementChild;
     if (!field) return;
     field.querySelector("label").control.focus({ preventScroll: true });
@@ -437,12 +469,8 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
     setSource: (html) => {
       source = parseEmail(html);
       containers = findSections(source);
+      writtenLink = findWrittenLink(source);
       refresh();
-    },
-    setMissed: (keys) => {
-      missed = keys;
-      syncFields();
-      syncSection();
     },
     // Each render replaces the document in the frame, so this runs every time.
     attach: (doc) => {

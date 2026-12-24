@@ -112,7 +112,7 @@ export const createArrangement = () => ({
   copyCount: 0,
 });
 
-export const contains = ({ first, last }, id) => first <= id && id <= last;
+const contains = ({ first, last }, id) => first <= id && id <= last;
 
 const splitRef = (ref) => {
   const [id, copy = 0] = String(ref).split("~").map(Number);
@@ -125,7 +125,7 @@ export const parseKey = (key) => {
   const [ref, property] = key.split(":");
   return { ...splitRef(ref), ref, property };
 };
-export const toKey = (id, copy, property) => `${joinRef(id, copy)}:${property}`;
+const toKey = (id, copy, property) => `${joinRef(id, copy)}:${property}`;
 
 // The same element in a duplicate of its section.
 export const toCopy = (ref, copy) => joinRef(splitRef(ref).id, copy);
@@ -152,19 +152,69 @@ export const findSection = (containers, layout, ref) => {
   return null;
 };
 
-// False for an element of a section or separator that was removed.
-export const isPresent = (containers, layout, ref) => {
-  const { id, copy } = splitRef(ref);
+// The copy numbers that an element is in the email with, where 0 is the original.
+const findCopies = (containers, layout, id) => {
   for (const container of containers) {
     const index = container.items.findIndex(
       (item) => item.kind !== "group" && contains(item, id),
     );
     if (index < 0) continue;
-    return orderOf(container, layout).some(
-      (entry) => entry.index === index && entry.copy === copy,
-    );
+    return orderOf(container, layout)
+      .filter((entry) => entry.index === index)
+      .map(({ copy }) => copy);
   }
-  return !copy;
+  return [0];
+};
+
+// False for an element of a section or separator that was removed.
+export const isPresent = (containers, layout, ref) => {
+  const { id, copy } = splitRef(ref);
+  return findCopies(containers, layout, id).includes(copy);
+};
+
+// A web address, or a placeholder for one, such as {{ .SiteURL }} or ${inviteLink}.
+// More placeholders can follow, as in {{ .SiteURL }}?token={{ .Token }}.
+const LINK_RE =
+  /(?:https?:\/\/|\{\{[^}]*(?:url|link|redirectto)\s*\}\}|\$\{[^}]*(?:url|link)\})(?:\{\{[^}]*\}\}|\S)*/i;
+
+// Surrounded by spaces, so that only whole words match. {{ .URL }} is {{.URL}}.
+const toWords = (text) =>
+  ` ${text} `.replace(/\s+/g, " ").replace(/(?<=\{\{) | (?=\}\})/g, "");
+
+// A sentence can go on after a link: "Open https://a.co/b, or (https://a.co/c)."
+const withoutPunctuation = (words) =>
+  words.replace(/ ["'(<[“‘]+/g, " ").replace(/[.,;:!?"')>\]”’…]+ /g, " ");
+
+// Compares the link of the main button with the text that writes it out, once
+// one of them was edited. Returns the keys of those that no longer match, each
+// with what the other one has. In one section, each duplicate has both, so a text
+// is only compared with the button beside it.
+export const findLinkMismatches = (written, containers, layout, edits) => {
+  const mismatches = new Map();
+  if (!written) return mismatches;
+  const read = ({ id, property, source }) =>
+    findCopies(containers, layout, id).map((copy) => {
+      const key = toKey(id, copy, property);
+      const value = (edits.get(key) ?? source).trim();
+      return { copy, key, value, isEdited: edits.has(key) };
+    });
+  const [linkSection, textSection] = [written.link, written.text].map(
+    ({ id }) => findSection(containers, new Map(), id)?.ref,
+  );
+  const allLinks = read(written.link);
+  read(written.text).forEach((text) => {
+    const links =
+      linkSection === textSection ? allLinks.filter(({ copy }) => copy === text.copy) : allLinks;
+    if (!links.length || ![...links, text].some(({ isEdited }) => isEdited)) return;
+    const words = toWords(text.value);
+    const isWritten = ({ value }) =>
+      value && `${words}${withoutPunctuation(words)}`.includes(toWords(value));
+    const address = withoutPunctuation(` ${text.value} `).match(LINK_RE)?.[0];
+    if (!address || links.some(isWritten)) return;
+    mismatches.set(text.key, links[0].value);
+    links.forEach(({ key }) => mismatches.set(key, address));
+  });
+  return mismatches;
 };
 
 const kindAt = ({ items }, entry) => entry && items[entry.index].kind;
@@ -261,7 +311,7 @@ const itemOf = (containers, id) =>
     .find((item) => !item.container && contains(item, id));
 
 // The edits as one copy sees them: its own, and those outside the section.
-export const viewEdits = (edits, item, copy) => {
+const viewEdits = (edits, item, copy) => {
   const view = new Map();
   edits.forEach((value, key) => {
     const edit = parseKey(key);
@@ -305,7 +355,7 @@ export const describeRef = (doc, containers, ref, edits) => {
 };
 
 // Calls render for each item in its new order, and joins what it returns.
-export const renderLayout = ({ containers, layout, render, join }) => {
+const renderLayout = ({ containers, layout, render, join }) => {
   const renderContainer = (container) =>
     join(
       orderOf(container, layout).map(({ index, copy }) => {
@@ -317,7 +367,7 @@ export const renderLayout = ({ containers, layout, render, join }) => {
 };
 
 // Keeps one result for each copy, since every section of it needs the same one.
-export const createCopyCache = (edits, compute) => {
+const createCopyCache = (edits, compute) => {
   const cache = new Map();
   return (item, copy) => {
     const key = copy ? joinRef(item.first, copy) : "";
@@ -367,40 +417,22 @@ const findMoved = (indexes) => {
   return indexes.filter((index) => !longest.includes(index));
 };
 
-// What differs from the file: { type, ref, item } for each changed section. A
-// move also has the items that it is now on the other side of, as crossed.
-export const listSectionChanges = (containers, layout) =>
+// How many sections were removed, duplicated or moved.
+const countSectionChanges = (containers, layout) =>
   containers
     .filter(({ id }) => layout.has(id))
-    .flatMap((container) => {
-      const { items } = container;
-      const order = orderOf(container, layout).filter((entry) =>
-        isMovable(kindAt(container, entry)),
-      );
+    .reduce((count, container) => {
+      const isSection = ({ index }) => container.items[index].kind === "section";
+      const order = layout.get(container.id).filter((entry) => isMovable(kindAt(container, entry)));
       const kept = order.filter(({ copy }) => !copy).map(({ index }) => index);
-      const change = (type, index, copy = 0) => ({
-        type,
-        ref: joinRef(items[index].first, copy),
-        item: items[index],
-      });
-      return [
-        ...items.flatMap(({ kind }, index) =>
-          kind === "section" && !kept.includes(index) ? [change("remove", index)] : [],
-        ),
-        ...order.filter(({ copy }) => copy).map(({ index, copy }) => change("duplicate", index, copy)),
-        ...findMoved(kept).map((index) => ({
-          ...change("move", index),
-          crossed: kept
-            .filter((other, at) => at < kept.indexOf(index) !== other < index)
-            .filter((other) => other !== index)
-            .map((other) => items[other]),
-        })),
-      ];
-    });
+      const total = originalOrder(container).filter(isSection).length;
+      const left = order.filter((entry) => !entry.copy && isSection(entry)).length;
+      return count + (total - left) + (order.length - kept.length) + findMoved(kept).length;
+    }, 0);
 
 // An edit stays in the list when its section is removed, but is not counted.
 export const countChanges = (containers, layout, edits) =>
-  listSectionChanges(containers, layout).length +
+  countSectionChanges(containers, layout) +
   [...edits.keys()].filter((key) =>
     isPresent(containers, layout, parseKey(key).ref),
   ).length;
