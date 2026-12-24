@@ -265,6 +265,8 @@ body {
   line-height: 1.4;
   margin: 8px 0 0;
   overflow-wrap: anywhere;
+  /* Scrolling to it must not leave it cut off at the edge of the panel. */
+  scroll-margin-block: 8px;
 }
 
 .element-hint {
