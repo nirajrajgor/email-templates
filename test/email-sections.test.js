@@ -447,6 +447,16 @@ test("a move that the plain text misses is reported for both sections", () => {
   }
 });
 
+test("an edit in a duplicate that the plain text misses is counted", () => {
+  const two = idOf("Two");
+  const edits = new Map([[`${two}~1:text0`, "New"]]);
+  const layout = duplicateSection(ORIGINAL, at(ORIGINAL, two), 1);
+  const plain = "One\n\nTwo words and more\n\nThree\n";
+  const { missed, missedCount } = buildPlainText(plain, SMALL, edits, layout);
+  assert.equal(missed.size, 1);
+  assert.equal(missedCount, 1);
+});
+
 test("a title or image line leaves the plain text with its own section", () => {
   for (const [id, section, gone, left] of [
     ["gift-decor", 'alt="Mighty Happy Mug"', "Featured: Mighty Happy Mug", "Mighty gifts for"],

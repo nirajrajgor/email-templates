@@ -234,14 +234,6 @@ export const buildPlainText = (plainText, html, edits, layout) => {
   // Asks about all sections inside when the item is a group.
   const isShared = (item) =>
     [...parts.values()].some(({ first, isShared }) => isShared && contains(item, first));
-  let missedCount = missed.size;
-  listSectionChanges(containers, layout).forEach(({ ref, item, crossed = [] }) => {
-    const others = crossed.filter((other) => isShared(item) || isShared(other));
-    if (!others.length && !isShared(item)) return;
-    missedCount += 1;
-    missed.add(`section:${ref}`);
-    others.forEach(({ first }) => missed.add(`section:${first}`));
-  });
 
   const join = (texts) => texts.filter((text) => text.trim()).join("\n\n");
   const sections = renderLayout({
@@ -257,5 +249,15 @@ export const buildPlainText = (plainText, html, edits, layout) => {
     },
   });
   const text = join([splice(plainText, changes, 0, from), sections]);
+
+  // Rendering a duplicate can add its edits to missed, so this comes after it.
+  let missedCount = missed.size;
+  listSectionChanges(containers, layout).forEach(({ ref, item, crossed = [] }) => {
+    const others = crossed.filter((other) => isShared(item) || isShared(other));
+    if (!others.length && !isShared(item)) return;
+    missedCount += 1;
+    missed.add(`section:${ref}`);
+    others.forEach(({ first }) => missed.add(`section:${first}`));
+  });
   return { text: `${text}\n`, missed, missedCount };
 };
