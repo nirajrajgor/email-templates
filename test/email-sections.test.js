@@ -292,6 +292,42 @@ test("the last row takes the list along, unless the block shows more", () => {
   }
 });
 
+test("the only row left still gets the gap of its list when it is duplicated", () => {
+  const withGaps = [];
+  for (const { file, html, containers } of emails) {
+    for (const { items } of containers.filter(({ isList }) => isList)) {
+      const rows = items.filter(({ kind }) => kind === "section");
+      const gap = items[items.indexOf(rows[0]) + 1];
+      const hasGaps = gap.kind === "separator";
+      if (hasGaps) withGaps.push(file);
+      for (const row of rows) {
+        let layout = ORIGINAL;
+        for (const { first } of rows.filter((other) => other !== row)) {
+          layout = removeSection(layout, findSection(containers, layout, first));
+        }
+        const before = buildEmail(html, NO_EDITS, layout);
+        const copied = duplicateSection(layout, findSection(containers, layout, row.first), 1);
+        const next = buildEmail(html, NO_EDITS, copied);
+        assertValid(next, file);
+        const rowHtml = html.slice(row.start, row.end).trim();
+        const between = hasGaps ? html.slice(gap.start, gap.end).trim() : "";
+        assert.equal(
+          next.replace(/\s+/g, "").includes(`${rowHtml}${between}${rowHtml}`.replace(/\s+/g, "")),
+          true,
+          file,
+        );
+        const copy = findSection(containers, copied, `${row.first}~1`);
+        assert.equal(buildEmail(html, NO_EDITS, removeSection(copied, copy)), before, file);
+      }
+    }
+  }
+  assert.deepEqual(withGaps, [
+    "abandoned-cart.html",
+    "ecommerce-order.html",
+    "music-event-promotion.html",
+  ]);
+});
+
 test("a heading or a total selects the whole block, which cannot be duplicated", () => {
   const { doc, html, containers } = emails.find(({ file }) => file === "abandoned-cart.html");
   const total = findSection(containers, ORIGINAL, findText(doc, "Total"));

@@ -370,7 +370,15 @@ const findSeparator = (layout, { container, at }) => {
       kindAt(container, order[at + side]) === "separator" &&
       !(container.isList && kindAt(container, order[at + 2 * side]) === "fixed"),
   );
-  return step && order[at + step];
+  if (step || !container.isList) return step && order[at + step];
+  // The rows that were removed took their gaps along, so use one from the file.
+  const index = container.items.findIndex(
+    ({ kind }, place, items) =>
+      kind === "separator" &&
+      items[place - 1]?.kind === "section" &&
+      items[place + 1]?.kind === "section",
+  );
+  return index < 0 ? undefined : { index, copy: 0 };
 };
 
 // A block with a list cannot be duplicated, since its rows already can.
