@@ -1,7 +1,6 @@
-import { readFileSync } from "fs";
+import { globSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { defineConfig, normalizePath } from "vite";
-import { sync } from "glob";
 import { ViteImageOptimizer } from "vite-plugin-image-optimizer";
 import { renderCards } from "./cards.js";
 
@@ -67,26 +66,14 @@ export default defineConfig({
   base: "/email-templates/",
   build: {
     rollupOptions: {
-      input: [
-        resolve(__dirname, "index.html"),
-        resolve(__dirname, "preview.html"),
-        resolve(__dirname, "supabase.html"),
-        resolve(__dirname, "better-auth.html"),
-        resolve(__dirname, "ecommerce-email-templates.html"),
-        resolve(__dirname, "marketing-email-templates.html"),
-        resolve(__dirname, "newsletter-email-templates.html"),
-        resolve(__dirname, "account-email-templates.html"),
-        resolve(__dirname, "auth-email-templates.html"),
-        ...sync("./templates/**/*.html".replace(/\\/g, "/templates")),
-      ],
+      input: globSync("{*,templates/*}.html"),
     },
   },
   plugins: [
     includePartials(),
     templateCards(),
-    ViteImageOptimizer({
-      // SVGO cannot see external <symbol> references and would empty this sprite.
-      exclude: /icons\.svg$/,
-    }),
+    // Its JPG and WebP output is larger than the source, and SVGO would empty
+    // icons.svg, because it cannot see references from outside the file.
+    ViteImageOptimizer({ test: /\.png$/ }),
   ],
 });

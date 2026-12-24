@@ -1,16 +1,12 @@
 {
   "name": "email-templates",
-  "description": "Free, responsive HTML email templates for transactional, ecommerce, marketing, newsletter, and Supabase emails.",
   "private": true,
   "homepage": "https://nirajrajgor.github.io/email-templates/",
   "version": "0.0.0",
   "type": "module",
-  "keywords": [
-    "html email",
-    "email templates",
-    "responsive email",
-    "HTML email templates"
-  ],
+  "engines": {
+    "node": ">=22.17"
+  },
   "scripts": {
     "dev": "vite",
     "test": "node --test",
@@ -26,16 +22,11 @@
     "autoprefixer": "^10.4.20",
     "cheerio": "^1.0.0-rc.12",
     "gh-pages": "^6.2.0",
-    "glob": "^11.0.0",
-    "image-size": "^1.0.2",
     "postcss": "^8.4.47",
     "sharp": "^0.34.3",
-    "svgo": "^4.0.0",
     "tailwindcss": "^3.4.14",
+    "tailwindcss-animated": "^1.1.2",
     "vite": "^5.4.10",
     "vite-plugin-image-optimizer": "^2.0.2"
-  },
-  "dependencies": {
-    "tailwindcss-animated": "^1.1.2"
   }
 }
