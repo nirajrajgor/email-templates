@@ -226,7 +226,8 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
   };
 
   // Holding Enter would press the button again, or the one that gets the focus.
-  [sectionControls, undoButton].forEach((element) =>
+  // After the last undo, that is the download.
+  [sectionControls, undoButton.closest(".rail-footer")].forEach((element) =>
     element.addEventListener("keydown", (event) => {
       if (event.repeat && isOpenKey(event)) event.preventDefault();
     }),
@@ -460,15 +461,16 @@ export const initElementPanel = ({ edits, arrangement, onChange, onSelect }) => 
       });
       doc.addEventListener("keydown", (event) => {
         if (event.key === "Escape") deselect();
+        // Another key, such as Escape, cancels a press that is still held.
+        pressed = isOpenKey(event) ? event.target : null;
         // Enter would also click a link, and Space would scroll the page.
-        if (!isOpenKey(event)) return;
-        event.preventDefault();
-        pressed = event.target;
+        if (pressed) event.preventDefault();
       });
       // Opening on the key press would let a held key repeat into the field.
       doc.addEventListener("keyup", (event) => {
-        const isPress = isOpenKey(event) && event.target === pressed;
-        const ref = isPress ? findRef(event.target) : null;
+        if (!isOpenKey(event)) return;
+        const ref = event.target === pressed ? findRef(event.target) : null;
+        pressed = null;
         if (!ref) return;
         onSelect();
         openElement(ref, { isKeyboard: true });
