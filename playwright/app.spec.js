@@ -957,11 +957,11 @@ test("Tab follows the order of the page, also through a duplicate", async ({ pag
   await page.getByRole("button", { name: "Move down" }).click();
   const headings = email.getByRole("heading", { name: "Order cancelled" });
   await expect(headings).toHaveCount(2);
-  await expect(email.locator("[data-edit-selected]")).toHaveAttribute("data-edit-id", "19~1");
+  await expect(email.locator("[data-edit-selected]")).toHaveAttribute("data-edit-id", "18~1");
   await expect
     .poll(async () => {
       const stops = await readTabStops(email);
-      return stops.indexOf("19~1") - stops.indexOf("19");
+      return stops.indexOf("18~1") - stops.indexOf("18");
     })
     .toBeGreaterThan(2);
 
@@ -1004,7 +1004,7 @@ test("Escape returns to the email after a duplicate or a removal", async ({ page
   await page.keyboard.press("Escape");
   await expect(toggle).toBeVisible();
   // The first Tab stop below the removed section.
-  await expect(email.locator("[data-edit-id='21'] :focus")).toHaveCount(1);
+  await expect(email.locator("[data-edit-id='20'] :focus")).toHaveCount(1);
 
   // A duplicate can be removed before it is drawn.
   await heading.focus();
@@ -1036,8 +1036,8 @@ test("the line above a duplicated section can be edited on its own", async ({ pa
   await page.goto("preview.html?template=reengagement");
   const email = page.frameLocator("#template-frame");
   const color = page.getByLabel("Background hex value");
-  const line = email.locator("[data-edit-id='32']");
-  const copy = email.locator("[data-edit-id='32~1']");
+  const line = email.locator("[data-edit-id='31']");
+  const copy = email.locator("[data-edit-id='31~1']");
 
   await line.click();
   await color.fill("#ff0000");
