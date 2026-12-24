@@ -148,6 +148,19 @@ test("moving a section back restores the exact file", () => {
   }
 });
 
+test("removing either of two duplicates restores the exact file", () => {
+  for (const { file, html, containers } of emails) {
+    for (const section of sectionsOf(containers)) {
+      const copied = duplicateSection(ORIGINAL, section, 1);
+      if (!copied) continue;
+      for (const ref of [section.ref, `${section.ref}~1`]) {
+        const layout = removeSection(copied, findSection(containers, copied, ref));
+        assert.equal(buildEmail(html, NO_EDITS, layout), html, `${ref} in ${file}`);
+      }
+    }
+  }
+});
+
 const SMALL = `<body><table><tr><td><h1>One</h1></td></tr><tr><td><p style="color: #111111">Two</p></td></tr><tr><td><a href="#" bgcolor="#eeeeee">Three</a></td></tr></table></body>`;
 const small = findSections(parseEmail(SMALL));
 const idOf = (text) =>
