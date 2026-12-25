@@ -367,7 +367,7 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
     if (target) select(null);
   };
   // Removing a section by keyboard moves the focus to the Undo button.
-  [panel, undoButton].forEach((element) =>
+  [panel, sectionControls, undoButton].forEach((element) =>
     element.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       setOpen(false);
