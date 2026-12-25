@@ -127,16 +127,16 @@ test("customization updates the preview and downloaded HTML", async ({ page }) =
   await page.getByLabel("Brand color hex value").fill("#123456");
   await page.getByLabel("Accent color hex value").fill("#7c3aed");
 
-  const frame = page.locator("#template-frame");
-  await expect.poll(() => frame.getAttribute("srcdoc")).toContain("#123456");
-  await expect.poll(() => frame.getAttribute("srcdoc")).toContain("#7c3aed");
+  const readEmail = () => page.frameLocator("#template-frame").locator("html").innerHTML();
+  await expect.poll(readEmail).toContain("#123456");
+  await expect.poll(readEmail).toContain("#7c3aed");
 
   const downloaded = await readDownload(page);
   expect(downloaded).toContain("#123456");
   expect(downloaded).toContain("#7c3aed");
 
   await page.getByRole("button", { name: "Reset brand color" }).click();
-  await expect.poll(() => frame.getAttribute("srcdoc")).not.toContain("#123456");
+  await expect.poll(readEmail).not.toContain("#123456");
 });
 
 test("the email can be edited before its images finish loading", async ({ page }) => {
@@ -202,50 +202,28 @@ test("an edit low in an email with pictures keeps its place", async ({ page }) =
   expect(await readScroll()).toBe(before);
 });
 
-test("dark mode stays on after an edit, before the images load again", async ({ page }) => {
-  await page.goto("preview.html?template=gift-decor");
-  await selectOption(page, "#dark-menu-button", '[data-dark-mode="full"]');
-  // Never answered from here on, so the redrawn frame does not reach its load event.
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) =>
-    route.request().resourceType() === "image" ? undefined : route.continue(),
-  );
-  await page.locator("#element-fields textarea").first().fill("Edited");
-
-  const email = page.frameLocator("#template-frame");
-  await expect(email.getByText("Edited", { exact: true })).toBeAttached();
-  await expect(email.locator("body[data-dark-sim-original]")).toBeAttached();
-  const state = await page
-    .locator("#template-frame")
-    .evaluate((frame) => frame.contentDocument.readyState);
-  expect(state).not.toBe("complete");
-});
-
-test("dark mode never shows a light email after an edit", async ({ page, context }) => {
+test("dark mode never shows a light email after an edit", async ({ page }) => {
   await page.goto("preview.html?template=back-in-stock");
   const frame = page.locator("#template-frame");
   const body = page.frameLocator("#template-frame").locator("body");
   await expect(frame).toHaveCSS("background-color", "rgb(240, 253, 244)");
   await selectOption(page, "#dark-menu-button", '[data-dark-mode="full"]');
   await expect(frame).toHaveCSS("background-color", "rgb(20, 22, 26)");
+  // Runs before the browser can paint the new email.
+  await frame.evaluate(({ contentDocument }) => {
+    window.wasDark = [];
+    new MutationObserver(() =>
+      window.wasDark.push(contentDocument.body.hasAttribute("data-dark-sim-original")),
+    ).observe(contentDocument, { childList: true });
+  });
   await page.locator("#element-fields textarea").first().fill("Edited");
   await expect(body).toContainText("Edited");
-  await expect(body).toHaveAttribute("data-dark-sim-original", /./);
-  await expect(body).toHaveCSS("opacity", "1");
-
-  // What the browser can paint before the page makes the new email dark.
-  const unscripted = await context.newPage();
-  await unscripted.setContent(await frame.getAttribute("srcdoc"));
-  const early = unscripted.locator("body");
-  await expect(early).toContainText("Edited");
-  await expect(early).toHaveCSS("opacity", "0");
-  await expect(early).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await unscripted.close();
+  expect(await page.evaluate(() => window.wasDark)).toEqual([true]);
   expect(await readDownload(page)).not.toContain("data-dark-sim");
 
   await selectOption(page, "#dark-menu-button", '[data-dark-mode="none"]');
   await expect(frame).toHaveCSS("background-color", "rgb(240, 253, 244)");
-  await expect(frame).toHaveAttribute("srcdoc", /Edited/);
-  await expect(body).toHaveCSS("opacity", "1");
+  await expect(body).not.toHaveAttribute("data-dark-sim-original");
 });
 
 test("clicking a button edits it in the email, for Outlook and in the plain text", async ({
@@ -446,7 +424,7 @@ test("the field opened by keyboard is in view on a short screen", async ({ page 
   await expect(page.locator("#download-link")).toBeInViewport({ ratio: 1 });
 });
 
-test("Escape returns the focus while the email is being redrawn", async ({ page }) => {
+test("Escape returns the focus just before the email is redrawn", async ({ page }) => {
   await page.goto("preview.html?template=weekly-report");
   const heading = page.frameLocator("#template-frame").locator("h1[tabindex]");
   const text = page.getByLabel("Text", { exact: true });
@@ -454,20 +432,47 @@ test("Escape returns the focus while the email is being redrawn", async ({ page 
   await page.keyboard.press("Enter");
   await expect(text).toBeFocused();
 
-  // Leaves the field at the moment the redraw replaces the email.
-  await text.evaluate((field) => {
-    new MutationObserver((_, observer) => {
-      observer.disconnect();
-      setTimeout(() =>
-        field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
-      );
-    }).observe(document.getElementById("template-frame"), {
-      attributeFilter: ["srcdoc"],
-    });
-  });
   await text.fill("Redrawn");
+  await text.press("Escape");
   await expect(heading).toHaveText("Redrawn");
   await expect(heading).toBeFocused();
+});
+
+test("a click or key press during a redraw still selects", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const email = page.frameLocator("#template-frame");
+  const heading = email.locator("h1");
+  const other = email.getByText("Top pages");
+  const text = page.getByLabel("Text", { exact: true });
+  await heading.click();
+  await other.hover();
+
+  // Longer than the wait before a redraw, which then has to wait for the release.
+  await text.fill("Edited");
+  await page.mouse.down();
+  await page.waitForTimeout(300);
+  await expect(heading).not.toHaveText("Edited");
+  await page.mouse.up();
+  await expect(text).toHaveValue("Top pages");
+  await expect(heading).toHaveText("Edited");
+
+  await text.fill("Most read");
+  await text.press("Escape");
+  await page.keyboard.down("Enter");
+  const edited = email.getByText("Most read");
+  await expect(edited).toBeFocused();
+  await page.keyboard.up("Enter");
+  await expect(text).toHaveValue("Most read");
+  await expect(text).toBeFocused();
+});
+
+test("a redraw keeps the document, so it never misses a click", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const frame = page.locator("#template-frame");
+  const before = await frame.evaluateHandle(({ contentDocument }) => contentDocument);
+  await page.getByLabel("Text", { exact: true }).fill("Edited");
+  await expect(page.frameLocator("#template-frame").locator("h1")).toHaveText("Edited");
+  expect(await frame.evaluate((node, doc) => node.contentDocument === doc, before)).toBe(true);
 });
 
 test("the skip link moves past the email", async ({ page }) => {

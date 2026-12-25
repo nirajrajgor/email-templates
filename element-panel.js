@@ -110,8 +110,8 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
   const findMarked = (id) =>
     frameDocument?.querySelector(`[data-edit-id="${id}"]`);
 
-  // While the email is being redrawn, or before a new duplicate is in it, only
-  // the frame can take the focus, and attach passes it on.
+  // Before a new duplicate is in the email, only the frame can take the focus, and
+  // the redraw passes it on.
   const focusEmail = (ref) => {
     focusedRef = ref;
     frame.focus();
@@ -413,6 +413,17 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
     });
   };
 
+  // Marks a new email the way the last one was marked.
+  const showRedrawn = () => {
+    mark("data-edit-section", section?.ref ?? null);
+    mark("data-edit-selected", selected?.id ?? null);
+    addTabStops(frameDocument);
+    // Replacing the email drops the focus of the element that had it.
+    if (focusedRef !== null && document.activeElement === frame) {
+      findMarked(focusedRef)?.focus({ preventScroll: true });
+    }
+  };
+
   return {
     deselect,
     refresh,
@@ -432,7 +443,8 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
         ?.querySelector("[data-edit-section]")
         ?.scrollIntoView({ block: "nearest" });
     },
-    // Each render replaces the document in the frame, so this runs every time.
+    showRedrawn,
+    // Runs once for a document, which stays when the email in it is redrawn.
     attach: (doc) => {
       frameDocument = doc;
       const sheet = new doc.defaultView.CSSStyleSheet();
@@ -450,16 +462,17 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
       doc.addEventListener("keydown", (event) => {
         if (event.key === "Escape") deselect();
         // Another key, such as Escape, cancels a press that is still held.
-        pressed = isOpenKey(event) ? event.target : null;
+        pressed = isOpenKey(event) ? findRef(event.target) : null;
         // Enter would also click a link, and Space would scroll the page.
-        if (pressed) event.preventDefault();
+        if (isOpenKey(event)) event.preventDefault();
       });
       // Opening on the key press would let a held key repeat into the field.
       doc.addEventListener("keyup", (event) => {
         if (!isOpenKey(event)) return;
-        const ref = event.target === pressed ? findRef(event.target) : null;
+        const ref = findRef(event.target);
+        const isPressed = ref !== null && ref === pressed;
         pressed = null;
-        if (!ref) return;
+        if (!isPressed) return;
         onSelect();
         openElement(ref, { isKeyboard: true });
       });
@@ -470,17 +483,8 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
       doc.addEventListener("mouseover", (event) =>
         mark("data-edit-hover", findHovered(event.target)),
       );
-      doc.documentElement.addEventListener("mouseleave", () =>
-        mark("data-edit-hover", null),
-      );
-      mark("data-edit-section", section?.ref ?? null);
-      mark("data-edit-selected", selected?.id ?? null);
-
-      addTabStops(doc);
-      // A redraw right after leaving the panel would drop the focus.
-      if (focusedRef !== null && document.activeElement === frame) {
-        findMarked(focusedRef)?.focus({ preventScroll: true });
-      }
+      doc.addEventListener("mouseleave", () => mark("data-edit-hover", null));
+      showRedrawn();
     },
   };
 };
