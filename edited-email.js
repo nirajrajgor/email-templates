@@ -71,7 +71,7 @@ export const createEditedEmail = ({
     colors: colors.map(({ to }) => to),
   });
   const originalState = readState();
-  const history = createHistory(readState);
+  let history = createHistory(readState);
 
   const restoreState = (state) => {
     edits.clear();
@@ -90,13 +90,16 @@ export const createEditedEmail = ({
   };
 
   return {
-    // The rest works once this has the file.
-    load: (html) => {
+    // The rest works once this has the file. saved is what getSaved returned on
+    // an earlier visit, if anything. There is nothing to undo in it.
+    load: (html, saved) => {
       originalHtml = html;
-      applyColors();
+      copyCount = saved?.copyCount ?? 0;
+      restoreState(saved ?? originalState);
+      history = createHistory(readState);
     },
+    getSaved: () => ({ ...readState(), copyCount }),
     isLoaded: () => originalHtml !== null,
-    getOriginalHtml: () => originalHtml,
     getHtml: (options) => buildEmail(themedHtml, edits, layout, options),
 
     // Each has a label, and the color it went from and to.

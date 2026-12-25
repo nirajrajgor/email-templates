@@ -214,6 +214,7 @@ export const initCustomizer = ({ colors, onInput }) => {
     section.className = "field";
     section.append(head, input.row, input.error);
     container.append(section);
+    reset.hidden = !isChanged(color);
     return {
       refresh: () => {
         input.setValue(color.to);

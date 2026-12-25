@@ -426,6 +426,10 @@ body {
   margin: -4px 0 8px;
 }
 
+#saved-note {
+  margin: -2px 0 6px;
+}
+
 .sr-only {
   clip-path: inset(50%);
   height: 1px;
@@ -443,6 +447,11 @@ body {
   padding-right: 4px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Without Undo, there is nothing to divide. */
+.last-change:has(+ [hidden]) {
+  border-right: 0;
 }
 
 /* Room for a count of two digits, so that Undo stays under the pointer. */
@@ -701,6 +710,11 @@ body {
   }
 
   .customize-rail:not(.is-open) .rail-body {
+    display: none;
+  }
+
+  /* A small screen needs the height for the field. */
+  #saved-note {
     display: none;
   }
 

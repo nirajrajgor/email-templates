@@ -86,6 +86,24 @@ test("a reset takes everything back, and can be undone", () => {
   assert.equal(email.getBackground(), changedBackground);
 });
 
+test("saved edits give the same email on a later visit", () => {
+  const { email, setText, setColor, change } = setUp();
+  setColor("#2563eb");
+  const first = change("duplicate");
+  setText("Only in the first duplicate", first);
+  const saved = JSON.parse(JSON.stringify(email.getSaved()));
+
+  const later = setUp();
+  later.email.load(html, saved);
+  assert.equal(later.email.getHtml(), email.getHtml());
+  assert.equal(later.email.countChanges(), email.countChanges());
+  assert.equal(later.email.lastStep(), null);
+  assert.notEqual(later.change("duplicate"), first);
+
+  later.email.reset();
+  assert.equal(later.email.getHtml(), html);
+});
+
 test("a new duplicate never gets the edits of one that was undone", () => {
   const { email, setText, change } = setUp();
   const first = change("duplicate");
