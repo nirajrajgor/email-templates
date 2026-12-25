@@ -90,7 +90,6 @@ const renderFrame = () => {
 document.title = `${template.title} | Email Template Preview`;
 titleNode.textContent = template.title.replace(/ Emailer$/, "");
 stage.style.setProperty("--template-bg", email.getBackground());
-downloadLink.href = template.file;
 downloadLink.download = template.file.split("/").pop();
 if (template.integration) {
   backLink.href = template.back;
@@ -466,7 +465,8 @@ resetButton.addEventListener("click", () => {
   email.reset();
   customizer.refresh();
   syncBackground();
-  elementPanel.refresh();
+  // The newest file can have other elements than the one people edited.
+  elementPanel.refresh(email.findMainRef());
   recordChange({ name: "reset all" });
   undoButton.focus();
 });
@@ -480,8 +480,10 @@ stage.addEventListener("click", () => {
 downloadLink.addEventListener("click", updateDownload);
 
 // The template may still be loading, or may have failed to load.
-const readEmail = async () =>
-  email.isLoaded() ? email.getHtml() : getFileContent(template.file);
+const readEmail = async () => {
+  await ready;
+  return email.isLoaded() ? email.getHtml() : getFileContent(template.file);
+};
 
 copyHtmlMenuItem.addEventListener("click", () => {
   copyDropdown.setOpen(false);
@@ -499,6 +501,7 @@ const init = async () => {
     html = await getFileContent(template.file);
   } catch (error) {
     frame.src = template.file;
+    downloadLink.href = template.file;
     return;
   }
   loadEmail(html);
@@ -519,4 +522,4 @@ const init = async () => {
   });
 };
 
-init();
+const ready = init();

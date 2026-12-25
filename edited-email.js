@@ -22,6 +22,7 @@ import {
   findSections,
   isPresent,
   moveSection,
+  parseKey,
   removeSection,
   toCopy,
 } from "./email-sections.js";
@@ -101,7 +102,14 @@ export const createEditedEmail = ({
       restoreState(saved ?? originalState);
       history = createHistory(readState);
     },
-    getSaved: () => ({ ...readState(), copyCount }),
+    // Without the edits in removed sections, which only an undo could bring back.
+    getSaved: () => ({
+      ...readState(),
+      edits: [...edits].filter(([key]) =>
+        isPresent(containers, layout, parseKey(key).ref),
+      ),
+      copyCount,
+    }),
     isLoaded: () => originalHtml !== null,
     getHtml: (options) => buildEmail(themedHtml, edits, layout, options),
 

@@ -465,7 +465,8 @@ body {
   display: none;
 }
 
-.action-button:disabled {
+.action-button:disabled,
+#download-link:not([href]) {
   cursor: default;
   opacity: 0.72;
 }

@@ -39,9 +39,10 @@ const selectOption = async (page, menuButton, option) => {
   await page.locator(option).click();
 };
 
+// The link has an address once the email has loaded.
 const readDownload = (page) =>
-  page.evaluate(async () => {
-    const response = await fetch(document.getElementById("download-link").href);
+  page.locator("#download-link[href]").evaluate(async (link) => {
+    const response = await fetch(link.href);
     return response.text();
   });
 
@@ -1310,9 +1311,38 @@ test("edits stay on the template they were made on, until a reset", async ({ pag
   await page.locator("#reset-all").click();
   await expect(email.getByText("New template")).toBeVisible();
   await expect(email.getByText("A good week")).toHaveCount(0);
+  await expect(email.locator("h1[data-edit-selected]")).toBeVisible();
   await page.locator("#undo").click();
   await expect(email.getByRole("heading", { name: "A good week" })).toBeVisible();
   await expect(email.getByText("New template")).toHaveCount(0);
+});
+
+test("an export before the email has loaded has the saved edits", async ({ page, context }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = async (text) => {
+      window.copied = text;
+    };
+  });
+  await page.goto("preview.html?template=weekly-report");
+  await page.getByLabel("Text", { exact: true }).fill("A good week");
+  await expect(page.locator("#saved-note")).toBeVisible();
+
+  let load;
+  const isLoading = new Promise((resolve) => {
+    load = resolve;
+  });
+  await context.route("**/templates/weekly-report.html", async (route) => {
+    await isLoading;
+    await route.continue();
+  });
+  await page.reload();
+  await expect(page.locator("#download-link")).not.toHaveAttribute("href");
+  await selectOption(page, "#copy-menu-button", "#copy-html-menu-item");
+  await expect(page.locator("#copy-menu-button")).toBeDisabled();
+  load();
+  await expect(page.locator("#copy-menu-button")).toHaveText("HTML copied");
+  expect(await page.evaluate(() => window.copied)).toContain("A good week");
+  expect(await readDownload(page)).toContain("A good week");
 });
 
 test("leaving asks first when the browser can't save the edits", async ({ page }) => {

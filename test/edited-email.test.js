@@ -104,6 +104,15 @@ test("saved edits give the same email on a later visit", () => {
   assert.equal(later.email.getHtml(), html);
 });
 
+test("the edits in a removed section are not saved, until an undo", () => {
+  const { email, setText, change } = setUp();
+  setText("Private");
+  change("remove");
+  assert.deepEqual(email.getSaved().edits, []);
+  email.undo();
+  assert.match(JSON.stringify(email.getSaved().edits), /Private/);
+});
+
 test("saved edits stay on the file they were made on, until a reset", () => {
   const { email, setText, setColor } = setUp();
   setText("Almost out?");
