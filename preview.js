@@ -32,6 +32,7 @@ const lastChange = document.getElementById("last-change");
 const undoButton = document.getElementById("undo");
 const resetButton = document.getElementById("reset-all");
 const overflowWarning = document.getElementById("overflow-warning");
+const editsWarning = document.getElementById("edits-warning");
 const darkMenu = document.getElementById("dark-menu");
 const darkMenuButton = document.getElementById("dark-menu-button");
 const darkMenuList = document.getElementById("dark-menu-list");
@@ -384,6 +385,14 @@ const saveEdits = () => {
   }
 };
 
+const hasSavedEdits = () => {
+  try {
+    return localStorage.getItem(saveKey) !== null;
+  } catch {
+    return false;
+  }
+};
+
 const loadEmail = (html) => {
   try {
     email.load(html, JSON.parse(localStorage.getItem(saveKey)));
@@ -525,7 +534,10 @@ downloadLink.addEventListener("click", updateDownload);
 // The template may still be loading, or may have failed to load.
 const readEmail = async () => {
   await ready;
-  return email.isLoaded() ? email.getHtml() : getFileContent(template.file);
+  if (email.isLoaded()) return email.getHtml();
+  // The file alone would leave out the edits without a word.
+  if (hasSavedEdits()) throw new Error("Unable to load the saved edits");
+  return getFileContent(template.file);
 };
 
 copyHtmlMenuItem.addEventListener("click", () => {
@@ -544,7 +556,8 @@ const init = async () => {
     html = await getFileContent(template.file);
   } catch (error) {
     frame.src = template.file;
-    downloadLink.href = template.file;
+    if (hasSavedEdits()) editsWarning.hidden = false;
+    else downloadLink.href = template.file;
     return;
   }
   loadEmail(html);

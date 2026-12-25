@@ -1396,6 +1396,56 @@ test("copying reports a template that failed to load", async ({ page }) => {
   await expect(button).toHaveText("Copy failed");
 });
 
+test("a template that failed to load once is exported only without saved edits", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = async (text) => {
+      window.copied = text;
+    };
+  });
+  const failNextLoad = () =>
+    page.route("**/templates/weekly-report.html", (route) => route.abort(), { times: 1 });
+  const warning = page.getByText("Your edits couldn't load. Reload the page to try again.");
+  const button = page.locator("#copy-menu-button");
+  const heading = page.getByLabel("Text", { exact: true });
+
+  await failNextLoad();
+  await page.goto("preview.html?template=weekly-report");
+  expect(await readDownload(page)).toContain("</html>");
+  await expect(warning).toBeHidden();
+  await selectOption(page, "#copy-menu-button", "#copy-html-menu-item");
+  await expect(button).toHaveText("HTML copied");
+
+  await page.reload();
+  await heading.fill("A good week");
+  await expect(page.locator("#saved-note")).toBeVisible();
+  await page.evaluate(() => {
+    window.copied = undefined;
+  });
+
+  await failNextLoad();
+  await page.reload();
+  await expect(warning).toBeVisible();
+  await page.frameLocator("#template-frame").getByText("Top pages").hover();
+  await page.mouse.wheel(0, 2000);
+  await expect
+    .poll(() => page.locator("#preview-stage").evaluate((stage) => stage.scrollTop))
+    .toBeGreaterThan(200);
+  await expect(warning).toBeInViewport();
+  await expect(page.locator("#download-link")).not.toHaveAttribute("href");
+  for (const item of ["#copy-html-menu-item", "#copy-text-menu-item"]) {
+    await selectOption(page, "#copy-menu-button", item);
+    await expect(button).toHaveText("Copy failed");
+  }
+  expect(await page.evaluate(() => window.copied)).toBeUndefined();
+
+  await page.reload();
+  await expect(heading).toHaveValue("A good week");
+  await expect(warning).toBeHidden();
+  expect(await readDownload(page)).toContain("A good week");
+});
+
 test("mobile, stripped-CSS, and dark preview modes remain usable", async ({
   page,
 }) => {
