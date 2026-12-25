@@ -1292,6 +1292,29 @@ test("a reset deletes the saved edits, and undoing it saves them again", async (
   await expect(page.locator("#change-summary")).toBeHidden();
 });
 
+test("edits stay on the template they were made on, until a reset", async ({ page }) => {
+  const email = page.frameLocator("#template-frame");
+  await page.goto("preview.html?template=weekly-report");
+  await page.getByLabel("Text", { exact: true }).fill("A good week");
+  await expect(page.locator("#saved-note")).toBeVisible();
+
+  await page.route("**/templates/weekly-report.html", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/<body[^>]*>/, "$&<p>New template</p>");
+    await route.fulfill({ response, body });
+  });
+  await page.reload();
+  await expect(email.getByRole("heading", { name: "A good week" })).toBeVisible();
+  await expect(email.getByText("New template")).toHaveCount(0);
+
+  await page.locator("#reset-all").click();
+  await expect(email.getByText("New template")).toBeVisible();
+  await expect(email.getByText("A good week")).toHaveCount(0);
+  await page.locator("#undo").click();
+  await expect(email.getByRole("heading", { name: "A good week" })).toBeVisible();
+  await expect(email.getByText("New template")).toHaveCount(0);
+});
+
 test("leaving asks first when the browser can't save the edits", async ({ page }) => {
   await page.addInitScript(() => {
     Storage.prototype.setItem = () => {
@@ -1314,7 +1337,7 @@ test("leaving asks first when the browser can't save the edits", async ({ page }
 
 test("saved edits that can't be read leave the original email", async ({ page }) => {
   await page.addInitScript(() => {
-    const saved = { edits: [["99999:text0", "Lost"]], layout: [], colors: ["#0f6b4f"], copyCount: 0 };
+    const saved = { edits: [["99999:text0", "Lost"]], layout: [], colors: [], html: "", copyCount: 0 };
     localStorage.setItem("edits:weekly-report", JSON.stringify(saved));
     localStorage.setItem("edits:gift-decor", "{");
   });

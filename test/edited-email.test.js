@@ -104,6 +104,29 @@ test("saved edits give the same email on a later visit", () => {
   assert.equal(later.email.getHtml(), html);
 });
 
+test("saved edits stay on the file they were made on, until a reset", () => {
+  const { email, setText, setColor } = setUp();
+  setText("Almost out?");
+  setColor("#2563eb");
+  const saved = JSON.parse(JSON.stringify(email.getSaved()));
+
+  // The new file has one element more at the top, and another brand color.
+  const newHtml = html.replace(/<body[^>]*>/, "$&<p>New</p>");
+  assert.notEqual(newHtml, html);
+  const later = createEditedEmail({ ...previewTemplates["back-in-stock"], brand: "#b42318" });
+  later.load(newHtml, saved);
+  assert.equal(later.getHtml(), email.getHtml());
+  assert.equal(later.countChanges(), 2);
+
+  later.reset();
+  later.record({ name: "reset all" });
+  assert.equal(later.getHtml(), newHtml);
+  assert.equal(later.colors[0].from, "#b42318");
+  assert.equal(later.countChanges(), 0);
+  later.undo();
+  assert.equal(later.getHtml(), email.getHtml());
+});
+
 test("a new duplicate never gets the edits of one that was undone", () => {
   const { email, setText, change } = setUp();
   const first = change("duplicate");

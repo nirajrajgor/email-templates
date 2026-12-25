@@ -65,21 +65,23 @@ export const createEditedEmail = ({
   };
 
   // Everything that a change can touch. An undo puts back the state before it.
+  // The file is part of it, because edits are stored by position in that file,
+  // and it can be a newer one on the next visit.
   const readState = () => ({
+    html: originalHtml,
     edits: [...edits],
     layout: [...layout],
-    colors: colors.map(({ to }) => to),
+    colors: colors.map((color) => ({ ...color })),
   });
   const originalState = readState();
   let history = createHistory(readState);
 
   const restoreState = (state) => {
+    originalHtml = state.html;
     edits.clear();
     state.edits.forEach(([key, value]) => edits.set(key, value));
     layout = new Map(state.layout);
-    colors.forEach((color, index) => {
-      color.to = state.colors[index];
-    });
+    colors.forEach((color, index) => Object.assign(color, state.colors[index]));
     applyColors();
   };
 
@@ -91,9 +93,10 @@ export const createEditedEmail = ({
 
   return {
     // The rest works once this has the file. saved is what getSaved returned on
-    // an earlier visit, if anything. There is nothing to undo in it.
+    // an earlier visit, if anything. It opens the file it was made on, and a
+    // reset opens this one.
     load: (html, saved) => {
-      originalHtml = html;
+      originalState.html = html;
       copyCount = saved?.copyCount ?? 0;
       restoreState(saved ?? originalState);
       history = createHistory(readState);
