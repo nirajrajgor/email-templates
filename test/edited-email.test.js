@@ -127,6 +127,50 @@ test("saved edits stay on the file they were made on, until a reset", () => {
   assert.equal(later.getHtml(), email.getHtml());
 });
 
+// People's browsers hold saves like this one. When this test fails, theirs would
+// open wrong too, so change the code and not the save.
+test("a save from the first version still opens", () => {
+  const saved = {
+    html: `<body>
+<div style="display: none">Your order</div>
+<h1>Thanks</h1>
+<p>It ships today.</p>
+<table>
+<tr><td>Mug</td><td>$8</td></tr>
+<tr><td>Bowl</td><td>$9</td></tr>
+</table>
+<div><a href="#" style="background: #2563eb">Track</a></div>
+</body>`,
+    edits: [
+      ["6~1:text0", "Plate"],
+      ["12:href", "https://example.com"],
+      ["2:text0", "Thank you"],
+    ],
+    layout: [
+      [4, [{ index: 0, copy: 0 }, { index: 0, copy: 1, slot: 1 }, { index: 1, copy: 0 }]],
+      [0, [0, 2, 1, 3, 4].map((index) => ({ index, copy: 0 }))],
+    ],
+    colors: [{ label: "Brand color", from: "#2563eb", to: "#b42318" }],
+    copyCount: 1,
+  };
+  const email = createEditedEmail({ brand: "#2563eb", background: "#ffffff" });
+  email.load(html, saved);
+  assert.equal(
+    email.getHtml(),
+    `<body>
+<div style="display: none">Your order</div>
+<p>It ships today.</p>
+<h1>Thank you</h1>
+<table>
+<tr><td>Mug</td><td>$8</td></tr>
+<tr><td>Plate</td><td>$8</td></tr>
+<tr><td>Bowl</td><td>$9</td></tr>
+</table>
+<div><a href="https://example.com" style="background: #b42318">Track</a></div>
+</body>`,
+  );
+});
+
 test("a new duplicate never gets the edits of one that was undone", () => {
   const { email, setText, change } = setUp();
   const first = change("duplicate");

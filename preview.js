@@ -334,8 +334,9 @@ const copyToClipboard = async (getContent, message) => {
 
 let downloadBlobUrl = null;
 
-// Edits are kept in this browser, for each template on its own.
-const saveKey = `edits:${id}`;
+// Edits are kept in this browser, for each template on its own. Every site on
+// nirajrajgor.github.io shares the storage, so the key starts with this one's name.
+const saveKey = `email-templates:edits:${id}`;
 let isSaved = true;
 const saveEdits = () => {
   try {

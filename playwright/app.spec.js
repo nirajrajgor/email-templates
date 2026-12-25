@@ -1338,8 +1338,8 @@ test("leaving asks first when the browser can't save the edits", async ({ page }
 test("saved edits that can't be read leave the original email", async ({ page }) => {
   await page.addInitScript(() => {
     const saved = { edits: [["99999:text0", "Lost"]], layout: [], colors: [], html: "", copyCount: 0 };
-    localStorage.setItem("edits:weekly-report", JSON.stringify(saved));
-    localStorage.setItem("edits:gift-decor", "{");
+    localStorage.setItem("email-templates:edits:weekly-report", JSON.stringify(saved));
+    localStorage.setItem("email-templates:edits:gift-decor", "{");
   });
   for (const template of ["weekly-report", "gift-decor"]) {
     await page.goto(`preview.html?template=${template}`);
