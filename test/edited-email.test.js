@@ -86,6 +86,100 @@ test("a reset takes everything back, and can be undone", () => {
   assert.equal(email.getBackground(), changedBackground);
 });
 
+test("saved edits give the same email on a later visit", () => {
+  const { email, setText, setColor, change } = setUp();
+  setColor("#2563eb");
+  const first = change("duplicate");
+  setText("Only in the first duplicate", first);
+  const saved = JSON.parse(JSON.stringify(email.getSaved()));
+
+  const later = setUp();
+  later.email.load(html, saved);
+  assert.equal(later.email.getHtml(), email.getHtml());
+  assert.equal(later.email.countChanges(), email.countChanges());
+  assert.equal(later.email.lastStep(), null);
+  assert.notEqual(later.change("duplicate"), first);
+
+  later.email.reset();
+  assert.equal(later.email.getHtml(), html);
+});
+
+test("the edits in a removed section are not saved, until an undo", () => {
+  const { email, setText, change } = setUp();
+  setText("Private");
+  change("remove");
+  assert.deepEqual(email.getSaved().edits, []);
+  email.undo();
+  assert.match(JSON.stringify(email.getSaved().edits), /Private/);
+});
+
+test("saved edits stay on the file they were made on, until a reset", () => {
+  const { email, setText, setColor } = setUp();
+  setText("Almost out?");
+  setColor("#2563eb");
+  const saved = JSON.parse(JSON.stringify(email.getSaved()));
+
+  // The new file has one element more at the top, and another brand color.
+  const newHtml = html.replace(/<body[^>]*>/, "$&<p>New</p>");
+  assert.notEqual(newHtml, html);
+  const later = createEditedEmail({ ...previewTemplates["back-in-stock"], brand: "#b42318" });
+  later.load(newHtml, saved);
+  assert.equal(later.getHtml(), email.getHtml());
+  assert.equal(later.countChanges(), 2);
+
+  later.reset();
+  later.record({ name: "reset all" });
+  assert.equal(later.getHtml(), newHtml);
+  assert.equal(later.colors[0].from, "#b42318");
+  assert.equal(later.countChanges(), 0);
+  later.undo();
+  assert.equal(later.getHtml(), email.getHtml());
+});
+
+// People's browsers hold saves like this one. When this test fails, theirs would
+// open wrong too, so change the code and not the save.
+test("a save from the first version still opens", () => {
+  const saved = {
+    html: `<body>
+<div style="display: none">Your order</div>
+<h1>Thanks</h1>
+<p>It ships today.</p>
+<table>
+<tr><td>Mug</td><td>$8</td></tr>
+<tr><td>Bowl</td><td>$9</td></tr>
+</table>
+<div><a href="#" style="background: #2563eb">Track</a></div>
+</body>`,
+    edits: [
+      ["6~1:text0", "Plate"],
+      ["12:href", "https://example.com"],
+      ["2:text0", "Thank you"],
+    ],
+    layout: [
+      [4, [{ index: 0, copy: 0 }, { index: 0, copy: 1, slot: 1 }, { index: 1, copy: 0 }]],
+      [0, [0, 2, 1, 3, 4].map((index) => ({ index, copy: 0 }))],
+    ],
+    colors: [{ label: "Brand color", from: "#2563eb", to: "#b42318" }],
+    copyCount: 1,
+  };
+  const email = createEditedEmail({ brand: "#2563eb", background: "#ffffff" });
+  email.load(html, saved);
+  assert.equal(
+    email.getHtml(),
+    `<body>
+<div style="display: none">Your order</div>
+<p>It ships today.</p>
+<h1>Thank you</h1>
+<table>
+<tr><td>Mug</td><td>$8</td></tr>
+<tr><td>Plate</td><td>$8</td></tr>
+<tr><td>Bowl</td><td>$9</td></tr>
+</table>
+<div><a href="https://example.com" style="background: #b42318">Track</a></div>
+</body>`,
+  );
+});
+
 test("a new duplicate never gets the edits of one that was undone", () => {
   const { email, setText, change } = setUp();
   const first = change("duplicate");

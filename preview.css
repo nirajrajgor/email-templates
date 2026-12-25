@@ -426,6 +426,10 @@ body {
   margin: -4px 0 8px;
 }
 
+#saved-note {
+  margin: -2px 0 6px;
+}
+
 .sr-only {
   clip-path: inset(50%);
   height: 1px;
@@ -445,6 +449,11 @@ body {
   white-space: nowrap;
 }
 
+/* Without Undo, there is nothing to divide. */
+.last-change:has(+ [hidden]) {
+  border-right: 0;
+}
+
 /* Room for a count of two digits, so that Undo stays under the pointer. */
 #reset-all {
   font-variant-numeric: tabular-nums;
@@ -456,7 +465,8 @@ body {
   display: none;
 }
 
-.action-button:disabled {
+.action-button:disabled,
+#download-link:not([href]) {
   cursor: default;
   opacity: 0.72;
 }
@@ -701,6 +711,11 @@ body {
   }
 
   .customize-rail:not(.is-open) .rail-body {
+    display: none;
+  }
+
+  /* A small screen needs the height for the field. */
+  #saved-note {
     display: none;
   }
 

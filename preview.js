@@ -25,6 +25,7 @@ const copyMenuButton = document.getElementById("copy-menu-button");
 const copyMenuList = document.getElementById("copy-menu-list");
 const copyHtmlMenuItem = document.getElementById("copy-html-menu-item");
 const copyTextMenuItem = document.getElementById("copy-text-menu-item");
+const savedNote = document.getElementById("saved-note");
 const changeSummary = document.getElementById("change-summary");
 const changeStatus = document.getElementById("change-status");
 const lastChange = document.getElementById("last-change");
@@ -89,7 +90,6 @@ const renderFrame = () => {
 document.title = `${template.title} | Email Template Preview`;
 titleNode.textContent = template.title.replace(/ Emailer$/, "");
 stage.style.setProperty("--template-bg", email.getBackground());
-downloadLink.href = template.file;
 downloadLink.download = template.file.split("/").pop();
 if (template.integration) {
   backLink.href = template.back;
@@ -315,16 +315,13 @@ const getFileContent = async (file) => {
   return response.text();
 };
 
-// Returns the copied content, or null when the copy failed.
 const copyToClipboard = async (getContent, message) => {
   const original = copyMenuButton.innerHTML;
   copyMenuButton.disabled = true;
-  let copied = null;
   try {
     const content = await getContent();
     await navigator.clipboard.writeText(content);
     copyMenuButton.textContent = message;
-    copied = content;
   } catch (error) {
     copyMenuButton.textContent = "Copy failed";
   }
@@ -332,18 +329,40 @@ const copyToClipboard = async (getContent, message) => {
     copyMenuButton.innerHTML = original;
     copyMenuButton.disabled = false;
   }, 1400);
-  return copied;
 };
 
 let downloadBlobUrl = null;
 
-// Edits live only in this page, so warn before leaving when the email differs
-// from both the original and the version last copied or downloaded.
-let savedHtml = null;
+// Edits are kept in this browser, for each template on its own. Every site on
+// nirajrajgor.github.io shares the storage, so the key starts with this one's name.
+const saveKey = `email-templates:edits:${id}`;
+let isSaved = true;
+const saveEdits = () => {
+  try {
+    if (email.countChanges()) {
+      localStorage.setItem(saveKey, JSON.stringify(email.getSaved()));
+    } else {
+      localStorage.removeItem(saveKey);
+    }
+    isSaved = true;
+  } catch {
+    // The storage can be full, or turned off in the browser's settings.
+    isSaved = false;
+  }
+};
+
+const loadEmail = (html) => {
+  try {
+    email.load(html, JSON.parse(localStorage.getItem(saveKey)));
+    email.getHtml({ withIds: true });
+  } catch {
+    // Saved edits that can't be read must not keep the template from opening.
+    email.load(html);
+  }
+};
+
 window.addEventListener("beforeunload", (event) => {
-  if (!email.isLoaded()) return;
-  const html = email.getHtml();
-  if (html !== email.getOriginalHtml() && html !== savedHtml) event.preventDefault();
+  if (!isSaved && email.countChanges()) event.preventDefault();
 });
 
 const updateDownload = () => {
@@ -363,7 +382,10 @@ const syncChangeSummary = () => {
   const step = email.lastStep();
   // Moving a section and moving it back leaves no change, but two steps.
   changeSummary.hidden = !count && !step;
-  const last = step ? `Last: ${step.name}` : "";
+  savedNote.hidden = !count || !step || !isSaved;
+  // Changes without a step are from an earlier visit.
+  const restored = count ? "Your edits are back" : "";
+  const last = step ? `Last: ${step.name}` : restored;
   // "Last: text color" says enough, and the row has little room.
   lastChange.textContent = last.replace(/ change$/, "");
   lastChange.title = last;
@@ -382,6 +404,7 @@ const syncChangeSummary = () => {
 // Redraw once after a burst of picker or keyboard input.
 let updateTimer;
 const updateSoon = () => {
+  saveEdits();
   syncChangeSummary();
   clearTimeout(updateTimer);
   updateTimer = setTimeout(() => {
@@ -442,7 +465,8 @@ resetButton.addEventListener("click", () => {
   email.reset();
   customizer.refresh();
   syncBackground();
-  elementPanel.refresh();
+  // The newest file can have other elements than the one people edited.
+  elementPanel.refresh(email.findMainRef());
   recordChange({ name: "reset all" });
   undoButton.focus();
 });
@@ -453,19 +477,17 @@ stage.addEventListener("click", () => {
 });
 
 // The last keystroke may still be waiting for the redraw.
-downloadLink.addEventListener("click", () => {
-  updateDownload();
-  if (email.isLoaded()) savedHtml = email.getHtml();
-});
+downloadLink.addEventListener("click", updateDownload);
 
 // The template may still be loading, or may have failed to load.
-const readEmail = async () =>
-  email.isLoaded() ? email.getHtml() : getFileContent(template.file);
+const readEmail = async () => {
+  await ready;
+  return email.isLoaded() ? email.getHtml() : getFileContent(template.file);
+};
 
-copyHtmlMenuItem.addEventListener("click", async () => {
+copyHtmlMenuItem.addEventListener("click", () => {
   copyDropdown.setOpen(false);
-  const copied = await copyToClipboard(readEmail, "HTML copied");
-  savedHtml = copied ?? savedHtml;
+  copyToClipboard(readEmail, "HTML copied");
 });
 
 copyTextMenuItem.addEventListener("click", () => {
@@ -479,9 +501,13 @@ const init = async () => {
     html = await getFileContent(template.file);
   } catch (error) {
     frame.src = template.file;
+    downloadLink.href = template.file;
     return;
   }
-  email.load(html);
+  loadEmail(html);
+  syncBackground();
+  syncChangeSummary();
+  updateDownload();
   elementPanel.refresh(email.findMainRef());
   renderFrame();
 
@@ -496,4 +522,4 @@ const init = async () => {
   });
 };
 
-init();
+const ready = init();

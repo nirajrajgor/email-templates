@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 // Templates load images from picsum.photos and other hosts, and the app pages
@@ -38,9 +39,10 @@ const selectOption = async (page, menuButton, option) => {
   await page.locator(option).click();
 };
 
+// The link has an address once the email has loaded.
 const readDownload = (page) =>
-  page.evaluate(async () => {
-    const response = await fetch(document.getElementById("download-link").href);
+  page.locator("#download-link[href]").evaluate(async (link) => {
+    const response = await fetch(link.href);
     return response.text();
   });
 
@@ -1231,74 +1233,149 @@ test("typing in another field does not scroll to a link warning", async ({ page 
   await expect(inboxPreview).toBeInViewport({ ratio: 1 });
 });
 
-test("leaving with edits asks first, and downloading clears that", async ({
+test("edits are still there on the next visit, for each template on its own", async ({
   page,
 }) => {
-  await page.goto("preview.html?template=weekly-report");
-  await page.frameLocator("#template-frame").getByText("Top pages").click();
-  await page.getByLabel("Text", { exact: true }).fill("Popular pages");
+  const email = page.frameLocator("#template-frame");
+  const brand = page.getByLabel("Brand color hex value");
+  const rows = email.getByText("/pricing", { exact: true });
+  let dialogs = 0;
+  page.on("dialog", (dialog) => {
+    dialogs += 1;
+    return dialog.accept();
+  });
 
+  await page.goto("preview.html?template=weekly-report");
+  await expect(page.locator("#saved-note")).toBeHidden();
+  await brand.fill("#123456");
+  await rows.click();
+  await page.getByRole("button", { name: "Duplicate" }).click();
+  await expect(rows).toHaveCount(2);
+  await email.getByText("Top pages").click();
+  await page.getByLabel("Text", { exact: true }).fill("Popular pages");
+  await expect(page.locator("#saved-note")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.locator("#download-link").click();
+  const edited = readFileSync(await (await download).path(), "utf8");
+
+  await page.goto("preview.html?template=gift-decor");
+  await expect(email.getByText("Popular pages")).toHaveCount(0);
+  await expect(page.locator("#change-summary")).toBeHidden();
+
+  await page.goto("preview.html?template=weekly-report");
+  await expect(email.getByText("Popular pages")).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  await expect(brand).toHaveValue("#123456");
+  await expect(page.getByRole("button", { name: "Reset brand color" })).toBeVisible();
+  await expect(page.locator("#last-change")).toHaveText("Your edits are back");
+  await expect(page.locator("#undo")).toBeHidden();
+  expect(await readDownload(page)).toBe(edited);
+  expect(dialogs).toBe(0);
+});
+
+test("a reset deletes the saved edits, and undoing it saves them again", async ({ page }) => {
+  const text = page.getByLabel("Text", { exact: true });
+  await page.goto("preview.html?template=weekly-report");
+  const original = await text.inputValue();
+  await text.fill("A good week");
+  await page.reload();
+  await expect(text).toHaveValue("A good week");
+
+  await page.locator("#reset-all").click();
+  await expect(page.locator("#saved-note")).toBeHidden();
+  await page.locator("#undo").click();
+  await page.reload();
+  await expect(text).toHaveValue("A good week");
+
+  await page.locator("#reset-all").click();
+  await page.reload();
+  await expect(text).toHaveValue(original);
+  await expect(page.locator("#change-summary")).toBeHidden();
+});
+
+test("edits stay on the template they were made on, until a reset", async ({ page }) => {
+  const email = page.frameLocator("#template-frame");
+  await page.goto("preview.html?template=weekly-report");
+  await page.getByLabel("Text", { exact: true }).fill("A good week");
+  await expect(page.locator("#saved-note")).toBeVisible();
+
+  await page.route("**/templates/weekly-report.html", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/<body[^>]*>/, "$&<p>New template</p>");
+    await route.fulfill({ response, body });
+  });
+  await page.reload();
+  await expect(email.getByRole("heading", { name: "A good week" })).toBeVisible();
+  await expect(email.getByText("New template")).toHaveCount(0);
+
+  await page.locator("#reset-all").click();
+  await expect(email.getByText("New template")).toBeVisible();
+  await expect(email.getByText("A good week")).toHaveCount(0);
+  await expect(email.locator("h1[data-edit-selected]")).toBeVisible();
+  await page.locator("#undo").click();
+  await expect(email.getByRole("heading", { name: "A good week" })).toBeVisible();
+  await expect(email.getByText("New template")).toHaveCount(0);
+});
+
+test("an export before the email has loaded has the saved edits", async ({ page, context }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = async (text) => {
+      window.copied = text;
+    };
+  });
+  await page.goto("preview.html?template=weekly-report");
+  await page.getByLabel("Text", { exact: true }).fill("A good week");
+  await expect(page.locator("#saved-note")).toBeVisible();
+
+  let load;
+  const isLoading = new Promise((resolve) => {
+    load = resolve;
+  });
+  await context.route("**/templates/weekly-report.html", async (route) => {
+    await isLoading;
+    await route.continue();
+  });
+  await page.reload();
+  await expect(page.locator("#download-link")).not.toHaveAttribute("href");
+  await selectOption(page, "#copy-menu-button", "#copy-html-menu-item");
+  await expect(page.locator("#copy-menu-button")).toBeDisabled();
+  load();
+  await expect(page.locator("#copy-menu-button")).toHaveText("HTML copied");
+  expect(await page.evaluate(() => window.copied)).toContain("A good week");
+  expect(await readDownload(page)).toContain("A good week");
+});
+
+test("leaving asks first when the browser can't save the edits", async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("Full", "QuotaExceededError");
+    };
+  });
   let dialogs = 0;
   page.on("dialog", (dialog) => {
     dialogs += 1;
     return dialog.dismiss();
   });
+  await page.goto("preview.html?template=weekly-report");
+  await page.getByLabel("Text", { exact: true }).fill("A good week");
+  await expect(page.locator("#reset-all")).toHaveText("Reset all (1)");
+  await expect(page.locator("#saved-note")).toBeHidden();
   await page.locator("#back-link").click();
   await expect.poll(() => dialogs).toBe(1);
   await expect(page).toHaveURL(/preview\.html/);
-
-  const download = page.waitForEvent("download");
-  await page.locator("#download-link").click();
-  expect((await download).suggestedFilename()).toBe("weekly-report.html");
-  await page.locator("#back-link").click();
-  await expect(page).toHaveURL(/index\.html$/);
-  expect(dialogs).toBe(1);
 });
 
-test("a brand color or an edit made during a copy still warns on leaving", async ({
-  page,
-}) => {
+test("saved edits that can't be read leave the original email", async ({ page }) => {
   await page.addInitScript(() => {
-    navigator.clipboard.writeText = () =>
-      new Promise((resolve) => {
-        window.finishCopy = resolve;
-      });
+    const saved = { edits: [["99999:text0", "Lost"]], layout: [], colors: [], html: "", copyCount: 0 };
+    localStorage.setItem("email-templates:edits:weekly-report", JSON.stringify(saved));
+    localStorage.setItem("email-templates:edits:gift-decor", "{");
   });
-  let dialogs = 0;
-  page.on("dialog", (dialog) => {
-    dialogs += 1;
-    return dialog.dismiss();
-  });
-  const copyHtml = async () => {
-    await selectOption(page, "#copy-menu-button", "#copy-html-menu-item");
-    await page.waitForFunction(() => window.finishCopy);
-  };
-  const finishCopy = async () => {
-    await page.evaluate(() => {
-      window.finishCopy();
-      window.finishCopy = null;
-    });
-    await expect(page.locator("#copy-menu-button")).toHaveText("HTML copied");
-    await expect(page.locator("#copy-menu-button")).toBeEnabled();
-  };
-  await page.goto("preview.html?template=weekly-report");
-  const brand = page.getByLabel("Brand color hex value");
-
-  await brand.fill("#123456");
-  await page.locator("#back-link").click();
-  await expect.poll(() => dialogs).toBe(1);
-
-  await copyHtml();
-  await brand.fill("#654321");
-  await finishCopy();
-  await page.locator("#back-link").click();
-  await expect.poll(() => dialogs).toBe(2);
-
-  await copyHtml();
-  await finishCopy();
-  await page.locator("#back-link").click();
-  await expect(page).toHaveURL(/index\.html$/);
-  expect(dialogs).toBe(2);
+  for (const template of ["weekly-report", "gift-decor"]) {
+    await page.goto(`preview.html?template=${template}`);
+    await expect(page.locator("#element-title")).toHaveText("Heading");
+    await expect(page.locator("#change-summary")).toBeHidden();
+  }
 });
 
 test("copying reports a template that failed to load", async ({ page }) => {
