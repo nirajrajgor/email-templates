@@ -597,6 +597,13 @@ body {
   text-align: center;
 }
 
+/* Says why the export buttons don't work, and those are always in view. */
+#edits-warning {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
 #copy-menu-button:focus-visible,
 #download-link:focus-visible,
 .dark-toggle:focus-visible,
