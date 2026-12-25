@@ -1,5 +1,5 @@
 import { initCustomizer } from "./customizer.js";
-import { applyDarkSimulation, hideUntilSimulated } from "./dark-mode.js";
+import { applyDarkSimulation } from "./dark-mode.js";
 import { initElementPanel } from "./element-panel.js";
 import { createEditedEmail } from "./edited-email.js";
 import { emailToText } from "./email-to-text.js";
@@ -62,13 +62,16 @@ const attachPanel = () => {
   const doc = frame.contentDocument;
   if (doc?.URL !== "about:srcdoc" || doc.readyState === "loading") return false;
   if (doc === attachedDocument) return false;
-  // The first draw needs its height now, or the email jumps back to the top once its
-  // images have loaded. A redraw is shorter until then, so it keeps its height.
-  if (!attachedDocument) syncPreviewSize();
+  // The email needs its height now, or it jumps back to the top once its images have
+  // loaded.
+  syncPreviewSize();
   attachedDocument = doc;
   elementPanel.attach(doc);
   doc.addEventListener("keydown", undoByKey);
-  // The new document starts out light, and stays so if this waits for the load.
+  doc.addEventListener("pointerdown", holdUpdate);
+  doc.addEventListener("pointerup", resumeUpdate);
+  doc.addEventListener("pointercancel", resumeUpdate);
+  // The document starts out light, and stays so if this waits for the load.
   syncFrameDarkSimulation();
   return true;
 };
@@ -79,11 +82,37 @@ const attachWhenParsed = () => {
   });
 };
 
+// Puts the new email in the document that is already there. Loading a document takes
+// a moment, and a click in that moment would do nothing.
+const replaceEmail = (doc, html) => {
+  const next = new DOMParser().parseFromString(html, "text/html");
+  doc.documentElement.replaceWith(next.documentElement);
+  syncFrameDarkSimulation();
+  elementPanel.showRedrawn();
+
+  // The email is shorter until its images are there, so it keeps its height.
+  frameResizeObserver.disconnect();
+  const root = doc.documentElement;
+  const settle = () => {
+    const isCurrent = doc.documentElement === root;
+    if (isCurrent && [...doc.images].every((image) => image.complete)) showSettled();
+  };
+  [...doc.images].forEach((image) => {
+    image.addEventListener("load", settle);
+    image.addEventListener("error", settle);
+  });
+  settle();
+};
+
 const renderFrame = () => {
   if (!email.isLoaded()) return;
   const html = email.getHtml({ withIds: true });
   const shown = stripsEmbeddedCss(viewportMode) ? removeStyleBlocks(html) : html;
-  frame.srcdoc = darkMode === "none" ? shown : hideUntilSimulated(shown);
+  if (attachedDocument && attachedDocument === frame.contentDocument) {
+    replaceEmail(attachedDocument, shown);
+    return;
+  }
+  frame.srcdoc = shown;
   attachWhenParsed();
 };
 
@@ -171,7 +200,8 @@ const syncPreviewSize = () => {
 const syncSoon = () => requestAnimationFrame(syncPreviewSize);
 const frameResizeObserver = new ResizeObserver(syncSoon);
 
-frame.addEventListener("load", () => {
+// Runs once the images of the email are there, so it has its full height.
+const showSettled = () => {
   const doc = frame.contentDocument;
   frameResizeObserver.disconnect();
   if (doc) {
@@ -179,10 +209,13 @@ frame.addEventListener("load", () => {
     frameResizeObserver.observe(doc.body);
   }
   syncPreviewSize();
-  syncFrameDarkSimulation();
+  elementPanel.revealSection();
+};
+
+frame.addEventListener("load", () => {
   // Animation frames stop in a background tab, so the load attaches it too.
   if (attachPanel()) cancelAnimationFrame(attachRequest);
-  elementPanel.revealSection();
+  showSettled();
 });
 window.addEventListener("resize", syncSoon);
 syncSoon();
@@ -402,15 +435,25 @@ const syncChangeSummary = () => {
 };
 
 // Redraw once after a burst of picker or keyboard input.
-let updateTimer;
-const updateSoon = () => {
-  saveEdits();
-  syncChangeSummary();
+let updateTimer = null;
+const restartUpdateTimer = () => {
   clearTimeout(updateTimer);
   updateTimer = setTimeout(() => {
+    updateTimer = null;
     renderFrame();
     updateDownload();
   }, 150);
+};
+const updateSoon = () => {
+  saveEdits();
+  syncChangeSummary();
+  restartUpdateTimer();
+};
+
+// A click is lost when its element is replaced between the press and the release.
+const holdUpdate = () => clearTimeout(updateTimer);
+const resumeUpdate = () => {
+  if (updateTimer !== null) restartUpdateTimer();
 };
 
 const recordChange = (change) => {

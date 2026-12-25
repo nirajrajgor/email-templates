@@ -40,14 +40,6 @@ const remap = (color, role, mode) => {
     : null;
 };
 
-// The browser can paint a new email once before a script can reach it. Until
-// the simulation is applied, only the frame's own dark background shows.
-// Opacity hides the email without taking the keyboard focus from it.
-const HOLD_ATTR = "data-dark-sim-hold";
-const HOLD_STYLE = `<style ${HOLD_ATTR}>html,body{background:none!important}body{opacity:0!important}</style>`;
-export const hideUntilSimulated = (html) =>
-  html.replace(/<head\b[^>]*>/i, (head) => head + HOLD_STYLE);
-
 const applyProperty = (element, property, computed, role, mode) => {
   const color = parseColor(computed);
   if (!color?.a) return;
@@ -63,7 +55,6 @@ const applyProperty = (element, property, computed, role, mode) => {
 
 export const applyDarkSimulation = (doc, mode) => {
   if (!doc?.body) return;
-  doc.querySelector(`[${HOLD_ATTR}]`)?.remove();
   clearDarkSimulation(doc);
   if (!mode) return;
 
