@@ -1406,7 +1406,7 @@ test("a template that failed to load once is exported only without saved edits",
   });
   const failNextLoad = () =>
     page.route("**/templates/weekly-report.html", (route) => route.abort(), { times: 1 });
-  const warning = page.getByText("Your edits couldn't load. Reload the page to try again.");
+  const warning = page.getByText("Your edits are safe but couldn't load. Reload the page to try again.");
   const button = page.locator("#copy-menu-button");
   const heading = page.getByLabel("Text", { exact: true });
 
