@@ -228,7 +228,7 @@
     "lastmod": "2026-07-28",
     "image": "better-auth-verify-email-preview.png",
     "title": "Better Auth Verify Email HTML Template",
-    "description": "Ask new users to confirm their email address with a secure, single-use verification link."
+    "description": "Ask new users to confirm their email address with a secure verification link that expires in 1 hour."
   },
   "better-auth-reset-password.html": {
     "lastmod": "2026-07-28",
