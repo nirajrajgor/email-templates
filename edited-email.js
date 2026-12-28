@@ -1,5 +1,6 @@
 // The email as people have changed it: its texts, links and colors, the order
-// of its sections and the brand color, with an undo that covers all of them.
+// of its sections, the brand color and the company name, with an undo that covers all
+// of them.
 //
 // The page and the panel ask it for the email and draw that. It does not know
 // about either of them.
@@ -10,7 +11,9 @@ import {
   findMainElement,
   findWrittenLink,
   parseEmail,
+  readText,
 } from "./email-edits.js";
+import { findNamedTexts, findOldNames, hasName, renameHtml, renameText } from "./email-name.js";
 import {
   buildEmail,
   copyEdits,
@@ -18,6 +21,7 @@ import {
   describeRef,
   duplicateSection,
   findLinkMismatches,
+  findRefs,
   findSection,
   findSections,
   findUnfinishedLinks,
@@ -29,6 +33,9 @@ import {
 } from "./email-sections.js";
 import { createHistory } from "./history.js";
 
+// Most templates are from this company. The others say their own.
+const COMPANY_NAME = "Acme";
+
 const isRecolored = ({ from, to }) => from.toLowerCase() !== to.toLowerCase();
 
 export const createEditedEmail = ({
@@ -37,30 +44,39 @@ export const createEditedEmail = ({
   background,
   pinned,
   themedExtra,
+  companyName = COMPANY_NAME,
 }) => {
   const colors = [
     ...(brand ? [{ label: "Brand color", from: brand, to: brand }] : []),
     ...(brand && accent ? [{ label: "Accent color", from: accent, to: accent }] : []),
   ];
+  const name = { from: companyName, to: companyName };
   const edits = new Map();
+  // The name and the edits before the name was typed. Each letter starts from here, or
+  // the "A" of a new name would be changed again in every text that says "A".
+  let beforeName = null;
   let layout = new Map();
   // Copy numbers are never used twice, so a removed duplicate cannot lend its
   // edits to a new one. An undo leaves this number alone.
   let copyCount = 0;
 
   // The email is always rebuilt in one direction: the file, then the brand
-  // color, then the edits and the order of the sections. An edited element
-  // therefore keeps its own color.
+  // color and the company name, then the edits and the order of the sections. An
+  // edited element therefore keeps its own color.
   let originalHtml = null;
   let themedHtml = null;
   let doc = null;
   let containers = [];
   let writtenLink = null;
+  // The keys of the texts that say the company name in the file.
+  let namedTexts = [];
 
-  const applyColors = () => {
-    themedHtml = colors.some(isRecolored)
+  const applyTheme = () => {
+    const recolored = colors.some(isRecolored)
       ? rethemeHtml(originalHtml, colors, { pinned, themedExtra })
       : originalHtml;
+    namedTexts = findNamedTexts(parseEmail(recolored), name.from);
+    themedHtml = renameHtml(recolored, name);
     doc = parseEmail(themedHtml);
     containers = findSections(doc);
     writtenLink = findWrittenLink(doc);
@@ -74,6 +90,7 @@ export const createEditedEmail = ({
     edits: [...edits],
     layout: [...layout],
     colors: colors.map((color) => ({ ...color })),
+    name: { ...name },
   });
   const originalState = readState();
   let history = createHistory(readState);
@@ -84,13 +101,33 @@ export const createEditedEmail = ({
     state.edits.forEach(([key, value]) => edits.set(key, value));
     layout = new Map(state.layout);
     colors.forEach((color, index) => Object.assign(color, state.colors[index]));
-    applyColors();
+    // Edits that were saved before the name could be changed have none.
+    Object.assign(name, state.name ?? originalState.name);
+    beforeName = null;
+    applyTheme();
   };
 
   const findChangedLayout = (action, section) => {
     if (action === "duplicate") return duplicateSection(layout, section, copyCount + 1);
     if (action === "remove") return removeSection(layout, section);
     return moveSection(layout, section, action === "up" ? -1 : 1);
+  };
+
+  const isNamedInFile = (key) => {
+    const { id, property } = parseKey(key);
+    return namedTexts.includes(`${id}:${property}`);
+  };
+
+  // The keys of the texts in the email that say the company name now.
+  const findNamePlaces = () => {
+    const textKeys = [...edits.keys()].filter((key) => parseKey(key).property.startsWith("text"));
+    const keys = [...namedTexts, ...textKeys].flatMap((key) => {
+      const { id, property } = parseKey(key);
+      return findRefs(containers, layout, id).map((ref) => `${ref}:${property}`);
+    });
+    return [...new Set(keys)].filter((key) =>
+      edits.has(key) ? hasName(edits.get(key), name.to) : isNamedInFile(key),
+    );
   };
 
   return {
@@ -122,8 +159,39 @@ export const createEditedEmail = ({
         : background,
     setColor: (color, value) => {
       color.to = value;
-      applyColors();
+      applyTheme();
     },
+
+    // from is the name in the file, and to the one that the email has now.
+    name,
+    // False for an email that shows its company only as a logo, or not at all.
+    hasName: () => namedTexts.length > 0,
+    // An empty name brings back the one in the file.
+    setName: (value) => {
+      beforeName ??= { name: name.to, edits: [...edits] };
+      name.to = value.trim() || name.from;
+      applyTheme();
+      edits.clear();
+      beforeName.edits.forEach(([key, before]) => {
+        const { id, property } = parseKey(key);
+        if (!property.startsWith("text")) return edits.set(key, before);
+        const after = renameText(before, { from: beforeName.name, to: name.to });
+        const source = readText(doc, doc.nodes[id].texts[property.slice(4)]);
+        // Someone may have typed the new name there already.
+        if (after !== source) edits.set(key, after);
+      });
+    },
+    countNamePlaces: () => findNamePlaces().length,
+    // Whether another text says the company name as well. A text counts too when the
+    // name was changed only there, until there is a new name for all of them.
+    isNameElsewhere: (key) => {
+      const places = findNamePlaces();
+      const isNamed = places.includes(key) || (name.from === name.to && isNamedInFile(key));
+      return isNamed && places.some((other) => other !== key);
+    },
+    // What still has the name in the file: "logo", promo "code", and "web" and
+    // "email" addresses.
+    findOldNames: () => findOldNames(buildEmail(themedHtml, edits, layout), name),
 
     // Elements are named by their ref, such as "12", or "12~1" in a duplicate.
     isPresent: (ref) => isPresent(containers, layout, ref),
@@ -140,12 +208,16 @@ export const createEditedEmail = ({
     getEdit: (key) => edits.get(key),
     isEdited: (key) => edits.has(key),
     setEdit: ({ kind, key, source }, value) => {
+      beforeName = null;
       // A chosen color is kept even when it matches, so a later brand color
       // change leaves it alone.
       if (kind !== "color" && value === source) edits.delete(key);
       else edits.set(key, value);
     },
-    resetEdit: (key) => edits.delete(key),
+    resetEdit: (key) => {
+      beforeName = null;
+      edits.delete(key);
+    },
 
     findSection: (ref) => findSection(containers, layout, ref),
     // The actions are up, down, duplicate and remove.
@@ -155,6 +227,7 @@ export const createEditedEmail = ({
     changeSection: (action, section, ref) => {
       const next = findChangedLayout(action, section);
       if (!next) return ref;
+      beforeName = null;
       if (action === "duplicate") {
         copyCount += 1;
         copyEdits(edits, layout, section, copyCount);
@@ -165,7 +238,9 @@ export const createEditedEmail = ({
     },
 
     countChanges: () =>
-      countChanges(containers, layout, edits) + colors.filter(isRecolored).length,
+      countChanges(containers, layout, edits) +
+      colors.filter(isRecolored).length +
+      (name.from === name.to ? 0 : 1),
 
     // Call this after each change, with what createHistory takes.
     record: (change) => history.record(change),

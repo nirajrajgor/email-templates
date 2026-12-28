@@ -1,5 +1,5 @@
-// How the preview page shows each template: its title and the colors that people
-// can change. A template that is missing here opens Purchase Confirmation.
+// How the preview page shows each template: its title, and the colors and the company
+// name that people can change. The name is Acme where none is given. A template that is missing here opens Purchase Confirmation.
 
 const supabaseTemplate = (title) => ({
   title: `Supabase ${title}`,
@@ -41,6 +41,7 @@ export const previewTemplates = {
   },
   "promotional-offer": {
     title: "Promotional Offer Emailer",
+    companyName: "APPLEE",
     background: "#ff9b12",
     brand: "#ff9b12",
   },
@@ -63,11 +64,13 @@ export const previewTemplates = {
   },
   "ai-newsletter": {
     title: "AI Newsletter Emailer",
+    companyName: "Daily AI News",
     background: "#06120d",
     brand: "#007bff",
   },
   "music-event-promotion": {
     title: "Music Event Promotion Emailer",
+    companyName: "Coldplayyy",
     background: "#f4f4f4",
     brand: "#ffd700",
     accent: "#007bff",
@@ -126,6 +129,7 @@ export const previewTemplates = {
   },
   "product-promotion": {
     title: "Product Promotion HTML Email Template",
+    companyName: "TrailForge",
     background: "#141a08",
     brand: "#c9d36a",
   },
@@ -240,24 +244,28 @@ export const previewTemplates = {
   },
   "waitlist-confirmation": {
     title: "Waitlist Confirmation Emailer",
+    companyName: "Fieldnote",
     background: "#e9ecf5",
     brand: "#2340c8",
     themedExtra: ["#dfe3ec", "#e9ecf5"],
   },
   "comment-mention": {
     title: "Comment Mention Emailer",
+    companyName: "Plainboard",
     background: "#e6ecee",
     brand: "#0b5c7a",
     themedExtra: ["#dce4e7", "#e6ecee"],
   },
   "event-ticket": {
     title: "Event Ticket Emailer",
+    companyName: "Lowtide Film Festival",
     background: "#e9e9dc",
     brand: "#47561b",
     themedExtra: ["#dddfce", "#e9e9dc"],
   },
   "loyalty-points-update": {
     title: "Loyalty Points Update Emailer",
+    companyName: "Pressroom Coffee",
     background: "#efe6e7",
     brand: "#4a1722",
     pinned: ["#f5b04c", "#2c1517"],
@@ -265,6 +273,7 @@ export const previewTemplates = {
   },
   "year-in-review": {
     title: "Year in Review Emailer",
+    companyName: "Milepost",
     background: "#e3e7ec",
     brand: "#0c2340",
     pinned: ["#f2601d"],

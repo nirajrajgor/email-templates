@@ -1,0 +1,192 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { createEditedEmail } from "../edited-email.js";
+import { parseEmail, readText } from "../email-edits.js";
+import { findOldNames, hasName, renameHtml, renameText } from "../email-name.js";
+import { previewTemplates } from "../preview-templates.js";
+import { templates } from "./templates.js";
+
+const open = (id) => {
+  const html = templates.get(`${id}.html`);
+  const email = createEditedEmail(previewTemplates[id]);
+  email.load(html);
+  const record = (name, key) => email.record({ name, key });
+  // The texts that a person can see, by their key.
+  const readTexts = () => {
+    const doc = parseEmail(email.getHtml());
+    return doc.nodes.flatMap(({ texts }) => texts.map((range) => readText(doc, range)));
+  };
+  const fieldOf = (text) => {
+    const doc = parseEmail(html);
+    const node = doc.nodes.find(({ texts }) =>
+      texts.some((range) => readText(doc, range) === text),
+    );
+    const ref = String(node.id);
+    return { ref, field: email.describe(ref).fields.find(({ kind }) => kind === "text") };
+  };
+  return { html, email, record, readTexts, fieldOf };
+};
+
+test("only the whole name is changed, and capitals stay capitals", () => {
+  const rename = (text, from = "Acme", to = "Lumen") => renameText(text, { from, to });
+  assert.equal(rename("Acme's team, Acme. ACME (Acme)"), "Lumen's team, Lumen. LUMEN (Lumen)");
+  const others = "acme.com Acme.com support@Acme.com @Acme Acme_gift Acmeology ACME40 Ácme";
+  assert.equal(rename(others), others);
+  assert.equal(rename("APPLEE and APPLEE40", "APPLEE"), "Lumen and APPLEE40");
+  assert.equal(rename("Pressroom\n  Coffee", "Pressroom Coffee"), "Lumen");
+  assert.equal(rename("Acme", "Acme", "$& $1"), "$& $1");
+  assert.equal(rename("Is it A+B?", "A+B"), "Is it Lumen?");
+});
+
+test("a new name changes every text of every template, and nothing else", () => {
+  const withoutField = [];
+  Object.keys(previewTemplates).forEach((id) => {
+    const { html, email, readTexts } = open(id);
+    const { from } = email.name;
+    if (!email.hasName()) {
+      withoutField.push(id);
+      assert.ok(!readTexts().some((text) => hasName(text, from)), id);
+      return;
+    }
+    const before = readTexts();
+    const places = email.countNamePlaces();
+    assert.equal(places, before.filter((text) => hasName(text, from)).length, id);
+
+    email.setName("Lumen");
+    const after = readTexts();
+    assert.ok(!after.some((text) => hasName(text, from)), id);
+    assert.equal(after.filter((text) => hasName(text, "Lumen")).length, places, id);
+    assert.equal(after.length, before.length, id);
+    assert.equal(email.countNamePlaces(), places, id);
+    assert.equal(email.countChanges(), 1, id);
+    // The element ids are positions, which the edits rely on.
+    const tagsOf = (source) => parseEmail(source).nodes.map(({ tag }) => tag);
+    assert.deepEqual(tagsOf(email.getHtml()), tagsOf(html), id);
+
+    email.setName("");
+    assert.equal(email.getHtml(), html, id);
+  });
+  // A new template that is listed here needs its companyName in preview-templates.js,
+  // unless it says no name.
+  assert.deepEqual(withoutField.sort(), [
+    "abandoned-cart",
+    "gift-decor",
+    "product-confirmation",
+    "shopping-deals",
+    "supabase-confirm-signup",
+    "supabase-email-otp",
+    "supabase-invite-user",
+    "supabase-magic-link",
+    "supabase-reset-password",
+  ]);
+});
+
+test("a name also changes image descriptions, Outlook buttons and messages in links", () => {
+  const html = `<body><img src="https://a.co/acme.png" alt="acme"><!--[if mso]><v:roundrect href="#"><center style="color: #fff">Join Acme</center></v:roundrect><![endif]--><a href="#">Join Acme</a><a href="https://wa.me/?text=I%20like%20Acme%20a%20lot%3A%20https%3A%2F%2Facme.com">Send</a><a href="mailto:?subject=%2420%20off%20Acme&amp;body=Try%20Acme">Email</a></body>`;
+  const name = { from: "Acme", to: 'Tom & "Jo\'s" `Co`' };
+  const text = 'Tom &amp; "Jo\'s" &#96;Co&#96;';
+  const link = "Tom%20%26%20%22Jo%27s%22%20%60Co%60";
+  assert.equal(
+    renameHtml(html, name),
+    html
+      .replace('alt="acme"', `alt="${text.replace(/"/g, "&quot;")}"`)
+      .replace(/Join Acme/g, () => `Join ${text}`)
+      .replace(/%20Acme/g, `%20${link}`),
+  );
+});
+
+test("the logo and the addresses that keep the old name are found", () => {
+  const find = (id) => {
+    const { email } = open(id);
+    email.setName("Lumen");
+    return [...email.findOldNames()].sort();
+  };
+  assert.deepEqual(find("year-in-review"), []);
+  assert.deepEqual(find("birthday"), ["logo"]);
+  assert.deepEqual(find("referral"), ["logo", "web"]);
+  assert.deepEqual(find("ecommerce-order"), ["email", "logo", "web"]);
+  assert.deepEqual(find("welcome-onboarding"), ["email", "web"]);
+  assert.deepEqual(find("waitlist-confirmation"), ["web"]);
+  assert.deepEqual(find("promotional-offer"), ["code"]);
+  // The logo is the texts TRAIL and FORGE.
+  assert.deepEqual(find("product-promotion"), ["logo"]);
+
+  const name = { from: "Acme" };
+  assert.deepEqual([...findOldNames('<body><img src="https://a.co/lumen.png"></body>', name)], []);
+});
+
+test("typing a name changes edited texts too, but only where they said the old one", () => {
+  const { email, record, readTexts, fieldOf } = open("birthday");
+  const { field } = fieldOf("You shared your birthday with Acme.");
+  email.setEdit(field, "A gift from Acme, for a good year.");
+  record("text");
+  // Each letter is a new name, and "A" is also a word of the edited text.
+  ["A", "Au", "Aur", "Aura", "Aur", "Au", "A", "", "L", "Lumen"].forEach((name) => {
+    email.setName(name);
+    record("company name", "company name");
+  });
+  assert.ok(readTexts().includes("A gift from Lumen, for a good year."));
+  assert.ok(readTexts().some((text) => text.startsWith("© 2026 Lumen Inc.")));
+
+  email.undo();
+  assert.ok(readTexts().includes("A gift from Acme, for a good year."));
+  assert.equal(email.name.to, "Acme");
+});
+
+test("a text that already had the new name is no longer a change of its own", () => {
+  const { html, email, fieldOf } = open("year-in-review");
+  const { ref, field } = fieldOf("Milepost");
+  email.setEdit(field, "Lumen");
+  assert.equal(email.countNamePlaces(), 1);
+  assert.equal(email.isNameElsewhere(field.key), true);
+  email.setName("Lumen");
+  assert.equal(email.countNamePlaces(), 2);
+  assert.equal(email.countChanges(), 1);
+
+  // A text can say something else than the rest.
+  email.setEdit(email.describe(ref).fields[0], "Orbit");
+  assert.equal(email.isNameElsewhere(field.key), false);
+  email.setEdit(email.describe(ref).fields[0], "Lumen Running");
+  assert.equal(email.isNameElsewhere(field.key), true);
+  email.setName("Milepost");
+  assert.equal(email.countNamePlaces(), 2);
+  email.resetEdit(field.key);
+  assert.equal(email.getHtml(), html);
+});
+
+test("the places are counted as the email shows them", () => {
+  const { email, fieldOf } = open("birthday");
+  const { ref, field } = fieldOf("You shared your birthday with Acme.");
+  const total = email.countNamePlaces();
+  const change = (action, at) => email.changeSection(action, email.findSection(at), at);
+  const copy = change("duplicate", ref);
+  const inSection = email.countNamePlaces() - total;
+  assert.ok(inSection > 0);
+  email.setName("Lumen");
+  assert.equal(email.countNamePlaces(), total + inSection);
+  assert.equal(email.isNameElsewhere(field.key.replace(ref, copy)), true);
+  change("remove", ref);
+  change("remove", copy);
+  assert.equal(email.countNamePlaces(), total - inSection);
+});
+
+test("a name is saved, and an older save opens with the name of the file", () => {
+  const { html, email } = open("birthday");
+  email.setColor(email.colors[0], "#123456");
+  email.setName("Lumen");
+  const saved = JSON.parse(JSON.stringify(email.getSaved()));
+  const later = open("birthday").email;
+  later.load(html, saved);
+  assert.equal(later.getHtml(), email.getHtml());
+  assert.deepEqual(later.name, { from: "Acme", to: "Lumen" });
+
+  const { name, ...older } = saved;
+  later.load(html, older);
+  assert.deepEqual(later.name, { from: "Acme", to: "Acme" });
+  assert.match(later.getHtml(), /#123456/);
+
+  later.setName("Lumen");
+  later.reset();
+  assert.equal(later.getHtml(), html);
+});
