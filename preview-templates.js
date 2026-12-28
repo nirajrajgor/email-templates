@@ -237,11 +237,12 @@ export const previewTemplates = {
     brand: "#0f6b4f",
     pinned: ["#157347", "#b42318"],
     themedExtra: ["#bcd3ca", "#f1f5f3", "#edf1ee"],
-  },  "waitlist-confirmation": {
+  },
+  "waitlist-confirmation": {
     title: "Waitlist Confirmation Emailer",
     background: "#e9ecf5",
     brand: "#2340c8",
-    themedExtra: ["#e9ecf5"],
+    themedExtra: ["#dfe3ec", "#e9ecf5"],
   },
   "comment-mention": {
     title: "Comment Mention Emailer",
