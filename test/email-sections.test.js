@@ -581,7 +581,7 @@ test("unfinished links are listed in the order of the email, from the given elem
   for (const href of ["h", "https:/", "http://", "http:/b.co", "HTTPS:// b.co", "mailto:"]) {
     assert.ok(find([[`${full}:href`, href]]).includes(full), href);
   }
-  for (const href of ["http://b.co", "tel:+15550100", "#top", "*|URL|*", "${url}", "//b.co"]) {
+  for (const href of ["http://b.co", "tel:+15550100", "#top", "*|URL|*", "${url}", "//b.co", "{% unsubscribe_link %}", "{$url}"]) {
     assert.ok(!find([[`${full}:href`, href]]).includes(full), href);
   }
 

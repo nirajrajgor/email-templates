@@ -1313,6 +1313,60 @@ test("a link leads to the next unfinished one when the count is out of view", as
   await expect(note).toContainText("This link goes nowhere yet.");
 });
 
+test("the section buttons stay in place after the last link is done", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("preview.html?template=year-in-review");
+  const count = page.locator("#link-check");
+  for (const path of ["goal", "settings", "stop"]) {
+    await count.getByRole("button", { name: "Show next" }).click();
+    await page.getByLabel("Link", { exact: true }).fill(`https://milepost.example/${path}`);
+  }
+  await expect(count).toContainText("All links have an address");
+  const buttons = page.locator("#section-buttons");
+  const before = await buttons.boundingBox();
+  for (const name of ["Move up", "Duplicate", "Move down"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await expect(page.locator("#section-note")).toContainText("Section");
+    expect(await buttons.boundingBox(), name).toEqual(before);
+  }
+
+  await page.frameLocator("#template-frame").locator("h1").click();
+  await expect(count).toBeHidden();
+
+  // A click beside the email keeps a count that is not done.
+  await page.getByRole("button", { name: "Reset all" }).click();
+  const stage = page.locator("#preview-stage");
+  for (let clicks = 0; clicks < 2; clicks += 1) {
+    await stage.click({ position: { x: 5, y: 200 } });
+    await expect(page.locator("#element-title")).toBeHidden();
+    await expect(count).toContainText("3 links need an address");
+  }
+});
+
+test("a link with a warning still leads to the next one on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("preview.html?template=year-in-review");
+  const email = page.frameLocator("#template-frame");
+  const link = page.getByLabel("Link", { exact: true });
+  const note = page.locator(".link-note");
+  const next = note.getByRole("button", { name: "Show next" });
+  await email.getByText("Set my 2027 goal").click();
+  for (const [value, warning] of [
+    ["milepost.example", "Add https:// so this link works."],
+    ["", "This link is empty."],
+  ]) {
+    await link.fill(value);
+    await expect(page.getByText(warning)).toBeInViewport({ ratio: 1 });
+    await expect(note).toContainText("3 links left");
+    await expect(next).toBeInViewport({ ratio: 1 });
+  }
+  await next.click();
+  await expect(email.locator("[data-edit-selected]")).toHaveText("Email settings");
+  await link.fill("{% manage_preferences_link %}");
+  await expect(note).toContainText("2 links left");
+  await expect(page.locator("#element-fields .customize-error:visible")).toHaveCount(0);
+});
+
 test("unfinished links in removed and duplicated sections are counted as the email shows them", async ({
   page,
 }) => {

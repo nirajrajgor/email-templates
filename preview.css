@@ -333,7 +333,7 @@ body {
 }
 
 .link-note[hidden],
-.has-count-above .link-note.is-done,
+.has-count-above .link-note.is-count,
 .has-count-above .link-note .text-button {
   display: none;
 }
