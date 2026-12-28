@@ -464,5 +464,39 @@
       "account"
     ],
     "new": true
+  },
+  "waitlist-confirmation.html": {
+    "lastmod": "2026-12-28",
+    "image": "waitlist-confirmation-preview.webp",
+    "title": "Waitlist Confirmation HTML Email Template",
+    "description": "Confirm a waitlist signup, with the place in line, the invite date, three things to do while waiting, and a link to move up.",
+    "homeDescription": "Send a waitlist confirmation email that shows the place in line, the invite date and a share link that moves people up.",
+    "categories": [
+      "marketing",
+      "account"
+    ],
+    "new": true
+  },
+  "comment-mention.html": {
+    "lastmod": "2026-12-28",
+    "image": "comment-mention-preview.webp",
+    "title": "Comment Mention HTML Email Template",
+    "description": "Tell a teammate who mentioned them, with each comment, the page it is on, and its own reply link.",
+    "homeDescription": "Send a mention notification email that lists each comment, the page it is on and a link to reply.",
+    "categories": [
+      "account"
+    ],
+    "new": true
+  },
+  "event-ticket.html": {
+    "lastmod": "2026-12-28",
+    "image": "event-ticket-preview.webp",
+    "title": "Event Ticket HTML Email Template",
+    "description": "Deliver event tickets, with a QR code, seat and ticket number for each guest, plus the date, venue and bag rule.",
+    "homeDescription": "Send an event ticket email with a QR code and seat for each guest and a button to add the date to a calendar.",
+    "categories": [
+      "ecommerce"
+    ],
+    "new": true
   }
 }
