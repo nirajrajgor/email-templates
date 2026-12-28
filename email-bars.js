@@ -43,9 +43,14 @@ const readDays = (text) => {
   return number === null ? null : number * DAYS_IN[unit?.toLowerCase() ?? "day"];
 };
 
-// "450 of 500" and "45/50" are 90%.
+const PERCENT_RE = /\d+(?:[.,]\d+)?\s*%/;
+
+// A percentage in the text counts, as in "2 GB / 4 GB (50%)". Without one, "450 of 500"
+// and "45/50" are 90%.
 const readPercent = (text) => {
-  const [part, whole] = text.includes("%") ? [text] : text.split(/\bof\b|\//);
+  const percent = text.match(PERCENT_RE);
+  if (percent) return readNumber(percent[0]);
+  const [part, whole] = text.split(/\bof\b|\//);
   const full = whole === undefined ? null : readNumber(whole);
   const number = readNumber(part);
   return number !== null && full ? (number / full) * 100 : number;
@@ -133,7 +138,7 @@ export const getBars = (doc) => {
   return cache.get(doc);
 };
 
-const READERS = { percent: readPercent, days: readDays };
+const READERS = { percent: readPercent, total: readPercent, days: readDays };
 
 // Without a number, the bar goes by the one in the file.
 const readValue = ({ scale }, { source, key }, edits) => {
