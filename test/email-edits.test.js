@@ -60,7 +60,7 @@ test("every Outlook button copy changes with its button", () => {
   let count = 0;
   for (const [file, html] of emails) {
     const doc = parseEmail(html);
-    for (const node of doc.nodes.filter((item) => item.outlook)) {
+    for (const node of doc.nodes.filter((item) => item.outlook && item.tag === "a")) {
       count += 1;
       const element = describeElement(doc, node.id);
       const keys = Object.fromEntries(
@@ -84,6 +84,35 @@ test("every Outlook button copy changes with its button", () => {
     }
   }
   assert.equal(count, 18);
+});
+
+test("every Outlook copy of an avatar changes with it", () => {
+  let count = 0;
+  for (const [file, html] of emails) {
+    const doc = parseEmail(html);
+    const avatars = doc.nodes.filter(
+      ({ outlook, tag, texts }) => outlook && tag === "div" && texts.length,
+    );
+    for (const { id, outlook } of avatars) {
+      count += 1;
+      const { fields } = describeElement(doc, id);
+      const keys = Object.fromEntries(fields.map((field) => [field.label, field.key]));
+      const edited = applyEdits(
+        html,
+        new Map([
+          [keys.Text, "AL"],
+          [keys.Background, "#123456"],
+          [keys["Text color"], "#fedcba"],
+        ]),
+      );
+      const [copy] = edited.slice(outlook.start).match(/<v:oval[\s\S]*?<\/v:oval>/);
+      assert.match(copy, />AL</, file);
+      assert.match(copy, /fillcolor="#123456"/, file);
+      assert.match(copy, /color: ?#fedcba/, file);
+      assert.equal(edited.split("#123456").length, 3, file);
+    }
+  }
+  assert.equal(count, 3);
 });
 
 test("a gradient button becomes one solid color", () => {
