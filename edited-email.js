@@ -10,10 +10,11 @@ import {
   describeInboxPreview,
   findMainElement,
   findWrittenLink,
+  isTextProperty,
   parseEmail,
-  readText,
+  readSource,
 } from "./email-edits.js";
-import { findNamedTexts, findOldNames, hasName, renameHtml, renameText } from "./email-name.js";
+import { countNames, findNamedTexts, findOldNames, hasName, renameHtml, renameText } from "./email-name.js";
 import {
   buildEmail,
   copyEdits,
@@ -30,8 +31,10 @@ import {
   parseKey,
   removeSection,
   toCopy,
+  upgradeEdits,
 } from "./email-sections.js";
 import { createHistory } from "./history.js";
+import { isSameText } from "./rich-text.js";
 
 // Most templates are from this company. The others say their own.
 const COMPANY_NAME = "Acme";
@@ -120,7 +123,7 @@ export const createEditedEmail = ({
 
   // The keys of the texts in the email that say the company name now.
   const findNamePlaces = () => {
-    const textKeys = [...edits.keys()].filter((key) => parseKey(key).property.startsWith("text"));
+    const textKeys = [...edits.keys()].filter((key) => isTextProperty(parseKey(key).property));
     const keys = [...namedTexts, ...textKeys].flatMap((key) => {
       const { id, property } = parseKey(key);
       return findRefs(containers, layout, id).map((ref) => `${ref}:${property}`);
@@ -138,6 +141,11 @@ export const createEditedEmail = ({
       originalState.html = html;
       copyCount = saved?.copyCount ?? 0;
       restoreState(saved ?? originalState);
+      if (saved) {
+        const upgraded = upgradeEdits(doc, edits);
+        edits.clear();
+        upgraded.forEach(([key, value]) => edits.set(key, value));
+      }
       history = createHistory(readState);
     },
     // Without the edits in removed sections, which only an undo could bring back.
@@ -174,14 +182,18 @@ export const createEditedEmail = ({
       edits.clear();
       beforeName.edits.forEach(([key, before]) => {
         const { id, property } = parseKey(key);
-        if (!property.startsWith("text")) return edits.set(key, before);
+        if (!isTextProperty(property)) return edits.set(key, before);
         const after = renameText(before, { from: beforeName.name, to: name.to });
-        const source = readText(doc, doc.nodes[id].texts[property.slice(4)]);
         // Someone may have typed the new name there already.
-        if (after !== source) edits.set(key, after);
+        if (!isSameText(after, readSource(doc, `${id}:${property}`))) edits.set(key, after);
       });
     },
-    countNamePlaces: () => findNamePlaces().length,
+    countNamePlaces: () =>
+      findNamePlaces().reduce((count, key) => {
+        const { id, property } = parseKey(key);
+        const text = edits.get(key) ?? readSource(doc, `${id}:${property}`);
+        return count + countNames(text, name.to);
+      }, 0),
     // Whether another text says the company name as well. A text counts too when the
     // name was changed only there, until there is a new name for all of them.
     isNameElsewhere: (key) => {
@@ -202,8 +214,8 @@ export const createEditedEmail = ({
       return main && String(main.id);
     },
     findLinkMismatches: () => findLinkMismatches(writtenLink, containers, layout, edits),
-    // Starts with the next one after the element with this ref.
-    findUnfinishedLinks: (ref) => findUnfinishedLinks(themedHtml, edits, layout, ref),
+    // The keys of the links, starting with the next one after this key or element.
+    findUnfinishedLinks: (after) => findUnfinishedLinks(themedHtml, edits, layout, after),
 
     getEdit: (key) => edits.get(key),
     isEdited: (key) => edits.has(key),
@@ -211,7 +223,7 @@ export const createEditedEmail = ({
       beforeName = null;
       // A chosen color is kept even when it matches, so a later brand color
       // change leaves it alone.
-      if (kind !== "color" && value === source) edits.delete(key);
+      if (kind !== "color" && isSameText(value, source)) edits.delete(key);
       else edits.set(key, value);
     },
     resetEdit: (key) => {
@@ -238,7 +250,7 @@ export const createEditedEmail = ({
     },
 
     countChanges: () =>
-      countChanges(containers, layout, edits) +
+      countChanges(doc, containers, layout, edits) +
       colors.filter(isRecolored).length +
       (name.from === name.to ? 0 : 1),
 

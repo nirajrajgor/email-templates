@@ -15,12 +15,15 @@ import {
   getAttribute,
   getChanges,
   getChildren,
+  isDropped,
   isHidden,
   isUnfinishedLink,
+  joinTextEdits,
   parseEmail,
   sourceTag,
   splice,
 } from "./email-edits.js";
+import { toText } from "./rich-text.js";
 
 const BLOCK_TAGS = new Set(
   "center div h1 h2 h3 h4 h5 h6 hr ol p table ul".split(" "),
@@ -285,7 +288,7 @@ export const findLinkMismatches = (written, containers, layout, edits) => {
   const read = ({ id, property, source }) =>
     findCopies(containers, layout, id).map((copy) => {
       const key = toKey(id, copy, property);
-      const value = (edits.get(key) ?? source).trim();
+      const value = toText(edits.get(key) ?? source).trim();
       return { copy, key, value, isEdited: edits.has(key) };
     });
   const [linkSection, textSection] = [written.link, written.text].map(
@@ -431,6 +434,37 @@ const viewEdits = (edits, item, copy) => {
   return view;
 };
 
+// Each copy number that has edits, with its edits by the keys of the original.
+const splitEdits = (edits) => {
+  const copies = new Map();
+  edits.forEach((value, key) => {
+    const { id, copy, property } = parseKey(key);
+    if (!copies.has(copy)) copies.set(copy, new Map());
+    copies.get(copy).set(toKey(id, 0, property), value);
+  });
+  return copies;
+};
+
+const mergeEdits = (copies) =>
+  [...copies].flatMap(([copy, edits]) =>
+    [...edits].map(([key, value]) => {
+      const { id, property } = parseKey(key);
+      return [toKey(id, copy, property), value];
+    }),
+  );
+
+// Opens edits from before a text was one piece.
+export const upgradeEdits = (doc, edits) =>
+  mergeEdits([...splitEdits(edits)].map(([copy, own]) => [copy, joinTextEdits(doc, own)]));
+
+// The edits to links and words that are still in their text.
+const findUsedKeys = (doc, edits) =>
+  [...splitEdits(edits)].flatMap(([copy, own]) =>
+    mergeEdits([[copy, new Map([...own].filter(([key]) => !isDropped(doc, own, key)))]]).map(
+      ([key]) => key,
+    ),
+  );
+
 // A duplicate starts with the edits of the section it was made from. The layout
 // is the one before the duplicate was added.
 export const copyEdits = (edits, layout, section, newCopy) => {
@@ -487,22 +521,25 @@ export const buildEmail = (html, edits, layout, { withIds = false } = {}) => {
   return writeItem({ start: 0, end: html.length, inner: [root] }, 0);
 };
 
-// The refs of the links that lead nowhere yet, in the order of the email. The first
-// one is the next after the given element, and those before it come last.
+// The keys of the links that lead nowhere yet, in the order of the email. The first
+// one is the next after the given key or element, and those before it come last.
 export const findUnfinishedLinks = (html, edits, layout, after = null) => {
   const { html: marked, nodes } = parseEmail(
     buildEmail(html, edits, layout, { withIds: true }),
   );
   const read = (node, name) => getAttribute(marked.slice(node.start, node.end), name);
+  const keyOf = (node) =>
+    `${read(node, "data-edit-id")}:${read(node, "data-edit-link") ?? "href"}`;
   const start = nodes.findIndex(
-    (node) => node.isBody && read(node, "data-edit-id") === String(after),
+    (node) =>
+      node.isBody && [keyOf(node), read(node, "data-edit-id")].includes(String(after)),
   );
   return [...nodes.slice(start + 1), ...nodes.slice(0, start + 1)]
     .filter((node) => {
       const href = node.isBody && node.tag === "a" ? read(node, "href") : null;
       return href !== null && isUnfinishedLink(decodeEntities(href));
     })
-    .map((node) => read(node, "data-edit-id"));
+    .map(keyOf);
 };
 
 // The length of the longest run that is still in the file's order. A section with
@@ -532,9 +569,10 @@ const countSectionChanges = (containers, layout) =>
       return count + removed + duplicated + moved;
     }, 0);
 
-// An edit stays in the list when its section is removed, but is not counted.
-export const countChanges = (containers, layout, edits) =>
+// An edit stays in the list when its section, or the link that it was made to, is
+// removed, but is not counted.
+export const countChanges = (doc, containers, layout, edits) =>
   countSectionChanges(containers, layout) +
-  [...edits.keys()].filter((key) =>
+  findUsedKeys(doc, edits).filter((key) =>
     isPresent(containers, layout, parseKey(key).ref),
   ).length;

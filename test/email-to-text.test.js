@@ -19,6 +19,7 @@ import {
   removeSection,
 } from "../email-sections.js";
 import { emailToText } from "../email-to-text.js";
+import { toText } from "../rich-text.js";
 import { templates } from "./templates.js";
 
 const squash = (text) => text.replace(/[^\p{L}\p{N}$%{}]+/gu, " ").trim();
@@ -95,7 +96,8 @@ test("a duplicated button keeps its link when the original is removed", () => {
     const edits = new Map([[`${id}~1:href`, "https://new.example/a"]]);
     const text = emailToText(buildEmail(html, edits, removed));
     assert.ok(text.includes("https://new.example/a"), file);
-    assert.ok(text.includes(written.text.source), file);
+    const [address] = toText(written.text.source).match(/https?:\S+|\{\{.*\}\}|\$\{.*\}/);
+    assert.ok(text.includes(address), file);
   }
 });
 

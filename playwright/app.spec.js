@@ -171,7 +171,7 @@ test("the email stays where it was scrolled to when its images finish loading", 
 
   const text = email.getByText("Top pages");
   await text.click();
-  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Top pages");
+  await expect(page.getByLabel("Text", { exact: true })).toHaveText("Top pages");
   await expect(text).toBeInViewport();
   expect(await readFrameState(page)).toBe("interactive");
   sendImages();
@@ -216,7 +216,7 @@ test("dark mode never shows a light email after an edit", async ({ page }) => {
       window.wasDark.push(contentDocument.body.hasAttribute("data-dark-sim-original")),
     ).observe(contentDocument, { childList: true });
   });
-  await page.locator("#element-fields textarea").first().fill("Edited");
+  await page.locator("#element-fields [role=textbox]").first().fill("Edited");
   await expect(body).toContainText("Edited");
   expect(await page.evaluate(() => window.wasDark)).toEqual([true]);
   expect(await readDownload(page)).not.toContain("data-dark-sim");
@@ -260,7 +260,7 @@ test("clicking a button edits it in the email, for Outlook and in the plain text
 // The browser skips the hidden inbox preview.
 const readTabStops = (email) =>
   email
-    .locator("[tabindex]:visible")
+    .locator('[tabindex="0"]:visible')
     .evaluateAll((stops) => stops.map((stop) => stop.dataset.editId));
 
 test("Tab reaches everything a click can edit, in the order of the email", async ({
@@ -336,7 +336,7 @@ test("an element can be edited with the keyboard alone", async ({ page }) => {
   await topPages.focus();
   await page.keyboard.press("Enter");
   await expect(text).toBeFocused();
-  await expect(text).toHaveValue("Top pages");
+  await expect(text).toHaveText("Top pages");
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("Popular");
   // Leaving at once means the email is redrawn while the element has the focus.
@@ -347,14 +347,14 @@ test("an element can be edited with the keyboard alone", async ({ page }) => {
 
   await page.keyboard.press("Space");
   await expect(text).toBeFocused();
-  await expect(text).toHaveValue("Popular");
+  await expect(text).toHaveText("Popular");
 
   // A link opens its fields too, instead of its address.
   await email.getByText("Open dashboard").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Button" })).toBeVisible();
   await expect(text).toBeFocused();
-  await expect(text).toHaveValue("Open dashboard");
+  await expect(text).toHaveText("Open dashboard");
 });
 
 test("a held key does not type into the field it opens", async ({ page }) => {
@@ -368,7 +368,7 @@ test("a held key does not type into the field it opens", async ({ page }) => {
     for (let press = 0; press < 3; press += 1) await page.keyboard.down(key);
     await page.keyboard.up(key);
     await expect(text).toBeFocused();
-    await expect(text).toHaveValue(/^8,420 visitors, up\s12%$/);
+    await expect(text).toHaveText(/^8,420 visitors, up\s12%$/);
   }
   await expect(page.locator("#change-summary")).toBeHidden();
 });
@@ -400,7 +400,7 @@ test("opening a long text by keyboard shows the start of it", async ({ page }) =
   await page.frameLocator("#template-frame").getByText(/^\s*Coldplayyy is a British/).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Text", { exact: true })).toBeFocused();
-  await expect(page.locator("#element-fields label").first()).toBeInViewport({ ratio: 0.9 });
+  await expect(page.locator("#element-fields .field-label").first()).toBeInViewport({ ratio: 0.9 });
 });
 
 test("the field opened by keyboard is in view on a short screen", async ({ page }) => {
@@ -419,7 +419,7 @@ test("the field opened by keyboard is in view on a short screen", async ({ page 
   await page.keyboard.press("Escape");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
-  await expect(text).toHaveValue("Wednesday was your best day");
+  await expect(text).toHaveText("Wednesday was your best day");
   await expect(text).toBeInViewport({ ratio: 0.95 });
   await expect(page.locator("#download-link")).toBeInViewport({ ratio: 1 });
 });
@@ -453,7 +453,7 @@ test("a click or key press during a redraw still selects", async ({ page }) => {
   await page.waitForTimeout(300);
   await expect(heading).not.toHaveText("Edited");
   await page.mouse.up();
-  await expect(text).toHaveValue("Top pages");
+  await expect(text).toHaveText("Top pages");
   await expect(heading).toHaveText("Edited");
 
   await text.fill("Most read");
@@ -462,7 +462,7 @@ test("a click or key press during a redraw still selects", async ({ page }) => {
   const edited = email.getByText("Most read");
   await expect(edited).toBeFocused();
   await page.keyboard.up("Enter");
-  await expect(text).toHaveValue("Most read");
+  await expect(text).toHaveText("Most read");
   await expect(text).toBeFocused();
 });
 
@@ -550,9 +550,9 @@ test("a deleted text can be clicked and restored", async ({ page }) => {
   expect(await readDownload(page)).not.toContain("data-edit");
 
   await email.getByText("Top pages").click();
-  await expect(text).toHaveValue("Top pages");
+  await expect(text).toHaveText("Top pages");
   await email.locator("h1").click();
-  await expect(text).toHaveValue("");
+  await expect(text).toHaveText("");
   await page.getByRole("button", { name: "Reset text", exact: true }).click();
   await expect(email.locator("h1")).toHaveText("8,420 visitors, up 12%");
 });
@@ -619,7 +619,7 @@ test("the page opens on the main heading, and changes can be undone", async ({
   const original = await readDownload(page);
 
   await expect(page.getByRole("heading", { name: "Heading" })).toBeVisible();
-  await expect(text).toHaveValue(/^8,420 visitors, up\s12%$/);
+  await expect(text).toHaveText(/^8,420 visitors, up\s12%$/);
   await expect(email.locator("h1")).toHaveAttribute("data-edit-selected", "");
   await expect(summary).toBeHidden();
   await expect(page.getByRole("button", { name: /^Undo/ })).toHaveCount(0);
@@ -663,7 +663,7 @@ test("sections can be moved, duplicated and removed", async ({ page, context }) 
   await text.fill("Shipped items");
   await action("Move down").click();
   await expect(page.getByText("Section moved down.")).toBeVisible();
-  await expect(text).toHaveValue("Shipped items");
+  await expect(text).toHaveText("Shipped items");
   await expect(email.locator("[data-edit-selected]")).toHaveText("Shipped items");
   await expect
     .poll(() => orderOf("Shipped items", "Cancelled"))
@@ -895,7 +895,7 @@ test("Ctrl+Z undoes from a field and from the email", async ({ page }) => {
   await color.press("ControlOrMeta+z");
   await expect(color).toHaveValue("#14181f");
   await expect(color).toBeFocused();
-  await expect(text).toHaveValue("Hello");
+  await expect(text).toHaveText("Hello");
 
   await text.press("Escape");
   await expect(heading).toBeFocused();
@@ -919,7 +919,7 @@ test("Ctrl+Z in a cleared color field puts back only the color", async ({ page }
     await expect(color).toHaveValue("");
     await color.press("ControlOrMeta+z");
     await expect(color).toHaveValue(value);
-    await expect(text).toHaveValue("Hello");
+    await expect(text).toHaveText("Hello");
     await expect(undo).toBeVisible();
   }
 });
@@ -1224,7 +1224,7 @@ test("Ctrl+Z in a cleared company name puts back only the name", async ({ page }
   await expect(name).toHaveValue("");
   await page.keyboard.press("ControlOrMeta+z");
   await expect(name).toHaveValue("Milepost");
-  await expect(text).toHaveValue("A good year");
+  await expect(text).toHaveText("A good year");
 });
 
 test("clicking the name in the email leads to the field that changes it everywhere", async ({
@@ -1337,9 +1337,12 @@ test("on a phone the panel stays closed until something is edited", async ({
     stage.scrollTop += top - stage.getBoundingClientRect().bottom + 40;
   });
   await text.click();
-  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Top pages");
+  await expect(page.getByLabel("Text", { exact: true })).toHaveText("Top pages");
   await expect(text).toBeInViewport({ ratio: 1 });
 });
+
+// The address of a link in a sentence. A button has just a "Link".
+const linkOn = (page, words) => page.getByLabel(`Link on “${words}”`, { exact: true });
 
 test("the count of unfinished links leads to each one until all have an address", async ({
   page,
@@ -1367,18 +1370,19 @@ test("the count of unfinished links leads to each one until all have an address"
   await expect(note).toBeHidden();
 
   await next.click();
-  await expect(selected).toHaveText("Email settings");
+  await expect(selected).toContainText("240 Harbor Way");
+  await expect(linkOn(page, "Email settings")).toBeFocused();
   // One can be left for later.
   await next.click();
-  await expect(selected).toHaveText("Unsubscribe");
-  await link.fill("milepost.example/stop");
+  await expect(linkOn(page, "Unsubscribe")).toBeFocused();
+  await linkOn(page, "Unsubscribe").fill("milepost.example/stop");
   await expect(page.getByText("Add https:// so this link works.")).toBeVisible();
   await expect(count).toContainText("2 links need an address");
-  await link.fill("https://milepost.example/stop");
+  await linkOn(page, "Unsubscribe").fill("https://milepost.example/stop");
   await expect(count).toContainText("1 link needs an address");
   await next.click();
-  await expect(selected).toHaveText("Email settings");
-  await link.fill("https://milepost.example/settings");
+  await expect(linkOn(page, "Email settings")).toBeFocused();
+  await linkOn(page, "Email settings").fill("https://milepost.example/settings");
   await expect(count).toContainText("All links have an address");
   await expect(next).toBeHidden();
   await expect.poll(() => readDownload(page)).not.toContain('href="#"');
@@ -1396,31 +1400,32 @@ test("a link leads to the next unfinished one when the count is out of view", as
   await page.goto("preview.html?template=year-in-review");
   const email = page.frameLocator("#template-frame");
   const link = page.getByLabel("Link", { exact: true });
-  const note = page.locator(".link-note");
-  const next = note.getByRole("button", { name: "Show next" });
+  const noteOf = (field) => page.locator(".field", { has: field }).locator(".link-note");
+  const nextOf = (field) => noteOf(field).getByRole("button", { name: "Show next" });
+  const settings = linkOn(page, "Email settings");
+  const unsubscribe = linkOn(page, "Unsubscribe");
   await email.getByText("Set my 2027 goal").click();
-  await next.click();
-  await expect(email.locator("[data-edit-selected]")).toHaveText("Email settings");
-  await expect(link).toBeFocused();
-  await link.fill("https://milepost.example/settings");
-  await expect(note).toContainText("2 links left");
-  await expect(next).toBeInViewport({ ratio: 1 });
-  await next.click();
-  await link.fill("https://milepost.example/stop");
-  await expect(note).toContainText("1 link left");
-  await next.click();
+  await nextOf(link).click();
+  await expect(settings).toBeFocused();
+  await settings.fill("https://milepost.example/settings");
+  await expect(noteOf(settings)).toContainText("2 links left");
+  // The next one is right below.
+  await expect(nextOf(settings)).toBeHidden();
+  await unsubscribe.fill("https://milepost.example/stop");
+  await expect(noteOf(unsubscribe)).toContainText("1 link left");
+  await nextOf(unsubscribe).click();
   await expect(email.locator("[data-edit-selected]")).toHaveText("Set my 2027 goal");
-  await expect(next).toBeHidden();
-  await expect(note).toContainText("This link goes nowhere yet.");
+  await expect(nextOf(link)).toBeHidden();
+  await expect(noteOf(link)).toContainText("This link goes nowhere yet.");
 });
 
 test("the section buttons stay in place after the last link is done", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("preview.html?template=year-in-review");
   const count = page.locator("#link-check");
-  for (const path of ["goal", "settings", "stop"]) {
+  for (let links = 0; links < 3; links += 1) {
     await count.getByRole("button", { name: "Show next" }).click();
-    await page.getByLabel("Link", { exact: true }).fill(`https://milepost.example/${path}`);
+    await page.keyboard.type("https://milepost.example/a");
   }
   await expect(count).toContainText("All links have an address");
   const buttons = page.locator("#section-buttons");
@@ -1462,10 +1467,18 @@ test("a link with a warning still leads to the next one on a phone", async ({ pa
     await expect(next).toBeInViewport({ ratio: 1 });
   }
   await next.click();
-  await expect(email.locator("[data-edit-selected]")).toHaveText("Email settings");
-  await link.fill("{% manage_preferences_link %}");
-  await expect(note).toContainText("2 links left");
+  const settings = linkOn(page, "Email settings");
+  await expect(settings).toBeFocused();
+  await settings.fill("{% manage_preferences_link %}");
+  await expect(note.first()).toContainText("2 links left");
   await expect(page.locator("#element-fields .customize-error:visible")).toHaveCount(0);
+});
+
+test("links on the same words can be told apart", async ({ page }) => {
+  await openSentence(page, "shopping-deals", "Would you like to modify");
+  for (const name of ["Link 1 on “here”", "Link 2 on “here”", "Link 3 on “here”"]) {
+    await expect(page.getByLabel(name, { exact: true })).toHaveValue("#");
+  }
 });
 
 test("unfinished links in removed and duplicated sections are counted as the email shows them", async ({
@@ -1598,20 +1611,20 @@ test("edits are still there on the next visit, for each template on its own", as
 test("a reset deletes the saved edits, and undoing it saves them again", async ({ page }) => {
   const text = page.getByLabel("Text", { exact: true });
   await page.goto("preview.html?template=weekly-report");
-  const original = await text.inputValue();
+  const original = await text.textContent();
   await text.fill("A good week");
   await page.reload();
-  await expect(text).toHaveValue("A good week");
+  await expect(text).toHaveText("A good week");
 
   await page.locator("#reset-all").click();
   await expect(page.locator("#saved-note")).toBeHidden();
   await page.locator("#undo").click();
   await page.reload();
-  await expect(text).toHaveValue("A good week");
+  await expect(text).toHaveText("A good week");
 
   await page.locator("#reset-all").click();
   await page.reload();
-  await expect(text).toHaveValue(original);
+  await expect(text).toHaveText(original);
   await expect(page.locator("#change-summary")).toBeHidden();
 });
 
@@ -1758,7 +1771,7 @@ test("a template that failed to load once is exported only without saved edits",
   expect(await page.evaluate(() => window.copied)).toBeUndefined();
 
   await page.reload();
-  await expect(heading).toHaveValue("A good week");
+  await expect(heading).toHaveText("A good week");
   await expect(warning).toBeHidden();
   expect(await readDownload(page)).toContain("A good week");
 });
@@ -1963,4 +1976,183 @@ test("header search opens from a button on a phone", async ({ page }) => {
   await search.press("Escape");
   await expect(search).toBeHidden();
   await expect(toggle).toBeFocused();
+});
+
+const openSentence = async (page, template = "policy-update", words = "Using Acme after") => {
+  await page.goto(`preview.html?template=${template}`);
+  await page.frameLocator("#template-frame").getByText(words).last().click();
+  return page.getByLabel("Text", { exact: true });
+};
+
+const selectWords = (box, words) =>
+  box.evaluate((element, text) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const at = node.data.indexOf(text);
+      if (at < 0) continue;
+      element.focus();
+      document.getSelection().setBaseAndExtent(node, at, node, at + text.length);
+      return;
+    }
+    throw new Error(`"${text}" is not in one piece`);
+  }, words);
+
+// The HTML of the sentence, without the styles.
+const readSentence = async (page, tag = "td", words = /[Ss]ettings|terms/) => {
+  const html = await readDownload(page);
+  return page.evaluate(
+    ([source, name, pattern]) => {
+      const doc = new DOMParser().parseFromString(source, "text/html");
+      const element = [...doc.querySelectorAll(name)].findLast(
+        (item) => new RegExp(pattern).test(item.textContent) && !item.querySelector("table"),
+      );
+      element.querySelectorAll("*").forEach((item) => item.removeAttribute("style"));
+      return element.innerHTML.replace(/\s+/g, " ").trim();
+    },
+    [html, tag, words.source],
+  );
+};
+
+test("a sentence is edited in one box, whichever word is clicked", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const box = await openSentence(page);
+  const email = page.frameLocator("#template-frame");
+  const sentence = /^No action needed\. Using Acme .* new terms\. Privacy settings$/;
+  for (const words of ["No action needed.", "Privacy settings", "Using Acme after"]) {
+    await email.getByText(words).last().click();
+    await expect(box).toHaveText(sentence);
+    await expect(page.locator("#element-title")).toHaveText("Text");
+  }
+  await selectWords(box, "No action needed");
+  await page.keyboard.type("Nothing to do");
+  await selectWords(box, "Privacy settings");
+  await page.keyboard.type("your settings");
+  await expect(linkOn(page, "your settings")).toHaveValue("#");
+  // Typing goes on in the link, but not from a click behind it.
+  await page.keyboard.press("ArrowLeft");
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.type(" any time.");
+  await expect(box.locator(".is-link")).toHaveText("your settings");
+  await linkOn(page, "your settings").fill("https://acme.com/a");
+  await expect.poll(() => readSentence(page)).toMatch(
+    /^<strong>Nothing to do\.<\/strong> Using Acme .* new terms\. <a href="https:\/\/acme\.com\/a">your settings<\/a> any time\.$/,
+  );
+});
+
+test("a retyped sentence gets its link and bold words back", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const box = await openSentence(page);
+  const [bold, link] = ["Bold", "Link"].map((name) => page.getByRole("button", { name, exact: true }));
+  await linkOn(page, "Privacy settings").fill("https://acme.com/a");
+  await box.press("ControlOrMeta+a");
+  await page.keyboard.type("Nothing to do. See the terms or your settings.");
+  await expect(box.locator("span")).toHaveCount(0);
+  await expect(page.getByLabel(/^Link on/)).toHaveCount(0);
+  await expect(page.getByLabel("Link color hex value")).toHaveCount(0);
+
+  await expect(bold).toHaveAttribute("aria-disabled", "true");
+  await bold.click({ force: true });
+  await expect(page.getByText("Select some words first.")).toBeVisible();
+  await selectWords(box, "Nothing to do.");
+  await expect(page.getByText("Select some words first.")).toBeHidden();
+  await bold.click();
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  await selectWords(box, " settings");
+  await link.click();
+  // The old link comes back with its address, and the next one is new.
+  await expect(linkOn(page, "settings")).toBeFocused();
+  await expect(linkOn(page, "settings")).toHaveValue("https://acme.com/a");
+  await selectWords(box, "terms");
+  await box.press("ControlOrMeta+k");
+  await expect(linkOn(page, "terms")).toBeFocused();
+  await page.keyboard.type("https://acme.com/b");
+  await expect.poll(() => readSentence(page)).toBe(
+    '<strong>Nothing to do.</strong> See the <a href="https://acme.com/b">terms</a> or your <a href="https://acme.com/a">settings</a>.',
+  );
+
+  // A click in a link is enough to take it off.
+  await selectWords(box, "ter");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowRight");
+  await expect(link).toHaveAttribute("aria-pressed", "true");
+  await link.click();
+  await expect(linkOn(page, "terms")).toHaveCount(0);
+  await expect(page.locator("#last-change")).toHaveText("Last: link");
+  await page.getByRole("button", { name: "Undo link change" }).click();
+  await expect(linkOn(page, "terms")).toHaveValue("https://acme.com/b");
+  await page.getByRole("button", { name: "Reset text" }).click();
+  await expect(box).toHaveText(/^No action needed/);
+});
+
+test("line breaks, pasting and Ctrl+Z work in the box", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const box = await openSentence(page);
+  await selectWords(box, " Using");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("So: ");
+  await expect.poll(() => readSentence(page)).toMatch(/^<strong>No action needed\.<br>So: <\/strong> Using/);
+  await page.waitForTimeout(1100);
+
+  await box.press("ControlOrMeta+a");
+  await page.evaluate(() =>
+    navigator.clipboard.write([
+      new ClipboardItem({
+        "text/html": new Blob(["<h1>New <i>terms</i></h1>"], { type: "text/html" }),
+        "text/plain": new Blob(["New terms"], { type: "text/plain" }),
+      }),
+    ]),
+  );
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect.poll(() => readSentence(page)).toBe("New terms");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(box).toBeFocused();
+  await expect(box).toHaveText(/^No action needed\.\s*So:/);
+
+  await box.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await expect(box).toHaveText("");
+  await expect(page.frameLocator("#template-frame").locator("[data-edit-selected]")).toHaveAttribute("data-edit-empty", "");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Second terms");
+  await expect.poll(() => readSentence(page)).toBe("<br>Second terms");
+});
+
+test("a phone keyboard that composes words keeps the text and its links", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const box = await openSentence(page);
+  const client = await page.context().newCDPSession(page);
+  const compose = async (...texts) => {
+    for (const text of texts) {
+      await client.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+    }
+    await client.send("Input.insertText", { text: texts.at(-1) });
+  };
+  await selectWords(box, "Privacy settings");
+  await compose("y", "yo", "your");
+  await compose(" ", " p", " page");
+  await expect(box.locator(".is-link")).toHaveText("your page");
+  await box.press("ControlOrMeta+a");
+  await compose("N", "Ne", "New");
+  await compose(" t", " terms");
+  await expect(box.locator("span")).toHaveCount(0);
+  await expect.poll(() => readSentence(page)).toBe("New terms");
+});
+
+test("a plain text can get a bold word, and a button only keeps its text", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const box = await openSentence(page, "policy-update", "Effective Dec 15");
+  await selectWords(box, "Dec 15");
+  await page.getByRole("button", { name: "Bold", exact: true }).click();
+  await expect(page.getByLabel("Bold color hex value")).toBeVisible();
+  await expect.poll(() => readDownload(page)).toContain("Effective <strong>Dec 15</strong>, 2026");
+
+  const buttons = page.locator(".text-box-bar button");
+  await page.frameLocator("#template-frame").getByText("Review the changes").click();
+  await expect(buttons).toHaveCount(0);
+  await page.frameLocator("#template-frame").locator("h1").click();
+  await expect(buttons).toHaveText(["Link"]);
 });

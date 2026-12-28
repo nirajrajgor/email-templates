@@ -1,0 +1,235 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { load } from "cheerio";
+
+import { createEditedEmail } from "../edited-email.js";
+import { applyEdits, describeElement, listTexts, parseEmail, readSource } from "../email-edits.js";
+import {
+  addMark,
+  findMarked,
+  findTyped,
+  findTypingMarks,
+  joinRuns,
+  removeMarks,
+  replaceRuns,
+  toText,
+} from "../rich-text.js";
+import { templates } from "./templates.js";
+
+const LINK = 5;
+const BOLD = 7;
+const isLink = (mark) => mark === LINK;
+const isBold = (mark) => mark === BOLD;
+const RUNS = [["Nothing to do.", BOLD], [" Open your "], ["settings", LINK], [" today."]];
+
+const type = (runs, start, end, characters) =>
+  replaceRuns(runs, start, end, characters, findTypingMarks(runs, start, end, isLink));
+
+test("typed text takes the marks of what it replaces, or of the text before it", () => {
+  const link = toText(RUNS).indexOf("settings");
+  const end = toText(RUNS).length;
+  assert.deepEqual(type(RUNS, 8, 10, "for you to"), [["Nothing for you to do.", BOLD], ...RUNS.slice(1)]);
+  assert.deepEqual(type(RUNS, link, link + 8, "account")[2], ["account", LINK]);
+  // Nothing is shared by all of it, so the new sentence is plain.
+  assert.deepEqual(type(RUNS, 0, end, "New"), [["New"]]);
+  assert.deepEqual(type(RUNS, 0, 0, "Good: ")[0], ["Good: Nothing to do.", BOLD]);
+  assert.deepEqual(type(RUNS, 14, 14, " Ok.")[0], ["Nothing to do. Ok.", BOLD]);
+  // A link grows in the middle, but not at its ends.
+  assert.deepEqual(type(RUNS, link + 3, link + 3, "x")[2], ["setxtings", LINK]);
+  assert.deepEqual(type(RUNS, link, link, "x")[1], [" Open your x"]);
+  assert.deepEqual(type(RUNS, link + 8, link + 8, "x")[3], ["x today."]);
+  assert.deepEqual(type([["Go", LINK]], 0, 0, "x"), [["x"], ["Go", LINK]]);
+});
+
+test("a link stays one link around words that are bold", () => {
+  const bold = addMark([["Read our new terms"]], 9, 12, BOLD, isBold);
+  assert.deepEqual(bold, [["Read our "], ["new", BOLD], [" terms"]]);
+  const linked = addMark(bold, 5, 18, LINK, isLink, { isOuter: true });
+  assert.deepEqual(linked, [["Read "], ["our ", LINK], ["new", LINK, BOLD], [" terms", LINK]]);
+  for (const place of [5, 10, 18]) {
+    assert.deepEqual(findMarked(linked, place, isLink), { start: 5, end: 18 });
+  }
+  assert.equal(findMarked(linked, 2, isLink), null);
+  assert.deepEqual(removeMarks(linked, 5, 18, isLink), bold);
+  assert.deepEqual(removeMarks(bold, 0, 18, isBold), [["Read our new terms"]]);
+  assert.deepEqual(joinRuns([["", LINK], ["a"], ["b"]]), [["ab"]]);
+});
+
+const HTML = `<body><p style="color: #333333"><strong>No action
+needed.</strong> Using &amp; paying means yes. <a href="#" style="color: #2563eb">Privacy settings</a></p><p>Bye</p></body>`;
+
+test("a sentence is one text, whatever is clicked in it", () => {
+  const doc = parseEmail(HTML);
+  for (const id of [1, 2, 3]) {
+    const { id: root, fields } = describeElement(doc, id);
+    assert.equal(root, 1);
+    assert.deepEqual(
+      fields.map(({ key, label, value }) => [key, label, value]),
+      [
+        ["1:rich", "Text", [["No action needed.", 2], [" Using & paying means yes. "], ["Privacy settings", 3]]],
+        ["3:href", "Link on “Privacy settings”", "#"],
+        ["1:color", "Text color", "#333333"],
+        ["1:boldColor", "Bold color", "#333333"],
+        ["1:linkColor", "Link color", "#2563eb"],
+      ],
+    );
+  }
+});
+
+test("a sentence is written back with the tags that it had", () => {
+  const text = [["Relax.", 2], [" Your "], ["settings", 3], [" stay."]];
+  assert.equal(
+    applyEdits(HTML, new Map([["1:rich", text], ["3:href", "https://a.co"], ["1:boldColor", "#ff0000"]])),
+    `<body><p style="color: #333333"><strong style="color: #ff0000">Relax.</strong> Your <a href="https://a.co" style="color: #2563eb">settings</a> stay.</p><p>Bye</p></body>`,
+  );
+});
+
+test("new links and bold words look like those that the text had", () => {
+  const text = [["All ", "link1"], ["good", "link1", "bold"], [" "], ["here", "link2"]];
+  const edits = new Map([["1:rich", text], ["1:link1", 'https://a.co/"b']]);
+  assert.equal(
+    applyEdits(HTML, edits).match(/<p[\s\S]*?<\/p>/)[0],
+    `<p style="color: #333333"><a href="https://a.co/&quot;b" style="color: #2563eb">All <strong>good</strong></a> <a href="#" style="color: #2563eb">here</a></p>`,
+  );
+  const { fields } = describeElement(parseEmail(HTML), 1, edits);
+  assert.equal(fields.find(({ label }) => label === "Link color").value, "#2563eb");
+  // Without one, a link is in the color of the text, which is readable anywhere.
+  assert.equal(
+    applyEdits(`<body><p style="color: #333333">Hi</p></body>`, new Map([["1:rich", [["Hi", "link1"]]], ["1:color", "#ffffff"]])),
+    `<body><p style="color: #ffffff"><a href="#" style="color: #ffffff; text-decoration: underline">Hi</a></p></body>`,
+  );
+});
+
+// The rule has to cover the templates without an exception for any of them.
+test("almost every text of every template is one piece", () => {
+  const others = [];
+  let split = 0;
+  let count = 0;
+  for (const [file, html] of templates) {
+    const doc = parseEmail(html);
+    const isShown = (node) => node.isBody && !/display:\s*none/.test(html.slice(node.start, node.end));
+    for (const node of doc.nodes.filter((item) => item.texts.length && isShown(item))) {
+      const { fields } = describeElement(doc, node.id);
+      const texts = fields.filter(({ kind }) => kind === "rich" || kind === "text");
+      if (texts.length !== 1 || texts[0].kind !== "rich") others.push(file);
+    }
+    for (const { key, value } of listTexts(doc).filter((text) => text.key.endsWith(":rich"))) {
+      count += 1;
+      if (value.length > 1) split += 1;
+      assert.ok(toText(value).trim(), `${file} ${key}`);
+      assert.doesNotMatch(toText(value), /^ | $| {2}| \n|\n /, `${file} ${key}`);
+    }
+  }
+  assert.deepEqual(others, ["promotional-offer.html", "promotional-offer.html"]);
+  assert.ok(split >= 99, `${split} split texts`);
+  assert.ok(count > 1100, `${count} texts`);
+});
+
+test("writing a text back as it was changes nothing that people see", () => {
+  const show = (html) => {
+    const $ = load(html);
+    const walk = (node) => {
+      if (node.type === "text") return node.data.replace(/[ \t\r\n]+/g, " ");
+      if (node.type === "comment") return `<!--${node.data}-->`;
+      const attributes = JSON.stringify(node.attribs ?? {});
+      return `<${node.name}${attributes}>${(node.children ?? []).map(walk).join("")}</>`;
+    };
+    return walk($("body")[0]).replace(/ *(<\/?[^>]*>) */g, "$1");
+  };
+  for (const [file, html] of templates) {
+    const texts = listTexts(parseEmail(html)).filter(({ key }) => key.endsWith(":rich"));
+    const edits = new Map(texts.map(({ key, value }) => [key, value]));
+    const written = applyEdits(html, edits);
+    assert.equal(show(written), show(html), file);
+    const again = parseEmail(written);
+    texts.forEach(({ key, value }) => assert.deepEqual(readSource(again, key), value, file));
+  }
+});
+
+const open = (html, saved) => {
+  const email = createEditedEmail({ background: "#ffffff" });
+  email.load(html, saved);
+  return email;
+};
+const fieldOf = (email, label) =>
+  email.describe("1").fields.find((field) => field.label.startsWith(label));
+
+// People's browsers hold saves like this one, from when a sentence was in parts.
+test("a save with a sentence in parts opens with the sentence as one", () => {
+  const saved = {
+    html: HTML,
+    edits: [["2:text0", "Relax & rest."], ["1:text0", "Line one\nline <two>"], ["3:href", "https://a.co"]],
+    layout: [],
+    colors: [],
+    copyCount: 0,
+  };
+  const email = open(HTML, saved);
+  assert.deepEqual(fieldOf(email, "Text").value, [
+    ["Relax & rest.", 2],
+    [" Line one\nline <two> "],
+    ["Privacy settings", 3],
+  ]);
+  assert.equal(email.countChanges(), 2);
+  assert.match(email.getHtml(), /<strong>Relax &amp; rest\.<\/strong> Line one<br \/>line &lt;two&gt; <a href="https:\/\/a\.co"/);
+  assert.deepEqual(open(HTML, JSON.parse(JSON.stringify(email.getSaved()))).getHtml(), email.getHtml());
+
+  const cleared = open(HTML, { ...saved, edits: ["1", "2", "3"].map((id) => [`${id}:text0`, ""]) });
+  assert.deepEqual(fieldOf(cleared, "Text").value, []);
+  assert.match(cleared.getHtml({ withIds: true }), /<p[^>]* data-edit-empty/);
+  cleared.resetEdit("1:rich");
+  assert.equal(cleared.getHtml(), HTML);
+});
+
+test("the address of a link that was taken out is kept, but not counted", () => {
+  const email = open(HTML);
+  email.setEdit(fieldOf(email, "Link on"), "https://a.co");
+  assert.equal(email.countChanges(), 1);
+  assert.deepEqual(email.findUnfinishedLinks(null), []);
+  email.setEdit(fieldOf(email, "Text"), [["All new"]]);
+  assert.equal(email.countChanges(), 1);
+  assert.equal(fieldOf(email, "Link on"), undefined);
+  email.setEdit(fieldOf(email, "Text"), [["All "], ["new", 3], [" "], ["here", "link1"]]);
+  assert.equal(email.countChanges(), 2);
+  assert.match(email.getHtml(), /All <a href="https:\/\/a\.co"[^>]*>new<\/a> <a href="#"/);
+  assert.deepEqual(email.findUnfinishedLinks(null), ["1:link1"]);
+  assert.deepEqual(email.findUnfinishedLinks("1:link1"), ["1:link1"]);
+  assert.doesNotMatch(email.getHtml(), /data-edit/);
+});
+
+test("a duplicate has its own links, and a new name changes every part of a text", () => {
+  const html = `<body><p><strong>Acme</strong> is here. Ask Acme.</p><p>Two</p><p>Three</p></body>`;
+  const email = createEditedEmail({ background: "#ffffff" });
+  email.load(html);
+  email.setEdit(fieldOf(email, "Text"), [["Acme", 2], [" and "], ["Acme shop", "link1"]]);
+  email.setEdit(fieldOf(email, "Link on"), "https://a.co");
+  const copy = email.changeSection("duplicate", email.findSection("1"), "1");
+  const field = email.describe(copy).fields.find(({ mark }) => mark === "link1");
+  assert.deepEqual([field.key, field.value], ["1~1:link1", "https://a.co"]);
+  email.setEdit(field, "#");
+  assert.deepEqual(email.findUnfinishedLinks(null), ["1~1:link1"]);
+  email.setName("Lumen");
+  assert.equal(email.countNamePlaces(), 4);
+  const later = open(html, JSON.parse(JSON.stringify(email.getSaved())));
+  assert.equal(later.getHtml(), email.getHtml());
+  assert.equal(
+    later.getHtml().replace(/ style="[^"]*"/g, ""),
+    `<body><p><strong>Lumen</strong> and <a href="https://a.co">Lumen shop</a></p><p><strong>Lumen</strong> and <a href="#">Lumen shop</a></p><p>Two</p><p>Three</p></body>`,
+  );
+});
+
+test("what was typed is found for every keyboard", () => {
+  const find = (before, after, caret, selection) => {
+    const { start, end, characters } = findTyped(before, after, caret, selection);
+    return [start, end, characters];
+  };
+  assert.deepEqual(find("a cat", "a caat", 4), [3, 3, "a"]);
+  assert.deepEqual(find("aaa", "aaaa", 1), [0, 0, "a"]);
+  assert.deepEqual(find("aaa", "aa", 1), [1, 2, ""]);
+  assert.deepEqual(find("teh end", "the end", 3), [1, 3, "he"]);
+  // The new text can start with the same letter as the one it replaces.
+  assert.deepEqual(find("No action", "N", 1, { start: 0, end: 9 }), [0, 9, "N"]);
+  assert.deepEqual(find("No action", "", 0, { start: 0, end: 9 }), [0, 9, ""]);
+  // A selection that does not fit what happened is ignored.
+  assert.deepEqual(find("one two", "one twos", 8, { start: 0, end: 3 }), [7, 7, "s"]);
+});

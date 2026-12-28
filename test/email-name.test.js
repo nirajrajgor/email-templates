@@ -23,7 +23,7 @@ const open = (id) => {
       texts.some((range) => readText(doc, range) === text),
     );
     const ref = String(node.id);
-    return { ref, field: email.describe(ref).fields.find(({ kind }) => kind === "text") };
+    return { ref, field: email.describe(ref).fields.find(({ kind }) => kind === "rich") };
   };
   return { html, email, record, readTexts, fieldOf };
 };
@@ -119,7 +119,7 @@ test("the logo and the addresses that keep the old name are found", () => {
 test("typing a name changes edited texts too, but only where they said the old one", () => {
   const { email, record, readTexts, fieldOf } = open("birthday");
   const { field } = fieldOf("You shared your birthday with Acme.");
-  email.setEdit(field, "A gift from Acme, for a good year.");
+  email.setEdit(field, [["A gift from Acme, for a good year."]]);
   record("text");
   // Each letter is a new name, and "A" is also a word of the edited text.
   ["A", "Au", "Aur", "Aura", "Aur", "Au", "A", "", "L", "Lumen"].forEach((name) => {
@@ -137,7 +137,7 @@ test("typing a name changes edited texts too, but only where they said the old o
 test("a text that already had the new name is no longer a change of its own", () => {
   const { html, email, fieldOf } = open("year-in-review");
   const { ref, field } = fieldOf("Milepost");
-  email.setEdit(field, "Lumen");
+  email.setEdit(field, [["Lumen"]]);
   assert.equal(email.countNamePlaces(), 1);
   assert.equal(email.isNameElsewhere(field.key), true);
   email.setName("Lumen");
@@ -145,9 +145,9 @@ test("a text that already had the new name is no longer a change of its own", ()
   assert.equal(email.countChanges(), 1);
 
   // A text can say something else than the rest.
-  email.setEdit(email.describe(ref).fields[0], "Orbit");
+  email.setEdit(email.describe(ref).fields[0], [["Orbit"]]);
   assert.equal(email.isNameElsewhere(field.key), false);
-  email.setEdit(email.describe(ref).fields[0], "Lumen Running");
+  email.setEdit(email.describe(ref).fields[0], [["Lumen Running"]]);
   assert.equal(email.isNameElsewhere(field.key), true);
   email.setName("Milepost");
   assert.equal(email.countNamePlaces(), 2);

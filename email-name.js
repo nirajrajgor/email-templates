@@ -7,11 +7,13 @@ import {
   encodeAttribute,
   encodeText,
   getAttribute,
+  listTexts,
   parseEmail,
   readText,
   sourceTag,
   splice,
 } from "./email-edits.js";
+import { mapText, toRuns } from "./rich-text.js";
 
 const escapeRe = (text) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&");
 
@@ -25,7 +27,15 @@ const nameRe = (name, flags = "gu") =>
     flags,
   );
 
-export const hasName = (text, name) => nameRe(name, "u").test(text);
+// A name with a bold part or a link in it is not one that can be changed.
+export const hasName = (text, name) =>
+  toRuns(text).some(([characters]) => nameRe(name, "u").test(characters));
+
+// In how many of its lines, links and other parts a text has the name.
+export const countNames = (text, name) =>
+  toRuns(text)
+    .flatMap(([characters]) => characters.split("\n"))
+    .filter((line) => hasName(line, name)).length;
 
 // A name in capitals stays in capitals, unless it is always written that way.
 const matchCase = (match, { from, to }) =>
@@ -33,7 +43,9 @@ const matchCase = (match, { from, to }) =>
 
 // encode returns the new name the way the text around it has to be written.
 export const renameText = (text, name, { encode = (value) => value, flags } = {}) =>
-  text.replace(nameRe(name.from, flags), (match) => encode(matchCase(match, name)));
+  mapText(text, (characters) =>
+    characters.replace(nameRe(name.from, flags), (match) => encode(matchCase(match, name))),
+  );
 
 // The message in a link such as https://wa.me/?text=I%20like%20Acme.
 const renameLink = (link, { from, to }) => {
@@ -45,15 +57,11 @@ const renameLink = (link, { from, to }) => {
   return link.replace(name, () => encode(to));
 };
 
-const keyOf = (node, index) => `${node.id}:text${index}`;
-
 // The keys of the texts that have the name.
 export const findNamedTexts = (doc, name) =>
-  doc.nodes.flatMap((node) =>
-    node.texts
-      .map((range, index) => hasName(readText(doc, range), name) && keyOf(node, index))
-      .filter(Boolean),
-  );
+  listTexts(doc)
+    .filter(({ value }) => hasName(value, name))
+    .map(({ key }) => key);
 
 // Changes only the characters of the name. The rest of the file, and so the position
 // of every element in it, stays as it is.

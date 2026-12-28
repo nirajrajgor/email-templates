@@ -3,8 +3,9 @@
 // section is the row.
 
 import { createColorInput, createFieldHead } from "./customizer.js";
-import { getMissingScheme } from "./email-edits.js";
+import { getMissingScheme, isLinkProperty } from "./email-edits.js";
 import { isListBlock, isRow, parseKey } from "./email-sections.js";
+import { createTextBox } from "./text-box.js";
 
 // The keyboard focus ring: a blue line with a white one inside it, which keeps
 // it visible on a blue button or a dark card.
@@ -70,6 +71,8 @@ const isRingClipped = (element) => {
 
 const nameSection = (section) => (isRow(section) ? "Row" : "Section");
 
+const idOf = (key) => `field-${key.replace(":", "-")}`;
+
 const isOpenKey = ({ key, ctrlKey, metaKey, altKey }) =>
   (key === "Enter" || key === " ") && !ctrlKey && !metaKey && !altKey;
 
@@ -110,6 +113,8 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
   // Where Enter or Space went down in the email. A release alone opens nothing.
   let pressed = null;
   let inboxPreviewKey = null;
+  // The link that "Show next" goes on from, when that is not the selected element.
+  let shownLink = null;
   const controls = new Map();
 
   const findMarked = (id) =>
@@ -136,7 +141,7 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
   // What to fix about a link or about the text that writes one out.
   const getWarning = (key, mismatches) => {
     const { property } = parseKey(key);
-    const isLink = property === "href" || property === "src";
+    const isLink = isLinkProperty(property) || property === "src";
     const link = isLink ? email.getEdit(key) : undefined;
     if (link?.trim() === "") return "This link is empty.";
     const scheme = link && getMissingScheme(link);
@@ -168,10 +173,9 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
   ).observe(linkCheck);
 
   const syncLinkNote = ({ note, warning }, key, unfinished) => {
-    const { ref } = parseKey(key);
     const count = unfinished.length;
-    const isUnfinished = unfinished.includes(ref);
-    const hasNext = unfinished.some((other) => other !== ref);
+    const isUnfinished = unfinished.includes(key);
+    const hasNext = unfinished.some((other) => other !== key);
     // A warning already says what is wrong with the link.
     const needsHint = isUnfinished && warning.hidden;
     let text = "";
@@ -183,7 +187,10 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
     note.text.textContent = text;
     note.root.hidden = !text;
     note.root.classList.toggle("is-count", !needsHint);
-    note.button.hidden = !hasNext;
+    // The next one can be right below, in the same text.
+    const keys = selected?.fields.map((field) => field.key) ?? [];
+    const isBelow = keys.slice(keys.indexOf(key) + 1).some((other) => unfinished.includes(other));
+    note.button.hidden = !hasNext || isBelow;
   };
 
   const syncFields = () => {
@@ -207,7 +214,7 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
     if (warning && !warning.hidden) warning.scrollIntoView({ block: "nearest" });
   };
 
-  const createLinkNote = () => {
+  const createLinkNote = (key) => {
     const root = document.createElement("p");
     root.className = "field-note link-note";
     const text = document.createElement("span");
@@ -215,7 +222,7 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
     button.type = "button";
     button.className = "text-button";
     button.textContent = "Show next";
-    button.addEventListener("click", openNextLink);
+    button.addEventListener("click", () => openNextLink(key));
     root.append(text, button);
     return { root, text, button };
   };
@@ -278,7 +285,7 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
     const removed = findMarked(ref);
     // A new duplicate can be removed before it is in the email.
     if (!removed) return focusedRef;
-    const stops = [...frameDocument.querySelectorAll("[tabindex]")];
+    const stops = [...frameDocument.querySelectorAll('[tabindex="0"]')];
     const isLeft = ({ dataset }) => email.isPresent(dataset.editId);
     const last = stops.findLastIndex((stop) => removed.contains(stop));
     const stop = stops.slice(last + 1).find(isLeft) ?? stops.findLast(isLeft);
@@ -311,17 +318,19 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
     changeSection(button.dataset.sectionAction, event.detail === 0);
   });
 
-  const reportEdit = ({ label, key: fieldKey }, { name = "change", key } = {}) =>
+  // done is what was done to the field, such as "bold" for some of its words.
+  const reportEdit = ({ label, name: noun = label, key: fieldKey }, { name = "change", key, done } = {}) =>
     onChange({
-      name: `${label.toLowerCase()} ${name}`,
+      name: `${(done ?? noun).toLowerCase()} ${name}`,
       key,
       // The inbox preview can be edited whatever is selected.
       target: fieldKey === inboxPreviewKey ? undefined : target,
     });
 
-  const setEdit = (field, value) => {
+  const setEdit = (field, value, { name: done } = {}) => {
     email.setEdit(field, value);
-    reportEdit(field, { key: field.key });
+    reportEdit(field, { key: done ? undefined : field.key, done });
+    if (field.kind === "rich") syncFieldList();
     const { warning, note } = controls.get(field.key);
     const wasHidden = warning?.hidden;
     const before = note?.text.textContent;
@@ -331,9 +340,10 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
   };
 
   const renderField = (field) => {
-    const inputId = `field-${field.key.replace(":", "-")}`;
+    const inputId = idOf(field.key);
+    const isRich = field.kind === "rich";
     const { head, text, reset } = createFieldHead({
-      tag: "label",
+      tag: isRich ? "span" : "label",
       label: field.label,
       onReset: ({ isKeyboard }) => {
         email.resetEdit(field.key);
@@ -347,13 +357,26 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
     wrapper.className = "field";
     wrapper.append(head);
 
-    const onInput = (value) =>
+    const onInput = (value, change) =>
       setEdit(
         field,
         field.key === inboxPreviewKey ? value.replace(/\s*\n\s*/g, " ") : value,
+        change,
       );
     let input;
-    if (field.kind === "color") {
+    if (isRich) {
+      text.id = `${inputId}-label`;
+      const box = createTextBox({
+        field,
+        id: inputId,
+        labelId: text.id,
+        onInput,
+        onLink: (mark) => focusLink(selected.fields.find((other) => other.mark === mark).key),
+      });
+      ({ input } = box);
+      text.addEventListener("click", () => input.focus());
+      wrapper.append(box.root);
+    } else if (field.kind === "color") {
       const color = createColorInput({ ...field, onInput });
       input = color.row.querySelector('input[type="text"]');
       wrapper.append(color.row, color.error);
@@ -362,10 +385,10 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
       wrapper.append(input);
     }
     input.id = inputId;
-    text.htmlFor = inputId;
+    if (!isRich) text.htmlFor = inputId;
 
     let warning = null;
-    if (field.kind === "url" || field.kind === "text") {
+    if (field.kind === "url" || field.kind === "text" || isRich) {
       warning = document.createElement("p");
       warning.className = "customize-error";
       warning.hidden = true;
@@ -383,12 +406,33 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
       wrapper.append(createNameNote());
     }
     let note = null;
-    if (parseKey(field.key).property === "href") {
-      note = createLinkNote();
+    if (isLinkProperty(parseKey(field.key).property)) {
+      note = createLinkNote(field.key);
       wrapper.append(note.root);
     }
-    controls.set(field.key, { reset, warning, note });
+    controls.set(field.key, { root: wrapper, label: text, reset, warning, note });
     return wrapper;
+  };
+
+  // A text has a field for each of its links and colors. When those change, the box
+  // that someone types in has to stay where it is.
+  const syncFieldList = () => {
+    selected = email.describe(target);
+    const keys = new Set(selected.fields.map(({ key }) => key));
+    [...controls].forEach(([key, { root }]) => {
+      if (key === inboxPreviewKey) return;
+      if (keys.has(key)) return;
+      root.remove();
+      controls.delete(key);
+    });
+    let previous = null;
+    selected.fields.forEach((field) => {
+      const root = controls.get(field.key)?.root ?? renderField(field);
+      const { label } = controls.get(field.key);
+      if (label.textContent !== field.label) label.textContent = field.label;
+      if (previous && root.previousElementSibling !== previous) previous.after(root);
+      previous = root;
+    });
   };
 
   const renderInboxPreview = () => {
@@ -403,6 +447,7 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
     selected = target && email.describe(target);
     section = target && email.findSection(target);
     sectionMessage = message;
+    shownLink = null;
     controls.forEach((_, key) => {
       if (key !== inboxPreviewKey) controls.delete(key);
     });
@@ -481,31 +526,40 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
     }
     const field = fieldList.firstElementChild;
     if (!field) return;
-    field.querySelector("label").control.focus({ preventScroll: true });
+    document.getElementById(idOf(selected.fields[0].key)).focus({ preventScroll: true });
     // Shows the whole field, or the start of one that is taller than the panel.
     field.scrollIntoView({ block: "nearest" });
   };
 
-  const openNextLink = () => {
-    const [ref] = email.findUnfinishedLinks(target);
-    openElement(ref, { isKeyboard: false });
-    frameDocument
-      ?.querySelector("[data-edit-selected]")
-      ?.scrollIntoView({ block: "nearest" });
-    const input = document.getElementById(`field-${ref}-href`);
+  const focusLink = (key) => {
+    shownLink = key;
+    const input = document.getElementById(idOf(key));
     input.focus({ preventScroll: true });
     // Pasting an address then replaces the "#".
     input.select();
     input.closest(".field").scrollIntoView({ block: "nearest" });
   };
-  nextLinkButton.addEventListener("click", openNextLink);
+
+  const openNextLink = (after = shownLink ?? target) => {
+    const [key] = email.findUnfinishedLinks(after);
+    openElement(parseKey(key).ref, { isKeyboard: false });
+    frameDocument
+      ?.querySelector("[data-edit-selected]")
+      ?.scrollIntoView({ block: "nearest" });
+    focusLink(key);
+  };
+  nextLinkButton.addEventListener("click", () => openNextLink());
 
   // Everything a click can pick becomes a Tab stop, in the order of the email.
   const addTabStops = (doc) => {
     doc.querySelectorAll("[data-edit-id]").forEach((node) => {
       const ref = node.dataset.editId;
       const element = email.describe(ref);
-      if (element?.id !== ref) return;
+      if (element?.id !== ref) {
+        // A link in a sentence opens with the sentence.
+        if (node.tagName === "A") node.tabIndex = -1;
+        return;
+      }
       node.tabIndex = 0;
       node.setAttribute(
         "aria-description",
