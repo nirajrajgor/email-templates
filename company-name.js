@@ -2,13 +2,13 @@
 
 import { createFieldHead } from "./customizer.js";
 
-const PLACES = { logo: "the logo", web: "web addresses", email: "email addresses" };
+const PLACES = { logo: "the logo", code: "the promo code", web: "web addresses", email: "email addresses" };
 
 const listOldNames = (found, name) => {
   const places = Object.keys(PLACES).filter((key) => found.has(key));
   if (!places.length) return "";
   const list = places.map((key) => PLACES[key]).join(", ").replace(/, ([^,]*)$/, " and $1");
-  const verb = places.length === 1 && found.has("logo") ? "says" : "say";
+  const verb = places.length === 1 && PLACES[places[0]].startsWith("the") ? "says" : "say";
   return ` ${list[0].toUpperCase()}${list.slice(1)} still ${verb} ${name}.`;
 };
 
@@ -46,9 +46,9 @@ export const initCompanyName = ({ email, onChange }) => {
 
   const describe = () => {
     const { from, to } = email.name;
-    if (!input.value.trim()) return `While this is empty, the email says ${from}.`;
     const count = email.countNamePlaces();
-    if (!count) return "No longer in this email.";
+    if (!count) return "The email has no company name left to change.";
+    if (!input.value.trim()) return `While this is empty, the email says ${from}.`;
     const places = `${count} ${count === 1 ? "place" : "places"}`;
     if (from === to) return `Used in ${places} in this email.`;
     return `Changed in ${places}.${listOldNames(email.findOldNames(), from)}`;

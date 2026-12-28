@@ -182,10 +182,15 @@ export const createEditedEmail = ({
       });
     },
     countNamePlaces: () => findNamePlaces().length,
-    // Whether a text says the company name in the file, and another one does now.
-    isNameElsewhere: (key) =>
-      isNamedInFile(key) && findNamePlaces().some((other) => other !== key),
-    // What still has the name in the file: "logo", "web" and "email" addresses.
+    // Whether another text says the company name as well. A text counts too when the
+    // name was changed only there, until there is a new name for all of them.
+    isNameElsewhere: (key) => {
+      const places = findNamePlaces();
+      const isNamed = places.includes(key) || (name.from === name.to && isNamedInFile(key));
+      return isNamed && places.some((other) => other !== key);
+    },
+    // What still has the name in the file: "logo", promo "code", and "web" and
+    // "email" addresses.
     findOldNames: () => findOldNames(buildEmail(themedHtml, edits, layout), name),
 
     // Elements are named by their ref, such as "12", or "12~1" in a duplicate.

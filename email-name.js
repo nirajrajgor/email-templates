@@ -103,6 +103,7 @@ export const findOldNames = (html, { from }) => {
   const logoRe = new RegExp(`${old}[^/]*$`, "i");
   const emailRe = new RegExp(`[\\w.+-]*${old}[\\w.+-]*@|@[\\w.-]*${old}`, "i");
   const webRe = new RegExp(`(?<![@\\w])${old}[\\w-]*\\.[a-z]{2}|https?://\\S*${old}`, "i");
+  const codeRe = new RegExp(`(?<![\\p{L}\\p{N}_@])${old}\\d+(?![\\p{L}\\p{N}_@.])`, "iu");
   // Two colors in a name split it into two texts, such as TRAIL and FORGE.
   const isDrawn = ({ id, last, end, outerEnd }) =>
     last > id &&
@@ -116,6 +117,7 @@ export const findOldNames = (html, { from }) => {
       found.add("logo");
     }
     const values = node.texts.map((range) => readText(doc, range));
+    if (values.some((value) => codeRe.test(value))) found.add("code");
     if (node.tag === "a") values.push(read("href"));
     if (values.some((value) => webRe.test(value))) found.add("web");
     if (values.some((value) => emailRe.test(value))) found.add("email");

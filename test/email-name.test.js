@@ -108,6 +108,7 @@ test("the logo and the addresses that keep the old name are found", () => {
   assert.deepEqual(find("ecommerce-order"), ["email", "logo", "web"]);
   assert.deepEqual(find("welcome-onboarding"), ["email", "web"]);
   assert.deepEqual(find("waitlist-confirmation"), ["web"]);
+  assert.deepEqual(find("promotional-offer"), ["code"]);
   // The logo is the texts TRAIL and FORGE.
   assert.deepEqual(find("product-promotion"), ["logo"]);
 
@@ -144,7 +145,10 @@ test("a text that already had the new name is no longer a change of its own", ()
   assert.equal(email.countChanges(), 1);
 
   // A text can say something else than the rest.
+  email.setEdit(email.describe(ref).fields[0], "Orbit");
+  assert.equal(email.isNameElsewhere(field.key), false);
   email.setEdit(email.describe(ref).fields[0], "Lumen Running");
+  assert.equal(email.isNameElsewhere(field.key), true);
   email.setName("Milepost");
   assert.equal(email.countNamePlaces(), 2);
   email.resetEdit(field.key);

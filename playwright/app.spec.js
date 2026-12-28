@@ -1251,6 +1251,20 @@ test("clicking the name in the email leads to the field that changes it everywhe
   await expect(page.locator("#reset-all")).toHaveText("Reset all (1)");
 });
 
+test("the note says when no company name is left to change", async ({ page }) => {
+  await page.goto("preview.html?template=better-auth-magic-link");
+  const name = page.getByLabel("Company name", { exact: true });
+  const note = page.locator("#company-name-note");
+  await expect(note).toHaveText("Used in 1 place in this email.");
+  await page.frameLocator("#template-frame").getByText("ACME", { exact: true }).click();
+  await page.getByLabel("Text", { exact: true }).fill("Orbit");
+  await expect(note).toHaveText("The email has no company name left to change.");
+  await name.fill("");
+  await expect(note).toHaveText("The email has no company name left to change.");
+  await name.fill("Lumen");
+  await expect(note).toHaveText("The email has no company name left to change.");
+});
+
 test("an email without a company name has no field for it", async ({ page }) => {
   await page.goto("preview.html?template=abandoned-cart");
   await expect(page.getByLabel("Inbox preview", { exact: true })).toBeVisible();
