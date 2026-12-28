@@ -447,25 +447,32 @@ export const readSource = (doc, key) => {
 const LINE_SEPARATOR = "\u2028";
 
 // Edits from before a text was one piece have a key for each part of it. edits are
-// those of one copy.
-export const joinTextEdits = (doc, edits) => {
+// those of one copy, and markText gets each part that has none.
+export const joinTextEdits = (doc, edits, markText) => {
   const roots = findTexts(doc);
-  const parts = [...edits].filter(([key]) => {
-    const [id, property] = key.split(":");
-    return property.startsWith("text") && roots.has(doc.nodes[id]);
-  });
-  if (!parts.length) return edits;
   const joined = new Map(edits);
-  const changes = parts.map(([key, value]) => {
+  const edited = new Set();
+  edits.forEach((_, key) => {
     const [id, property] = key.split(":");
+    const root = roots.get(doc.nodes[id]);
+    if (!root || !property.startsWith("text")) return;
+    edited.add(root);
     joined.delete(key);
-    // A line break must not become an element, or the ids after it would change.
-    const line = value.replace(/\r?\n/g, LINE_SEPARATOR);
-    return { ...doc.nodes[id].texts[property.slice(4)], value: encodeText(line) };
   });
-  const edited = parseEmail(splice(doc.html, changes));
-  new Set(parts.map(([key]) => roots.get(doc.nodes[key.split(":")[0]]).id)).forEach((id) => {
-    const { runs } = readRich(edited, edited.nodes[id]);
+
+  const changes = [...edited].flatMap((root) =>
+    doc.nodes.slice(root.id, root.last + 1).flatMap(({ id, texts }) =>
+      texts.map((range, index) => {
+        const value = edits.get(`${id}:text${index}`) ?? markText(readText(doc, range));
+        // A line break must not become an element, or the ids after it would change.
+        return { ...range, value: encodeText(value.replace(/\r?\n/g, LINE_SEPARATOR)) };
+      }),
+    ),
+  );
+  if (!changes.length) return joined;
+  const next = parseEmail(splice(doc.html, changes));
+  edited.forEach(({ id }) => {
+    const { runs } = readRich(next, next.nodes[id]);
     joined.set(`${id}:rich`, mapText(runs, (text) => text.replaceAll(LINE_SEPARATOR, "\n")));
   });
   return joined;

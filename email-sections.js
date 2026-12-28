@@ -454,8 +454,13 @@ const mergeEdits = (copies) =>
   );
 
 // Opens edits from before a text was one piece.
-export const upgradeEdits = (doc, edits) =>
-  mergeEdits([...splitEdits(edits)].map(([copy, own]) => [copy, joinTextEdits(doc, own)]));
+export const upgradeEdits = (doc, edits, markText) =>
+  mergeEdits(
+    [...splitEdits(new Map(edits))].map(([copy, own]) => [
+      copy,
+      joinTextEdits(doc, own, markText),
+    ]),
+  );
 
 // The edits to links and words that are still in their text.
 const findUsedKeys = (doc, edits) =>

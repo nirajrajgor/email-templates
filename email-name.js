@@ -15,27 +15,33 @@ import {
 } from "./email-edits.js";
 import { mapText, toRuns } from "./rich-text.js";
 
-const escapeRe = (text) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&");
+// A hyphen stays as it is. Escaping it is an error in a pattern with the "u" flag.
+const escapeRe = (text) => text.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
 
 // A line of the file can end in the middle of a name.
 const toPattern = (name) => name.split(/\s+/).map(escapeRe).join("\\s+");
 
-// The whole name, also in capitals. It is not in "acme.com", "@Acme" or "ACME40".
-const nameRe = (name, flags = "gu") =>
-  new RegExp(
-    `(?<![\\p{L}\\p{N}_@])(?:${toPattern(name)}|${toPattern(name.toUpperCase())})(?![\\p{L}\\p{N}_@]|\\.\\p{L})`,
+// A word that is a web address, an email address or a path, such as a.co/Acme,
+// Acme-support@a.co, localhost:3000/Acme or {{ .SiteURL }}/Acme.
+const ADDRESS =
+  "(?<!\\S)(?:\\S*(?:\\/\\/|@|\\}\\/|\\.[a-z]{2,}(?!\\p{L})|[.:]\\d+[/?#:])|\\/)\\S*";
+
+// The whole name, also in capitals. It is not in "acme.com", "@Acme" or "ACME40". It
+// also matches a whole address, as the first group, so that a name in it is skipped. A
+// name that looks like an address itself, such as Booking.com, has no such group.
+const nameRe = (name, flags = "gu") => {
+  const isAddress = new RegExp(`^${ADDRESS}$`, "u").test(name);
+  return new RegExp(
+    `(${isAddress ? "(?!)" : ADDRESS})|(?<![\\p{L}\\p{N}_@])(?:${toPattern(name)}|${toPattern(name.toUpperCase())})(?![\\p{L}\\p{N}_@]|\\.\\p{L})`,
     flags,
   );
+};
 
-// A name with a bold part or a link in it is not one that can be changed.
 export const hasName = (text, name) =>
-  toRuns(text).some(([characters]) => nameRe(name, "u").test(characters));
+  [...text.matchAll(nameRe(name))].some(([, address]) => !address);
 
-// In how many of its lines, links and other parts a text has the name.
-export const countNames = (text, name) =>
-  toRuns(text)
-    .flatMap(([characters]) => characters.split("\n"))
-    .filter((line) => hasName(line, name)).length;
+const replaceName = (text, name, getValue, flags) =>
+  text.replace(nameRe(name, flags), (match, address) => (address ? match : getValue(match)));
 
 // A name in capitals stays in capitals, unless it is always written that way.
 const matchCase = (match, { from, to }) =>
@@ -43,9 +49,37 @@ const matchCase = (match, { from, to }) =>
 
 // encode returns the new name the way the text around it has to be written.
 export const renameText = (text, name, { encode = (value) => value, flags } = {}) =>
+  replaceName(text, name.from, (match) => encode(matchCase(match, name)), flags);
+
+// An edited text keeps a mark in each place of the name, one for the name as it is and
+// one for capitals. Without them, "The best of Acme" would become "Nova best of Nova"
+// after the name was "The". Unicode reserves both characters for use inside a program.
+const NAME_MARK = "\uFDD0";
+const CAPITALS_MARK = "\uFDD1";
+const MARKS_RE = /[\uFDD0\uFDD1]/g;
+
+const isMarkedLine = (line) => line.search(MARKS_RE) >= 0;
+
+export const isMarked = (text) => toRuns(text).some(([characters]) => isMarkedLine(characters));
+
+export const markName = (text, name) =>
   mapText(text, (characters) =>
-    characters.replace(nameRe(name.from, flags), (match) => encode(matchCase(match, name))),
+    replaceName(characters.replace(MARKS_RE, ""), name, (match) =>
+      match.replace(/\s+/g, " ") === name ? NAME_MARK : CAPITALS_MARK,
+    ),
   );
+
+export const fillName = (text, name) =>
+  mapText(text, (characters) =>
+    characters.replace(MARKS_RE, (mark) => (mark === NAME_MARK ? name : name.toUpperCase())),
+  );
+
+// In how many places a text has the name. Each line, link and bold part is one. A name
+// that goes across two of them is not found, and stays.
+export const countName = (text, name) =>
+  toRuns(text)
+    .flatMap(([characters]) => characters.split("\n"))
+    .filter((line) => isMarkedLine(line) || hasName(line, name)).length;
 
 // The message in a link such as https://wa.me/?text=I%20like%20Acme.
 const renameLink = (link, { from, to }) => {
@@ -57,11 +91,13 @@ const renameLink = (link, { from, to }) => {
   return link.replace(name, () => encode(to));
 };
 
-// The keys of the texts that have the name.
+// The keys of the texts that have the name, each with the number of places.
 export const findNamedTexts = (doc, name) =>
-  listTexts(doc)
-    .filter(({ value }) => hasName(value, name))
-    .map(({ key }) => key);
+  new Map(
+    listTexts(doc)
+      .map(({ key, value }) => [key, countName(value, name)])
+      .filter(([, count]) => count),
+  );
 
 // Changes only the characters of the name. The rest of the file, and so the position
 // of every element in it, stays as it is.
@@ -109,8 +145,7 @@ export const findOldNames = (html, { from }) => {
   const doc = parseEmail(html);
   const old = escapeRe(from.replace(/\s+/g, ""));
   const logoRe = new RegExp(`${old}[^/]*$`, "i");
-  const emailRe = new RegExp(`[\\w.+-]*${old}[\\w.+-]*@|@[\\w.-]*${old}`, "i");
-  const webRe = new RegExp(`(?<![@\\w])${old}[\\w-]*\\.[a-z]{2}|https?://\\S*${old}`, "i");
+  const oldRe = new RegExp(old, "i");
   const codeRe = new RegExp(`(?<![\\p{L}\\p{N}_@])${old}\\d+(?![\\p{L}\\p{N}_@.])`, "iu");
   // Two colors in a name split it into two texts, such as TRAIL and FORGE.
   const isDrawn = ({ id, last, end, outerEnd }) =>
@@ -127,8 +162,10 @@ export const findOldNames = (html, { from }) => {
     const values = node.texts.map((range) => readText(doc, range));
     if (values.some((value) => codeRe.test(value))) found.add("code");
     if (node.tag === "a") values.push(read("href"));
-    if (values.some((value) => webRe.test(value))) found.add("web");
-    if (values.some((value) => emailRe.test(value))) found.add("email");
+    values
+      .flatMap((value) => value.match(new RegExp(ADDRESS, "giu")) ?? [])
+      .filter((address) => oldRe.test(address))
+      .forEach((address) => found.add(/^[^/]*@/.test(address) ? "email" : "web"));
   });
   return found;
 };

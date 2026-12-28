@@ -181,6 +181,24 @@ test("a save with a sentence in parts opens with the sentence as one", () => {
   assert.equal(cleared.getHtml(), HTML);
 });
 
+test("a save in parts keeps the company name in all of them", () => {
+  const html = `<body><p><b>The Acme</b> team at Acme. <a href="#">Go</a></p><p>Bye</p></body>`;
+  const saved = {
+    html,
+    edits: [["1:text0", "best of \uFDD0."]],
+    layout: [],
+    colors: [],
+    name: { from: "Acme", to: "The" },
+    copyCount: 0,
+  };
+  const email = open(html, saved);
+  const read = () => toText(fieldOf(email, "Text").value);
+  assert.equal(read(), "The The best of The. Go");
+  email.setName("Lumen");
+  assert.equal(read(), "The Lumen best of Lumen. Go");
+  assert.equal(email.countNamePlaces(), 2);
+});
+
 test("the address of a link that was taken out is kept, but not counted", () => {
   const email = open(HTML);
   email.setEdit(fieldOf(email, "Link on"), "https://a.co");

@@ -41,6 +41,7 @@ export const initCompanyName = ({ email, onChange }) => {
   // The email never shows an empty name, so the field doesn't stay empty either.
   input.addEventListener("blur", () => {
     input.value = email.name.to;
+    email.settleName();
     sync();
   });
 
