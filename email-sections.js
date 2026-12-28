@@ -10,11 +10,13 @@
 import {
   applyEdits,
   countContent,
+  decodeEntities,
   describeElement,
   getAttribute,
   getChanges,
   getChildren,
   isHidden,
+  isUnfinishedLink,
   parseEmail,
   sourceTag,
   splice,
@@ -479,6 +481,24 @@ export const buildEmail = (html, edits, layout, { withIds = false } = {}) => {
     return parts.join("") + splice(html, changes, start, item.end);
   };
   return writeItem({ start: 0, end: html.length, inner: [root] }, 0);
+};
+
+// The refs of the links that lead nowhere yet, in the order of the email. The first
+// one is the next after the given element, and those before it come last.
+export const findUnfinishedLinks = (html, edits, layout, after = null) => {
+  const { html: marked, nodes } = parseEmail(
+    buildEmail(html, edits, layout, { withIds: true }),
+  );
+  const read = (node, name) => getAttribute(marked.slice(node.start, node.end), name);
+  const start = nodes.findIndex(
+    (node) => node.isBody && read(node, "data-edit-id") === String(after),
+  );
+  return [...nodes.slice(start + 1), ...nodes.slice(0, start + 1)]
+    .filter((node) => {
+      const href = node.isBody && node.tag === "a" ? read(node, "href") : null;
+      return href !== null && isUnfinishedLink(decodeEntities(href));
+    })
+    .map((node) => read(node, "data-edit-id"));
 };
 
 // The length of the longest run that is still in the file's order. A section with

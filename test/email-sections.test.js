@@ -13,6 +13,7 @@ import {
   findLinkMismatches,
   findSection,
   findSections,
+  findUnfinishedLinks,
   isListBlock,
   isPresent,
   isRow,
@@ -559,6 +560,49 @@ test("a duplicate with a button and its link as text is compared with itself", (
     [link1]: old,
     [text1]: url,
   });
+});
+
+test("unfinished links are listed in the order of the email, from the given element", () => {
+  const html = `<body><table>${["#", "https://a.co", " ", "{{ .URL }}", "a.co", "https://"]
+    .map((href, index) => `<tr><td><a href="${href}">Link ${index}</a></td></tr>`)
+    .join("")}</table></body>`;
+  const containers = findSections(parseEmail(html));
+  const refs = parseEmail(html).nodes.filter(({ tag }) => tag === "a").map(({ id }) => String(id));
+  const [hash, full, blank, , bare, start] = refs;
+  const find = (edits, layout, after) =>
+    findUnfinishedLinks(html, new Map(edits), layout ?? ORIGINAL, after);
+
+  assert.deepEqual(find([]), [hash, blank, bare, start]);
+  assert.deepEqual(find([], ORIGINAL, full), [blank, bare, start, hash]);
+  assert.deepEqual(find([], ORIGINAL, blank), [bare, start, hash, blank]);
+  assert.deepEqual(find([[`${hash}:href`, "https://b.co"], [`${full}:href`, ""]]), [full, blank, bare, start]);
+  assert.deepEqual(find([[`${blank}:href`, "http"], [`${bare}:href`, "mailto:a@b.co"]]), [hash, blank, start]);
+
+  for (const href of ["h", "https:/", "http://", "http:/b.co", "HTTPS:// b.co", "mailto:"]) {
+    assert.ok(find([[`${full}:href`, href]]).includes(full), href);
+  }
+  for (const href of ["http://b.co", "tel:+15550100", "#top", "*|URL|*", "${url}", "//b.co"]) {
+    assert.ok(!find([[`${full}:href`, href]]).includes(full), href);
+  }
+
+  const section = findSection(containers, ORIGINAL, hash);
+  const duplicated = duplicateSection(ORIGINAL, section, 1);
+  assert.deepEqual(find([[`${hash}~1:href`, "https://b.co"]], duplicated), [hash, blank, bare, start]);
+  assert.deepEqual(find([[`${hash}:href`, "https://b.co"]], duplicated), [`${hash}~1`, blank, bare, start]);
+  assert.deepEqual(find([], removeSection(ORIGINAL, section)), [blank, bare, start]);
+  assert.deepEqual(find([], moveSection(ORIGINAL, section, 1)), [hash, blank, bare, start]);
+  assert.deepEqual(find([], moveSection(ORIGINAL, section, 1), full), [hash, blank, bare, start]);
+});
+
+test("every unfinished link in the templates can be edited", () => {
+  for (const { file, html, doc, containers } of emails) {
+    const refs = findUnfinishedLinks(html, NO_EDITS, ORIGINAL);
+    assert.equal(refs.length, (html.match(/<a\b[^>]*\shref="#"/g) ?? []).length, file);
+    for (const ref of refs) {
+      const { fields } = describeRef(doc, containers, ref, NO_EDITS);
+      assert.ok(fields.some(({ key }) => key === `${ref}:href`), `${file} ${ref}`);
+    }
+  }
 });
 
 test("an email in its original order is built as before", () => {

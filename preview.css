@@ -288,6 +288,57 @@ body {
   margin: 6px 0 0;
 }
 
+/* How many links still go nowhere. */
+.link-check {
+  align-items: center;
+  color: #344054;
+  display: flex;
+  font-size: 13px;
+  gap: 8px;
+  margin: -4px 0 10px;
+}
+
+.link-check[hidden] {
+  display: none;
+}
+
+.link-check::before {
+  background: #d97706;
+  border-radius: 50%;
+  content: "";
+  flex: none;
+  height: 8px;
+  width: 8px;
+}
+
+.link-check:has(button[hidden])::before {
+  background: #079455;
+}
+
+.link-check span {
+  flex: 1;
+}
+
+.link-note {
+  align-items: baseline;
+  column-gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  scroll-margin-block: 8px;
+}
+
+.link-note[hidden],
+.has-count-above .link-note.is-done,
+.has-count-above .link-note .text-button {
+  display: none;
+}
+
+.link-note .text-button {
+  font-size: 12px;
+  margin: 0;
+  padding: 2px 0;
+}
+
 .field input[type="text"],
 .field textarea {
   background: var(--surface);

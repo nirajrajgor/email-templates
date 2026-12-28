@@ -185,6 +185,15 @@ export const getMissingScheme = (value) => {
   return scheme.startsWith(link.toLowerCase()) ? null : scheme;
 };
 
+// The templates have "#" where people put their own address. The start of one, such
+// as "https:/", still leads nowhere.
+export const isUnfinishedLink = (value) => {
+  const link = value.trim().toLowerCase();
+  if (/^https?:/.test(link)) return !/^https?:\/\/[^\s/]/.test(link);
+  const isStart = ["https:", "mailto:"].some((start) => start.startsWith(link));
+  return link === "#" || isStart || getMissingScheme(link) !== null;
+};
+
 const isGradient = (value) => /gradient\(/i.test(value ?? "");
 
 const getBackground = (tag) => {
