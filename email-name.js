@@ -28,12 +28,13 @@ const ADDRESS =
 
 // The whole name, also in capitals. It is not in "acme.com", "@Acme" or "ACME40". It
 // also matches a whole address, as the first group, so that a name in it is skipped. A
-// word that is only the name is no address, even for a name such as Booking.com.
+// name such as Booking.com is no address on its own, only as a part of a longer one.
 const nameRe = (name, flags = "gu") => {
   const anyCase = `(?:${toPattern(name)}|${toPattern(name.toUpperCase())})`;
-  const onlyName = `[^\\p{L}\\p{N}\\s/@]*${anyCase}(?:['\u2019]s)?\\p{P}*(?!\\S)`;
+  const inLonger = "[\\p{L}\\p{N}_]|[?#:][\\p{L}\\p{N}]|\\S*(?:[/@]|\\.\\p{L})";
+  const onItsOwn = `(?<!\\S)[^\\p{L}\\p{N}\\s/@]*${anyCase}(?!${inLonger})`;
   return new RegExp(
-    `(?!${onlyName})(${ADDRESS})|(?<![\\p{L}\\p{N}_@])${anyCase}(?![\\p{L}\\p{N}_@]|\\.\\p{L})`,
+    `(?!${onItsOwn})(${ADDRESS})|(?<![\\p{L}\\p{N}_@])${anyCase}(?![\\p{L}\\p{N}_@]|\\.\\p{L})`,
     flags,
   );
 };
@@ -66,7 +67,7 @@ export const isMarked = (text) => toRuns(text).some(([characters]) => isMarkedLi
 export const markName = (text, name) =>
   mapText(text, (characters) =>
     replaceName(characters.replace(MARKS_RE, ""), name, (match) =>
-      match.replace(/\s+/g, " ") === name ? NAME_MARK : CAPITALS_MARK,
+      match.replace(/\s+/g, " ") === name.replace(/\s+/g, " ") ? NAME_MARK : CAPITALS_MARK,
     ),
   );
 

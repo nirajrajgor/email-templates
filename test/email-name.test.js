@@ -81,11 +81,12 @@ test("a name in an address is not changed", () => {
 test("a name that is a web address is changed, but not inside a longer address", () => {
   const rename = (text) => renameText(text, { from: "acme.com", to: "Blue Sky" });
   ["https://acme.com/billing", "https://acme.com", "shop.acme.com", "acme.com/start", "me@acme.com"]
-    .concat("{{ .SiteURL }}/acme.com", "acme.com?a=1")
+    .concat("{{ .SiteURL }}/acme.com", "acme.com?a=1", "acme.com:80/a", "acme.com-help@a.co")
     .forEach((address) => {
       assert.equal(rename(`acme.com: ${address} by acme.com.`), `Blue Sky: ${address} by Blue Sky.`);
     });
   assert.equal(rename("(acme.com) \"acme.com\", acme.com's"), "(Blue Sky) \"Blue Sky\", Blue Sky's");
+  assert.equal(rename("acme.com\u2014news acme.com\u00AE acme.com?"), "Blue Sky\u2014news Blue Sky\u00AE Blue Sky?");
 });
 
 test("a new name changes every text of every template, and nothing else", () => {
@@ -263,6 +264,14 @@ test("a text that never had the name follows it once it says the new one", () =>
   email.setName("Nova");
   assert.ok(readTexts().includes("Welcome to Nova"));
   assert.equal(email.countNamePlaces(), places);
+
+  // Two spaces are one in the email.
+  email.setEdit(fieldOf("Your highlights").field, [["Welcome to Blue Sky"]]);
+  ["Blue  Sky", "Nova"].forEach((name) => {
+    email.setName(name);
+    email.settleName();
+  });
+  assert.ok(readTexts().includes("Welcome to Nova"));
 
   // A name on the way to another one is not the new name yet.
   email.setEdit(fieldOf("Your highlights").field, [["The best year"]]);
