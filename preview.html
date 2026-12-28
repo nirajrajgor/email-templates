@@ -292,7 +292,14 @@
         </div>
         <p class="element-hint" id="element-hint"></p>
       </div>
-      <div class="rail-footer">
+      <!-- Takes the focus after the last undo, where Enter must do nothing. -->
+      <div
+        class="rail-footer"
+        id="rail-footer"
+        role="group"
+        aria-label="Changes and export"
+        tabindex="-1"
+      >
         <p class="field-note" id="saved-note" hidden>Saved in this browser</p>
         <div class="change-summary" id="change-summary" hidden>
           <span class="sr-only" id="change-status" aria-live="polite"></span>

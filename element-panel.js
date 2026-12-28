@@ -105,6 +105,8 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
   let needsReveal = false;
   // The element that has the keyboard focus in the email, or had it last.
   let focusedRef = null;
+  // Whether that element shows its focus ring, which it has to keep in a redraw.
+  let hasRing = false;
   // Where Enter or Space went down in the email. A release alone opens nothing.
   let pressed = null;
   let inboxPreviewKey = null;
@@ -117,8 +119,10 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
   // the redraw passes it on.
   const focusEmail = (ref) => {
     focusedRef = ref;
+    // After a click in the email, the browser would show no ring for this.
+    hasRing = true;
     frame.focus();
-    findMarked(ref)?.focus();
+    findMarked(ref)?.focus({ focusVisible: true });
   };
 
   const mark = (attribute, id) => {
@@ -278,8 +282,7 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
   };
 
   // Holding Enter would press the button again, or the one that gets the focus.
-  // After the last undo, that is the download.
-  [sectionControls, undoButton.closest(".rail-footer")].forEach((element) =>
+  [sectionControls, document.getElementById("rail-footer")].forEach((element) =>
     element.addEventListener("keydown", (event) => {
       if (event.repeat && isOpenKey(event)) event.preventDefault();
     }),
@@ -495,7 +498,10 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
     addTabStops(frameDocument);
     // Replacing the email drops the focus of the element that had it.
     if (focusedRef !== null && document.activeElement === frame) {
-      findMarked(focusedRef)?.focus({ preventScroll: true });
+      findMarked(focusedRef)?.focus({
+        preventScroll: true,
+        focusVisible: hasRing || undefined,
+      });
     }
   };
 
@@ -553,6 +559,7 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
       });
       doc.addEventListener("focusin", (event) => {
         focusedRef = event.target.dataset.editId ?? null;
+        hasRing = event.target.matches(":focus-visible");
         event.target.toggleAttribute("data-edit-inset", isRingClipped(event.target));
       });
       doc.addEventListener("mouseover", (event) =>

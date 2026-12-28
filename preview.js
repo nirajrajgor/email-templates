@@ -19,6 +19,7 @@ const frameShell = document.getElementById("frame-shell");
 const frameScaler = document.getElementById("frame-scaler");
 const stage = document.getElementById("preview-stage");
 const toolbar = document.querySelector(".preview-toolbar");
+const railFooter = document.getElementById("rail-footer");
 const downloadLink = document.getElementById("download-link");
 const copyMenu = document.getElementById("copy-menu");
 const copyMenuButton = document.getElementById("copy-menu-button");
@@ -232,12 +233,20 @@ const createDropdown = ({ root, button, list }) => {
     root,
     isOpen: () => !list.hidden,
     setOpen: (isOpen) => {
+      // Hiding the item that was picked would drop the keyboard focus.
+      if (!isOpen && list.contains(document.activeElement)) button.focus();
       list.hidden = !isOpen;
       button.setAttribute("aria-expanded", String(isOpen));
     },
   };
 
-  button.addEventListener("click", () => menu.setOpen(!menu.isOpen()));
+  button.addEventListener("click", () => {
+    if (button.getAttribute("aria-disabled") !== "true") menu.setOpen(!menu.isOpen());
+  });
+  // Holding Enter on an item would open the menu again from the button.
+  root.addEventListener("keydown", (event) => {
+    if (event.repeat && event.key === "Enter") event.preventDefault();
+  });
 
   dropdowns.push(menu);
   return menu;
@@ -351,7 +360,8 @@ const getFileContent = async (file) => {
 
 const copyToClipboard = async (getContent, message) => {
   const original = copyMenuButton.innerHTML;
-  copyMenuButton.disabled = true;
+  // A disabled button would drop the keyboard focus.
+  copyMenuButton.setAttribute("aria-disabled", "true");
   try {
     const content = await getContent();
     await navigator.clipboard.writeText(content);
@@ -361,7 +371,7 @@ const copyToClipboard = async (getContent, message) => {
   }
   setTimeout(() => {
     copyMenuButton.innerHTML = original;
-    copyMenuButton.disabled = false;
+    copyMenuButton.removeAttribute("aria-disabled");
   }, 1400);
 };
 
@@ -488,10 +498,11 @@ const undo = () => {
   elementPanel.showUndone(step.target);
   updateSoon();
 
-  // The fields were drawn again, and the button hides after the last step.
+  // The fields were drawn again, and the button hides after the last step. Pressing
+  // Enter once more must not start a download, so the focus goes beside it.
   const isShown = (element) => element?.isConnected && element.offsetParent;
   if (focused === document.body || isShown(focused)) return;
-  [document.getElementById(focused.id), undoButton, downloadLink].find(isShown)?.focus();
+  [document.getElementById(focused.id), undoButton, railFooter].find(isShown)?.focus();
 };
 undoButton.addEventListener("click", undo);
 
