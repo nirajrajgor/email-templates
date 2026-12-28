@@ -142,6 +142,27 @@ test("a meter shows its percentage, and leaves the other meters alone", () => {
   assert.deepEqual(readSizes("72%"), [null, "100%"]);
 });
 
+test("a percentage counts, whatever other numbers are beside it", () => {
+  const { setNumber, readSizes } = open("usage-limit");
+  const texts = {
+    "2 GB / 4 GB (50%)": 50,
+    "50% (2 GB / 4 GB)": 50,
+    "2 of 4 GB, 50 %": 50,
+    "50% of 4 GB": 50,
+    "3 GB / 4 GB": 75,
+  };
+  Object.entries(texts).forEach(([text, percent]) => {
+    setNumber("72%", text);
+    assert.deepEqual(readSizes("72%"), [`${percent}%`, `${100 - percent}%`], text);
+  });
+  setNumber("46%", "120 calls (46%)");
+  assert.deepEqual(["46%", "31%", "23%"].flatMap((source) => readSizes(source)), [
+    "46%",
+    "31%",
+    "23%",
+  ]);
+});
+
 test("the parts of a whole always fill the bar", () => {
   const { setNumber, readSizes } = open("usage-limit");
   setNumber("46%", "26%");
