@@ -231,6 +231,11 @@ body {
   padding: 12px 16px 24px;
 }
 
+.rail-footer:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -3px;
+}
+
 .export-buttons {
   display: flex;
   gap: 8px;
@@ -516,7 +521,7 @@ body {
   display: none;
 }
 
-.action-button:disabled,
+#copy-menu-button[aria-disabled="true"],
 #download-link:not([href]) {
   cursor: default;
   opacity: 0.72;

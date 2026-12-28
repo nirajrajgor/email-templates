@@ -924,11 +924,63 @@ test("Ctrl+Z in a cleared color field puts back only the color", async ({ page }
   }
 });
 
-test("the focus moves to Download after the last Undo", async ({ page }) => {
+test("pressing Enter again after the last Undo downloads nothing", async ({ page }) => {
+  let downloads = 0;
+  page.on("download", () => {
+    downloads += 1;
+  });
   await page.goto("preview.html?template=weekly-report");
   await page.getByLabel("Text", { exact: true }).fill("Hello");
   await page.getByRole("button", { name: "Undo text change" }).press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("group", { name: "Changes and export" })).toBeFocused();
+
+  // Download is one Tab away, and a download that is asked for still starts.
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Download HTML" })).toBeFocused();
+  expect(downloads).toBe(0);
+  await Promise.all([page.waitForEvent("download"), page.keyboard.press("Enter")]);
+  expect(downloads).toBe(1);
+});
+
+test("picking from a menu by keyboard returns the focus to its button", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = async () => {};
+  });
+  await page.goto("preview.html?template=weekly-report");
+  for (const [menuButton, option, label] of [
+    ["#copy-menu-button", "#copy-html-menu-item", "HTML copied"],
+    ["#copy-menu-button", "#copy-text-menu-item", "Text copied"],
+    ["#viewport-menu-button", '[data-viewport="mobile"]', "Mobile"],
+    ["#dark-menu-button", '[data-dark-mode="full"]', "Full inversion"],
+  ]) {
+    const button = page.locator(menuButton);
+    // It ignores a press while it says that it copied.
+    await expect(button).toBeEnabled();
+    await button.press("Enter");
+    await page.locator(option).focus();
+    // Each press after the first is a repeat, which must not open the menu again.
+    for (let press = 0; press < 3; press += 1) await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(button).toContainText(label);
+    await expect(button).toBeFocused();
+    await expect(page.locator(option)).toBeHidden();
+  }
+});
+
+test("the Copy button ignores a press while it says that it copied", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = async () => {};
+  });
+  await page.goto("preview.html?template=weekly-report");
+  const button = page.locator("#copy-menu-button");
+  await selectOption(page, "#copy-menu-button", "#copy-html-menu-item");
+  await expect(button).toHaveText("HTML copied");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#copy-menu-list")).toBeHidden();
+  await expect(button).toHaveText("Copy");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#copy-menu-list")).toBeVisible();
 });
 
 test("removing sections one after another by keyboard keeps the place", async ({
@@ -946,6 +998,23 @@ test("removing sections one after another by keyboard keeps the place", async ({
     await page.keyboard.press("Escape");
     await expect(focused).toContainText(next);
   }
+});
+
+test("Escape after a removal shows where the focus is, also after a click", async ({ page }) => {
+  await page.goto("preview.html?template=order-cancelled");
+  const email = page.frameLocator("#template-frame");
+  await email.locator("h1").click();
+  await page.getByRole("button", { name: "Remove", exact: true }).press("Enter");
+  // Before the redraw, which has to keep the ring, and after it.
+  await page.keyboard.press("Escape");
+  await expect(email.locator("h1")).toHaveCount(0);
+  await expect(email.locator("[tabindex]:focus-visible")).toHaveCount(1);
+
+  await email.getByText("#6200600").click();
+  await page.getByRole("button", { name: "Remove", exact: true }).press("Enter");
+  await expect(email.getByText("#6200600")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(email.locator("[tabindex]:focus-visible")).toHaveCount(1);
 });
 
 test("a held key presses a section button once", async ({ page }) => {
