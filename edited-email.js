@@ -113,11 +113,11 @@ export const createEditedEmail = ({
     });
   };
 
-  // People can change the name in a text by hand first, and then for the whole email.
-  // From then on that text follows the name too.
-  const settleName = () => {
+  // People can type the new name in a text first, and then change it for the whole
+  // email. From then on that text follows the name too.
+  const settleName = (canFollow = isText) => {
     markedEdits.forEach((value, key) => {
-      if (isNamedInFile(key) && !isMarked(value)) markedEdits.set(key, markName(value, name.to));
+      if (canFollow(key) && !isMarked(value)) markedEdits.set(key, markName(value, name.to));
     });
   };
 
@@ -209,14 +209,15 @@ export const createEditedEmail = ({
       // Half an emoji can't be written in a link, and the parser takes a name of only
       // spaces for an empty text.
       const typed = value.replace(/\p{Cs}/gu, "").replace(/^[\s\u200c]+|[\s\u200c]+$/g, "");
-      // More letters go on with the same name. Anything else starts a new one.
-      if (!typed.startsWith(name.to)) settleName();
+      // More letters go on with the same name. Anything else starts a new one. The name
+      // can be half typed here, and so be a word of a text that never had the name.
+      if (!typed.startsWith(name.to)) settleName(isNamedInFile);
       name.to = typed || name.from;
       applyTheme();
       fillEdits();
     },
     // Call this when someone leaves the field.
-    settleName,
+    settleName: () => settleName(),
     countNamePlaces: () =>
       findNamePlaces().reduce((count, key) => count + countNameIn(key), 0),
     // Whether another text says the company name as well. A text counts too when the

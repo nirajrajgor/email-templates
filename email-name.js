@@ -28,11 +28,12 @@ const ADDRESS =
 
 // The whole name, also in capitals. It is not in "acme.com", "@Acme" or "ACME40". It
 // also matches a whole address, as the first group, so that a name in it is skipped. A
-// name that looks like an address itself, such as Booking.com, has no such group.
+// word that is only the name is no address, even for a name such as Booking.com.
 const nameRe = (name, flags = "gu") => {
-  const isAddress = new RegExp(`^${ADDRESS}$`, "u").test(name);
+  const anyCase = `(?:${toPattern(name)}|${toPattern(name.toUpperCase())})`;
+  const onlyName = `[^\\p{L}\\p{N}\\s/@]*${anyCase}(?:['\u2019]s)?\\p{P}*(?!\\S)`;
   return new RegExp(
-    `(${isAddress ? "(?!)" : ADDRESS})|(?<![\\p{L}\\p{N}_@])(?:${toPattern(name)}|${toPattern(name.toUpperCase())})(?![\\p{L}\\p{N}_@]|\\.\\p{L})`,
+    `(?!${onlyName})(${ADDRESS})|(?<![\\p{L}\\p{N}_@])${anyCase}(?![\\p{L}\\p{N}_@]|\\.\\p{L})`,
     flags,
   );
 };
