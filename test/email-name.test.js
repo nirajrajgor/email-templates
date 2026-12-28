@@ -59,6 +59,14 @@ test("a name in an address is not changed", () => {
     "https://portal.example.com/Acme/start",
     "(http://a.co/?from=Acme)",
     "a.co/Acme",
+    "portal.example.com:8080/Acme/start",
+    "localhost:3000/Acme",
+    "10.0.0.1/Acme",
+    "example.com?ref=Acme",
+    "www.example.com#Acme",
+    "help.Acme-billing.com",
+    "Acme-support@example.com",
+    "mailto:Acme-support@example.com",
     "/Acme/start",
     "{{ .SiteURL }}/Acme",
     "${url}/Acme",
@@ -144,6 +152,11 @@ test("the logo and the addresses that keep the old name are found", () => {
   assert.deepEqual(find("product-promotion"), ["logo"]);
 
   const name = { from: "Acme" };
+  const read = (text) => [...findOldNames(`<body><p>${text}</p></body>`, name)];
+  assert.deepEqual(read("Go to portal.example.com/Acme/start"), ["web"]);
+  assert.deepEqual(read("Follow https://social.example/@acme"), ["web"]);
+  assert.deepEqual(read("Ask Acme-support@example.com"), ["email"]);
+  assert.deepEqual(read("Go to example.com, Acme fans."), []);
   assert.deepEqual([...findOldNames('<body><img src="https://a.co/lumen.png"></body>', name)], []);
 });
 
@@ -194,6 +207,8 @@ test("a text that was changed to the new name by hand follows the next name", ()
     "typed over": nova,
     "deleted at once": ["", ...nova],
     "deleted by letter": [...lumen.slice(0, -1).reverse(), "", ...nova],
+    "typed over after a typo": ["Lumenx", "Lumen", ...nova],
+    "deleted after a typo": ["Lumenx", ...lumen.toReversed(), "", ...nova],
   };
   Object.entries(ways).forEach(([way, names]) => {
     const { email, readTexts, fieldOf } = open("year-in-review");
@@ -210,6 +225,46 @@ test("a text that was changed to the new name by hand follows the next name", ()
   email.settleName();
   typeIn(email, ["Lumen L", "Lumen Labs"]);
   assert.ok(readTexts().includes("Lumen Labs"));
+});
+
+test("a text with more than the name, or in capitals in the file, follows it too", () => {
+  const follow = (id, text, edited, after) => {
+    const { html, email, readTexts, fieldOf } = open(id);
+    email.setEdit(fieldOf(text).field, edited);
+    email.setName("Lumen");
+    email.settleName();
+    email.setName("Nova");
+    assert.ok(readTexts().includes(after), after);
+    email.load(html, JSON.parse(JSON.stringify(email.getSaved())));
+    email.setName("Orbit");
+    assert.ok(readTexts().includes(after.replace("Nova", "Orbit")), after);
+  };
+  follow("year-in-review", "Milepost", "Lumen Running Club", "Nova Running Club");
+  follow("better-auth-magic-link", "ACME", "Lumen", "Nova");
+});
+
+test("a name that is also a word never changes the words of an edited text", () => {
+  const { html, email, readTexts, fieldOf } = open("birthday");
+  email.setEdit(fieldOf("You shared your birthday with Acme.").field, "The best of Acme, ACME.");
+  const reopen = () => email.load(html, JSON.parse(JSON.stringify(email.getSaved())));
+  const names = ["The", "best", "IBM", "a//b", "Booking.com/Travel", "/e/", "C++", "\u05D0", "of"];
+  names.forEach((name) => {
+    email.setName(name);
+    email.settleName();
+    reopen();
+    assert.ok(readTexts().includes(`The best of ${name}, ${name.toUpperCase()}.`), name);
+  });
+  email.setName("");
+  assert.ok(readTexts().includes("The best of Acme, ACME."));
+});
+
+test("a name that only has invisible characters or half an emoji is empty", () => {
+  const { email, fieldOf } = open("better-auth-magic-link");
+  email.setEdit(fieldOf("ACME").field, "Hello");
+  [" \u200C ", "\uD83D"].forEach((name) => {
+    email.setName(name);
+    assert.equal(email.name.to, "Acme");
+  });
 });
 
 test("a text that only has the start of the new name stays", () => {

@@ -13,7 +13,15 @@ import {
   parseEmail,
   readText,
 } from "./email-edits.js";
-import { findNamedTexts, findOldNames, hasName, renameHtml, renameText } from "./email-name.js";
+import {
+  fillName,
+  findNamedTexts,
+  findOldNames,
+  hasName,
+  isMarked,
+  markName,
+  renameHtml,
+} from "./email-name.js";
 import {
   buildEmail,
   copyEdits,
@@ -51,16 +59,10 @@ export const createEditedEmail = ({
     ...(brand && accent ? [{ label: "Accent color", from: accent, to: accent }] : []),
   ];
   const name = { from: companyName, to: companyName };
+  // The edits as they are saved, with marks for the company name in the texts, and the
+  // same edits with the name filled in.
+  const markedEdits = new Map();
   const edits = new Map();
-  // The name and the edits before the name was typed. Each letter starts from here, or
-  // the "A" of a new name would be changed again in every text that says "A".
-  let beforeName = null;
-  // A text that someone changed to the new name by hand has no edit anymore. Once the
-  // name is typed, that text follows the next name too.
-  const settleName = () => {
-    if (!beforeName) return;
-    beforeName.edits = beforeName.edits.filter(([key]) => edits.has(key));
-  };
   let layout = new Map();
   // Copy numbers are never used twice, so a removed duplicate cannot lend its
   // edits to a new one. An undo leaves this number alone.
@@ -88,12 +90,40 @@ export const createEditedEmail = ({
     writtenLink = findWrittenLink(doc);
   };
 
+  const isText = (key) => parseKey(key).property.startsWith("text");
+  const isNamedInFile = (key) => {
+    const { id, property } = parseKey(key);
+    return namedTexts.includes(`${id}:${property}`);
+  };
+  // What the text says without its edit.
+  const readSource = (key) => {
+    const { id, property } = parseKey(key);
+    return readText(doc, doc.nodes[id].texts[property.slice(4)]);
+  };
+
+  // A text that has the new name already, because someone typed it there, is no edit.
+  const fillEdits = () => {
+    edits.clear();
+    markedEdits.forEach((marked, key) => {
+      const value = isText(key) ? fillName(marked, name.to) : marked;
+      if (!isText(key) || value !== readSource(key)) edits.set(key, value);
+    });
+  };
+
+  // People can change the name in a text by hand first, and then for the whole email.
+  // From then on that text follows the name too.
+  const settleName = () => {
+    markedEdits.forEach((value, key) => {
+      if (isNamedInFile(key) && !isMarked(value)) markedEdits.set(key, markName(value, name.to));
+    });
+  };
+
   // Everything that a change can touch. An undo puts back the state before it.
   // The file is part of it, because edits are stored by position in that file,
   // and it can be a newer one on the next visit.
   const readState = () => ({
     html: originalHtml,
-    edits: [...edits],
+    edits: [...markedEdits],
     layout: [...layout],
     colors: colors.map((color) => ({ ...color })),
     name: { ...name },
@@ -103,14 +133,15 @@ export const createEditedEmail = ({
 
   const restoreState = (state) => {
     originalHtml = state.html;
-    edits.clear();
-    state.edits.forEach(([key, value]) => edits.set(key, value));
+    markedEdits.clear();
+    state.edits.forEach(([key, value]) => markedEdits.set(key, value));
     layout = new Map(state.layout);
     colors.forEach((color, index) => Object.assign(color, state.colors[index]));
     // Edits that were saved before the name could be changed have none.
     Object.assign(name, state.name ?? originalState.name);
-    beforeName = null;
     applyTheme();
+    settleName();
+    fillEdits();
   };
 
   const findChangedLayout = (action, section) => {
@@ -119,20 +150,16 @@ export const createEditedEmail = ({
     return moveSection(layout, section, action === "up" ? -1 : 1);
   };
 
-  const isNamedInFile = (key) => {
-    const { id, property } = parseKey(key);
-    return namedTexts.includes(`${id}:${property}`);
-  };
-
   // The keys of the texts in the email that say the company name now.
   const findNamePlaces = () => {
-    const textKeys = [...edits.keys()].filter((key) => parseKey(key).property.startsWith("text"));
-    const keys = [...namedTexts, ...textKeys].flatMap((key) => {
+    const keys = [...namedTexts, ...[...edits.keys()].filter(isText)].flatMap((key) => {
       const { id, property } = parseKey(key);
       return findRefs(containers, layout, id).map((ref) => `${ref}:${property}`);
     });
     return [...new Set(keys)].filter((key) =>
-      edits.has(key) ? hasName(edits.get(key), name.to) : isNamedInFile(key),
+      edits.has(key)
+        ? isMarked(markedEdits.get(key)) || hasName(edits.get(key), name.to)
+        : isNamedInFile(key),
     );
   };
 
@@ -149,7 +176,7 @@ export const createEditedEmail = ({
     // Without the edits in removed sections, which only an undo could bring back.
     getSaved: () => ({
       ...readState(),
-      edits: [...edits].filter(([key]) =>
+      edits: [...markedEdits].filter(([key]) =>
         isPresent(containers, layout, parseKey(key).ref),
       ),
       copyCount,
@@ -174,23 +201,14 @@ export const createEditedEmail = ({
     hasName: () => namedTexts.length > 0,
     // An empty name brings back the one in the file.
     setName: (value) => {
-      const typed = value.trim();
-      beforeName ??= { name: name.to, edits: [...edits], typed: name.to };
-      // Deleting or replacing letters means that the name before was typed to its end.
-      if (!beforeName.isDeleting && !typed.startsWith(beforeName.typed)) settleName();
-      beforeName.isDeleting = typed !== beforeName.typed && beforeName.typed.startsWith(typed);
-      beforeName.typed = typed;
+      // Half an emoji can't be written in a link, and the parser takes a name of only
+      // spaces for an empty text.
+      const typed = value.replace(/\p{Cs}/gu, "").replace(/^[\s\u200c]+|[\s\u200c]+$/g, "");
+      // More letters go on with the same name. Anything else starts a new one.
+      if (!typed.startsWith(name.to)) settleName();
       name.to = typed || name.from;
       applyTheme();
-      edits.clear();
-      beforeName.edits.forEach(([key, before]) => {
-        const { id, property } = parseKey(key);
-        if (!property.startsWith("text")) return edits.set(key, before);
-        const after = renameText(before, { from: beforeName.name, to: name.to });
-        const source = readText(doc, doc.nodes[id].texts[property.slice(4)]);
-        // Someone may have typed the new name there already.
-        if (after !== source) edits.set(key, after);
-      });
+      fillEdits();
     },
     // Call this when someone leaves the field.
     settleName,
@@ -221,15 +239,15 @@ export const createEditedEmail = ({
     getEdit: (key) => edits.get(key),
     isEdited: (key) => edits.has(key),
     setEdit: ({ kind, key, source }, value) => {
-      beforeName = null;
       // A chosen color is kept even when it matches, so a later brand color
       // change leaves it alone.
-      if (kind !== "color" && value === source) edits.delete(key);
-      else edits.set(key, value);
+      if (kind !== "color" && value === source) markedEdits.delete(key);
+      else markedEdits.set(key, isText(key) ? markName(value, name.to) : value);
+      fillEdits();
     },
     resetEdit: (key) => {
-      beforeName = null;
-      edits.delete(key);
+      markedEdits.delete(key);
+      fillEdits();
     },
 
     findSection: (ref) => findSection(containers, layout, ref),
@@ -240,10 +258,10 @@ export const createEditedEmail = ({
     changeSection: (action, section, ref) => {
       const next = findChangedLayout(action, section);
       if (!next) return ref;
-      beforeName = null;
       if (action === "duplicate") {
         copyCount += 1;
-        copyEdits(edits, layout, section, copyCount);
+        copyEdits(markedEdits, layout, section, copyCount);
+        fillEdits();
       }
       layout = next;
       if (action === "remove") return null;
