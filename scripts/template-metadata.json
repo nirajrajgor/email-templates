@@ -459,8 +459,7 @@
     "homeDescription": "Send a weekly report email that charts each day against last week, shows what rose or fell and lists what to fix next.",
     "categories": [
       "account"
-    ],
-    "new": true
+    ]
   },
   "loyalty-points-update.html": {
     "lastmod": "2026-12-28",
