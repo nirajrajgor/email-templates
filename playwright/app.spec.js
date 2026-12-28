@@ -1214,6 +1214,57 @@ test("a new company name changes the whole email, and clearing it brings back th
   await expect(page.locator("#change-summary")).toContainText("No changes");
 });
 
+// The page used to stop on a hyphen, which left saves like this one behind.
+test("a name with a hyphen works, and a save that has one opens with its edits", async ({
+  page,
+}) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const email = page.frameLocator("#template-frame");
+  const name = page.getByLabel("Company name", { exact: true });
+  const text = page.getByLabel("Text", { exact: true });
+  const html = readFileSync(new URL("../templates/year-in-review.html", import.meta.url), "utf8");
+  await page.goto("preview.html?template=year-in-review");
+  await expect(name).toHaveValue("Milepost");
+  await text.fill("A good year");
+  await page.evaluate((file) => {
+    const key = "email-templates:edits:year-in-review";
+    const saved = JSON.parse(localStorage.getItem(key));
+    saved.name = { from: "Milepost", to: "T-Mobile" };
+    localStorage.setItem(key, JSON.stringify({ ...saved, html: file }));
+  }, html);
+  await page.reload();
+  await expect(name).toHaveValue("T-Mobile");
+  await expect(email.getByRole("heading", { name: "A good year" })).toBeVisible();
+  await expect(email.getByText("T-Mobile, 240 Harbor Way")).toBeVisible();
+
+  await text.fill("A great year");
+  await expect(email.getByRole("heading", { name: "A great year" })).toBeVisible();
+  await name.selectText();
+  await page.keyboard.type("Coca-Cola");
+  await expect(email.getByText("Coca-Cola, 240 Harbor Way")).toBeVisible();
+  await page.locator("#reset-all").click();
+  await expect(name).toHaveValue("Milepost");
+  await expect(email.getByText("Milepost, 240 Harbor Way")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a header renamed by hand follows the company name after that", async ({ page }) => {
+  await page.goto("preview.html?template=year-in-review");
+  const email = page.frameLocator("#template-frame");
+  const name = page.getByLabel("Company name", { exact: true });
+  await email.getByText("Milepost", { exact: true }).click();
+  await page.getByLabel("Text", { exact: true }).fill("Lumen");
+  await name.selectText();
+  await page.keyboard.type("Lumen");
+  await name.blur();
+  await name.selectText();
+  await page.keyboard.type("Nova");
+  await expect(page.locator("#company-name-note")).toHaveText("Changed in 2 places.");
+  await expect(email.getByText("Nova", { exact: true })).toBeVisible();
+  await expect(email.getByText("Nova, 240 Harbor Way")).toBeVisible();
+});
+
 test("Ctrl+Z in a cleared company name puts back only the name", async ({ page }) => {
   await page.goto("preview.html?template=year-in-review");
   const text = page.getByLabel("Text", { exact: true });
