@@ -205,7 +205,7 @@ export const isUnfinishedLink = (value) => {
 
 const isGradient = (value) => /gradient\(/i.test(value ?? "");
 
-const getBackground = (tag) => {
+export const getBackground = (tag) => {
   const gradient = [
     getStyle(tag, "background-image"),
     getStyle(tag, "background"),
@@ -418,16 +418,19 @@ const readColor = (doc, edits, node) =>
     .map((item) => edits.get(`${item.id}:color`) ?? toHex(getStyle(sourceTag(doc, item), "color")))
     .find(Boolean) ?? "#000000";
 
-// All texts of the email, each with the key of its field and what the file says.
+// All texts of the email, each with the key of its field, its place in the file and
+// what the file says.
 export const listTexts = (doc) => {
   const roots = findTexts(doc);
   return doc.nodes.flatMap((node) => {
     if (roots.get(node) === node) {
-      return [{ key: `${node.id}:rich`, value: readRich(doc, node).runs }];
+      const { start, runs } = readRich(doc, node);
+      return [{ key: `${node.id}:rich`, start, value: runs }];
     }
     if (roots.has(node)) return [];
     return node.texts.map((range, index) => ({
       key: `${node.id}:text${index}`,
+      start: range.start,
       value: readText(doc, range),
     }));
   });
@@ -697,6 +700,18 @@ export const splice = (text, changes, from = 0, to = text.length) => {
   return result + text.slice(end, to);
 };
 
+// The size is "50%" for a width, or "72px" for a height.
+const setSize = (tag, property, size) => {
+  const next = setAttribute(tag, property, size.replace("px", ""));
+  return getStyle(tag, property) === null ? next : setStyle(next, property, size);
+};
+
+// The space after a bar that had the full width in the file.
+const buildSpace = (tag, width) => {
+  const height = getAttribute(tag, "height");
+  return `<td width="${width}" height="${height}" style="height: ${height}px; padding: 0; font-size: 0; line-height: 0; mso-line-height-rule: exactly">&nbsp;</td>`;
+};
+
 const isEmptied = (doc, node, edits) =>
   edits.has(`${node.id}:rich`)
     ? !toText(edits.get(`${node.id}:rich`)).trim()
@@ -765,6 +780,7 @@ export const getChanges = (doc, edits, getMark) => {
   const tags = new Map();
   const outlookCopies = new Map();
   const changes = [];
+  const removed = new Set();
 
   const editTag = (node, edit) =>
     tags.set(node, edit(tags.get(node) ?? sourceTag(doc, node)));
@@ -812,6 +828,14 @@ export const getChanges = (doc, edits, getMark) => {
     } else if (property === "color") {
       editTag(node, (tag) => setStyle(tag, "color", value));
       editOutlook(node, property, value);
+    } else if (property === "width" && value === "0%") {
+      // Browsers read a width of 0% as no width at all.
+      removed.add(node);
+    } else if (property === "width" || property === "height") {
+      editTag(node, (tag) => setSize(tag, property, value));
+    } else if (property === "space") {
+      const at = node.outerEnd;
+      changes.push({ start: at, end: at, value: buildSpace(sourceTag(doc, node), value) });
     } else {
       editTag(node, (tag) => setAttribute(tag, property, encodeAttribute(value)));
       editOutlook(node, property, value);
@@ -854,6 +878,10 @@ export const getChanges = (doc, edits, getMark) => {
     nodes.slice(root.id + 1, root.last + 1).forEach((node) => tags.delete(node));
   });
 
+  removed.forEach((node) => {
+    tags.delete(node);
+    changes.push({ start: node.start, end: node.outerEnd, value: "" });
+  });
   tags.forEach((value, { start, end }) => changes.push({ start, end, value }));
   outlookCopies.forEach((value, { outlook }) =>
     changes.push({ ...outlook, value }),

@@ -1392,6 +1392,52 @@ test("on a phone the panel stays closed until something is edited", async ({
   await expect(text).toBeInViewport({ ratio: 1 });
 });
 
+test("a bar follows its number while someone types, and after an undo", async ({ page }) => {
+  await page.goto("preview.html?template=year-in-review");
+  const email = page.frameLocator("#template-frame");
+  const bars = email.locator('td[height="30"][bgcolor]');
+  const text = page.getByLabel("Text", { exact: true });
+  const note = page.locator("#element-fields .field-note").first();
+  const shareOf = async (bar) => {
+    const [width, full] = await bar.evaluate((cell) => [
+      cell.offsetWidth,
+      cell.closest("table").offsetWidth,
+    ]);
+    return Math.round((width / full) * 100);
+  };
+
+  await email.getByText("640 miles").click();
+  await expect(note).toHaveText("The bars resize to match the numbers.");
+  await text.fill("1,624 miles");
+  await expect.poll(() => shareOf(bars.nth(0))).toBe(50);
+  await expect.poll(() => shareOf(bars.nth(1))).toBe(100);
+  await expect.poll(() => readDownload(page)).toContain('<td width="50%" height="30"');
+
+  await text.fill("A good year");
+  await expect(note).toHaveText(
+    "There is no number here, so the bar goes by “640 miles” from the sample.",
+  );
+  await expect.poll(() => shareOf(bars.nth(1))).toBe(79);
+
+  await page.locator("#reset-all").click();
+  await expect.poll(() => shareOf(bars.nth(0))).toBe(100);
+  await bars.nth(1).click();
+  await expect(page.locator("#element-title")).toHaveText("Bar");
+  await expect(note).toHaveText("Its length follows “640 miles” in the email.");
+});
+
+test("a bar without a visible number has it as its description", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  const email = page.frameLocator("#template-frame");
+  const bar = email.getByRole("img", { name: /^last week/ }).first();
+  await bar.click();
+  const description = page.getByLabel("Description", { exact: true });
+  await expect(description).toHaveValue("last week 1,090");
+  await description.fill("last week 755");
+  await expect.poll(() => bar.evaluate((cell) => cell.offsetHeight)).toBe(50);
+  await expect(page.locator("#last-change")).toHaveText("Last: description");
+});
+
 // The address of a link in a sentence. A button has just a "Link".
 const linkOn = (page, words) => page.getByLabel(`Link on “${words}”`, { exact: true });
 
