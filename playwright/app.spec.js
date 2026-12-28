@@ -1265,6 +1265,21 @@ test("a header renamed by hand follows the company name after that", async ({ pa
   await expect(email.getByText("Nova, 240 Harbor Way")).toBeVisible();
 });
 
+test("a heading with the new name follows it, and a link with the name stays", async ({ page }) => {
+  await page.goto("preview.html?template=account-billing-update");
+  const email = page.frameLocator("#template-frame");
+  const name = page.getByLabel("Company name", { exact: true });
+  const text = page.getByLabel("Text", { exact: true });
+  await text.fill("Welcome to example.com");
+  await email.getByText("copy and paste this link").click();
+  await text.fill("Copy this link: https://example.com/billing");
+  await name.fill("example.com");
+  await name.blur();
+  await name.fill("Blue Sky");
+  await expect(email.getByText("Welcome to Blue Sky")).toBeVisible();
+  await expect(email.getByText("Copy this link: https://example.com/billing")).toBeVisible();
+});
+
 test("Ctrl+Z in a cleared company name puts back only the name", async ({ page }) => {
   await page.goto("preview.html?template=year-in-review");
   const text = page.getByLabel("Text", { exact: true });
