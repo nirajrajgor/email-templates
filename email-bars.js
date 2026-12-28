@@ -11,9 +11,10 @@ import {
   getAttribute,
   getBackground,
   getChildren,
-  readText,
+  listTexts,
   sourceTag,
 } from "./email-edits.js";
+import { toText } from "./rich-text.js";
 
 // The thin lines between sections are colored cells too.
 const MIN_BAR_HEIGHT = 10;
@@ -97,14 +98,8 @@ const findNumber = (texts, { id, start, label }) => {
 
 // Returns groups of bars that share a scale, each bar with the number it shows.
 const findBars = (doc) => {
-  const texts = doc.nodes
-    .flatMap((node) =>
-      node.texts.map((range, index) => ({
-        key: `${node.id}:text${index}`,
-        start: range.start,
-        source: readText(doc, range),
-      })),
-    )
+  const texts = listTexts(doc)
+    .map(({ key, start, value }) => ({ key, start, source: toText(value) }))
     .sort((a, b) => a.start - b.start);
   const groups = [];
   const compared = [];
@@ -143,7 +138,7 @@ const READERS = { percent: readPercent, days: readDays };
 // Without a number, the bar goes by the one in the file.
 const readValue = ({ scale }, { source, key }, edits) => {
   const read = READERS[scale] ?? readNumber;
-  return read(edits.get(key) ?? source) ?? read(source);
+  return read(toText(edits.get(key) ?? source)) ?? read(source);
 };
 
 const sum = (values) => values.reduce((total, value) => total + value, 0);
@@ -211,7 +206,7 @@ export const describeBar = (doc, element, edits) => {
   const withNote = (field, note) => ({ ...field, note });
   for (const { scale, bars } of getBars(doc)) {
     for (const { fill, rest, isWide, number } of bars) {
-      const value = edits.get(number.key) ?? number.source;
+      const value = toText(edits.get(number.key) ?? number.source);
       const isMissing = readNumber(value) === null;
       const sample = `goes by “${number.source}” from the sample.`;
       const follows = FOLLOWS[scale] ?? "The bars resize to match the numbers.";

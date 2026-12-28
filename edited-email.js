@@ -10,14 +10,15 @@ import {
   describeInboxPreview,
   findMainElement,
   findWrittenLink,
+  isTextProperty,
   parseEmail,
-  readText,
+  readSource,
 } from "./email-edits.js";
 import {
+  countName,
   fillName,
   findNamedTexts,
   findOldNames,
-  hasName,
   isMarked,
   markName,
   renameHtml,
@@ -38,8 +39,10 @@ import {
   parseKey,
   removeSection,
   toCopy,
+  upgradeEdits,
 } from "./email-sections.js";
 import { createHistory } from "./history.js";
+import { isSameText } from "./rich-text.js";
 
 // Most templates are from this company. The others say their own.
 const COMPANY_NAME = "Acme";
@@ -73,40 +76,40 @@ export const createEditedEmail = ({
   // edited element therefore keeps its own color.
   let originalHtml = null;
   let themedHtml = null;
+  // The same email with the name in the file, and with the one it has now.
+  let fileDoc = null;
   let doc = null;
   let containers = [];
   let writtenLink = null;
-  // The keys of the texts that say the company name in the file.
-  let namedTexts = [];
+  // The keys of the texts that say the company name in the file, with how often.
+  let namedTexts = new Map();
 
   const applyTheme = () => {
     const recolored = colors.some(isRecolored)
       ? rethemeHtml(originalHtml, colors, { pinned, themedExtra })
       : originalHtml;
-    namedTexts = findNamedTexts(parseEmail(recolored), name.from);
+    fileDoc = parseEmail(recolored);
+    namedTexts = findNamedTexts(fileDoc, name.from);
     themedHtml = renameHtml(recolored, name);
     doc = parseEmail(themedHtml);
     containers = findSections(doc);
     writtenLink = findWrittenLink(doc);
   };
 
-  const isText = (key) => parseKey(key).property.startsWith("text");
-  const isNamedInFile = (key) => {
+  const isText = (key) => isTextProperty(parseKey(key).property);
+  // The same text in the file, for one in a duplicate.
+  const toFileKey = (key) => {
     const { id, property } = parseKey(key);
-    return namedTexts.includes(`${id}:${property}`);
+    return `${id}:${property}`;
   };
-  // What the text says without its edit.
-  const readSource = (key) => {
-    const { id, property } = parseKey(key);
-    return readText(doc, doc.nodes[id].texts[property.slice(4)]);
-  };
+  const isNamedInFile = (key) => namedTexts.has(toFileKey(key));
 
   // A text that has the new name already, because someone typed it there, is no edit.
   const fillEdits = () => {
     edits.clear();
     markedEdits.forEach((marked, key) => {
       const value = isText(key) ? fillName(marked, name.to) : marked;
-      if (!isText(key) || value !== readSource(key)) edits.set(key, value);
+      if (!isText(key) || !isSameText(value, readSource(doc, toFileKey(key)))) edits.set(key, value);
     });
   };
 
@@ -134,12 +137,14 @@ export const createEditedEmail = ({
   const restoreState = (state) => {
     originalHtml = state.html;
     markedEdits.clear();
-    state.edits.forEach(([key, value]) => markedEdits.set(key, value));
     layout = new Map(state.layout);
     colors.forEach((color, index) => Object.assign(color, state.colors[index]));
     // Edits that were saved before the name could be changed have none.
     Object.assign(name, state.name ?? originalState.name);
     applyTheme();
+    upgradeEdits(fileDoc, state.edits, (text) => markName(text, name.from)).forEach(
+      ([key, value]) => markedEdits.set(key, value),
+    );
     settleName();
     fillEdits();
   };
@@ -150,17 +155,17 @@ export const createEditedEmail = ({
     return moveSection(layout, section, action === "up" ? -1 : 1);
   };
 
+  const countNameIn = (key) =>
+    edits.has(key)
+      ? countName(markedEdits.get(key), name.to)
+      : (namedTexts.get(toFileKey(key)) ?? 0);
   // The keys of the texts in the email that say the company name now.
   const findNamePlaces = () => {
-    const keys = [...namedTexts, ...[...edits.keys()].filter(isText)].flatMap((key) => {
+    const keys = [...namedTexts.keys(), ...[...edits.keys()].filter(isText)].flatMap((key) => {
       const { id, property } = parseKey(key);
       return findRefs(containers, layout, id).map((ref) => `${ref}:${property}`);
     });
-    return [...new Set(keys)].filter((key) =>
-      edits.has(key)
-        ? isMarked(markedEdits.get(key)) || hasName(edits.get(key), name.to)
-        : isNamedInFile(key),
-    );
+    return [...new Set(keys)].filter(countNameIn);
   };
 
   return {
@@ -198,7 +203,7 @@ export const createEditedEmail = ({
     // from is the name in the file, and to the one that the email has now.
     name,
     // False for an email that shows its company only as a logo, or not at all.
-    hasName: () => namedTexts.length > 0,
+    hasName: () => namedTexts.size > 0,
     // An empty name brings back the one in the file.
     setName: (value) => {
       // Half an emoji can't be written in a link, and the parser takes a name of only
@@ -212,7 +217,8 @@ export const createEditedEmail = ({
     },
     // Call this when someone leaves the field.
     settleName,
-    countNamePlaces: () => findNamePlaces().length,
+    countNamePlaces: () =>
+      findNamePlaces().reduce((count, key) => count + countNameIn(key), 0),
     // Whether another text says the company name as well. A text counts too when the
     // name was changed only there, until there is a new name for all of them.
     isNameElsewhere: (key) => {
@@ -233,15 +239,15 @@ export const createEditedEmail = ({
       return main && String(main.id);
     },
     findLinkMismatches: () => findLinkMismatches(writtenLink, containers, layout, edits),
-    // Starts with the next one after the element with this ref.
-    findUnfinishedLinks: (ref) => findUnfinishedLinks(themedHtml, edits, layout, ref),
+    // The keys of the links, starting with the next one after this key or element.
+    findUnfinishedLinks: (after) => findUnfinishedLinks(themedHtml, edits, layout, after),
 
     getEdit: (key) => edits.get(key),
     isEdited: (key) => edits.has(key),
     setEdit: ({ kind, key, source }, value) => {
       // A chosen color is kept even when it matches, so a later brand color
       // change leaves it alone.
-      if (kind !== "color" && value === source) markedEdits.delete(key);
+      if (kind !== "color" && isSameText(value, source)) markedEdits.delete(key);
       else markedEdits.set(key, isText(key) ? markName(value, name.to) : value);
       fillEdits();
     },
@@ -269,7 +275,7 @@ export const createEditedEmail = ({
     },
 
     countChanges: () =>
-      countChanges(containers, layout, edits) +
+      countChanges(doc, containers, layout, edits) +
       colors.filter(isRecolored).length +
       (name.from === name.to ? 0 : 1),
 

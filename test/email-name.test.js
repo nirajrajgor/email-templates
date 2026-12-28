@@ -23,7 +23,7 @@ const open = (id) => {
       texts.some((range) => readText(doc, range) === text),
     );
     const ref = String(node.id);
-    return { ref, field: email.describe(ref).fields.find(({ kind }) => kind === "text") };
+    return { ref, field: email.describe(ref).fields.find(({ kind }) => kind === "rich") };
   };
   return { html, email, record, readTexts, fieldOf };
 };
@@ -163,7 +163,7 @@ test("the logo and the addresses that keep the old name are found", () => {
 test("typing a name changes edited texts too, but only where they said the old one", () => {
   const { email, record, readTexts, fieldOf } = open("birthday");
   const { field } = fieldOf("You shared your birthday with Acme.");
-  email.setEdit(field, "A gift from Acme, for a good year.");
+  email.setEdit(field, [["A gift from Acme, for a good year."]]);
   record("text");
   // Each letter is a new name, and "A" is also a word of the edited text.
   ["A", "Au", "Aur", "Aura", "Aur", "Au", "A", "", "L", "Lumen"].forEach((name) => {
@@ -181,7 +181,7 @@ test("typing a name changes edited texts too, but only where they said the old o
 test("a text that already had the new name is no longer a change of its own", () => {
   const { html, email, fieldOf } = open("year-in-review");
   const { ref, field } = fieldOf("Milepost");
-  email.setEdit(field, "Lumen");
+  email.setEdit(field, [["Lumen"]]);
   assert.equal(email.countNamePlaces(), 1);
   assert.equal(email.isNameElsewhere(field.key), true);
   email.setName("Lumen");
@@ -189,9 +189,9 @@ test("a text that already had the new name is no longer a change of its own", ()
   assert.equal(email.countChanges(), 1);
 
   // A text can say something else than the rest.
-  email.setEdit(email.describe(ref).fields[0], "Orbit");
+  email.setEdit(email.describe(ref).fields[0], [["Orbit"]]);
   assert.equal(email.isNameElsewhere(field.key), false);
-  email.setEdit(email.describe(ref).fields[0], "Lumen Running");
+  email.setEdit(email.describe(ref).fields[0], [["Lumen Running"]]);
   assert.equal(email.isNameElsewhere(field.key), true);
   email.setName("Milepost");
   assert.equal(email.countNamePlaces(), 2);
@@ -212,7 +212,7 @@ test("a text that was changed to the new name by hand follows the next name", ()
   };
   Object.entries(ways).forEach(([way, names]) => {
     const { email, readTexts, fieldOf } = open("year-in-review");
-    email.setEdit(fieldOf("Milepost").field, "Lumen");
+    email.setEdit(fieldOf("Milepost").field, [["Lumen"]]);
     typeIn(email, [...lumen, ...names]);
     assert.ok(readTexts().includes("Nova"), way);
     assert.ok(!readTexts().some((text) => hasName(text, "Lumen")), way);
@@ -220,7 +220,7 @@ test("a text that was changed to the new name by hand follows the next name", ()
 
   // Leaving the field ends the name too, so more letters are a new name.
   const { email, readTexts, fieldOf } = open("year-in-review");
-  email.setEdit(fieldOf("Milepost").field, "Lumen");
+  email.setEdit(fieldOf("Milepost").field, [["Lumen"]]);
   typeIn(email, lumen);
   email.settleName();
   typeIn(email, ["Lumen L", "Lumen Labs"]);
@@ -230,7 +230,7 @@ test("a text that was changed to the new name by hand follows the next name", ()
 test("a text with more than the name, or in capitals in the file, follows it too", () => {
   const follow = (id, text, edited, after) => {
     const { html, email, readTexts, fieldOf } = open(id);
-    email.setEdit(fieldOf(text).field, edited);
+    email.setEdit(fieldOf(text).field, [[edited]]);
     email.setName("Lumen");
     email.settleName();
     email.setName("Nova");
@@ -245,7 +245,7 @@ test("a text with more than the name, or in capitals in the file, follows it too
 
 test("a name that is also a word never changes the words of an edited text", () => {
   const { html, email, readTexts, fieldOf } = open("birthday");
-  email.setEdit(fieldOf("You shared your birthday with Acme.").field, "The best of Acme, ACME.");
+  email.setEdit(fieldOf("You shared your birthday with Acme.").field, [["The best of Acme, ACME."]]);
   const reopen = () => email.load(html, JSON.parse(JSON.stringify(email.getSaved())));
   const names = ["The", "best", "IBM", "a//b", "Booking.com/Travel", "/e/", "C++", "\u05D0", "of"];
   names.forEach((name) => {
@@ -260,7 +260,7 @@ test("a name that is also a word never changes the words of an edited text", () 
 
 test("a name that only has invisible characters or half an emoji is empty", () => {
   const { email, fieldOf } = open("better-auth-magic-link");
-  email.setEdit(fieldOf("ACME").field, "Hello");
+  email.setEdit(fieldOf("ACME").field, [["Hello"]]);
   [" \u200C ", "\uD83D"].forEach((name) => {
     email.setName(name);
     assert.equal(email.name.to, "Acme");
@@ -269,7 +269,7 @@ test("a name that only has invisible characters or half an emoji is empty", () =
 
 test("a text that only has the start of the new name stays", () => {
   const { email, readTexts, fieldOf } = open("year-in-review");
-  email.setEdit(fieldOf("Milepost").field, "Blue");
+  email.setEdit(fieldOf("Milepost").field, [["Blue"]]);
   ["B", "Bl", "Blu", "Blue", "Blue ", "Blue S", "Blue Sk", "Blue Sky"].forEach((name) =>
     email.setName(name),
   );

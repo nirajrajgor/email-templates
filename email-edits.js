@@ -3,7 +3,12 @@
 // formatting in the rest of the file stay exactly as written.
 //
 // Edits are a Map of "elementId:property" to value. An element's id is the
-// position of its start tag in the file, which recoloring does not change.
+// position of its start tag in the file, which recoloring does not change. The
+// properties are:
+// - rich: a whole text, with the links and bold words in it, as rich-text.js has it
+// - link1, link2: the address of a link that was added to that text
+// - text0, text1: a part of a text that also holds something else, such as an image
+// - color, boldColor, linkColor, otherColor, background, href, src and alt
 
 import {
   COLOR_TOKEN_RE,
@@ -11,6 +16,7 @@ import {
   parseColorToken,
   rgbToHex,
 } from "./color.js";
+import { joinRuns, listMarks, mapText, toText } from "./rich-text.js";
 
 const TOKEN_RE =
   /<!--[\s\S]*?-->|<(style|script|title)\b[\s\S]*?<\/\1\s*>|<\/([a-z][\w:-]*)\s*>|<([a-z][\w:-]*)(?:"[^"]*"|'[^']*'|[^"'>])*>/gi;
@@ -86,6 +92,7 @@ export const parseEmail = (html) => {
   const close = (depth, tagStart, tagEnd) => {
     stack.splice(depth).forEach((node, index) => {
       node.last = nodes.length - 1;
+      node.innerEnd = tagStart;
       node.outerEnd = index ? tagStart : tagEnd;
     });
   };
@@ -114,6 +121,7 @@ export const parseEmail = (html) => {
         isBody,
         start: match.index,
         end,
+        innerEnd: end,
         outerEnd: end,
         texts: [],
         outlook: tag === "a" || tag === "div" ? outlook : null,
@@ -293,19 +301,259 @@ const ancestorsOf = ({ nodes }, node) => {
 export const readText = ({ html }, { start, end }) =>
   collapse(decodeEntities(html.slice(start, end)));
 
+const INLINE_TAGS = new Set(
+  "a abbr b big br code del em font i ins mark s small span strike strong sub sup u".split(" "),
+);
+
+const isInlineOnly = ({ html, nodes }, node) =>
+  !html.slice(node.end, node.innerEnd).includes("<!--") &&
+  nodes
+    .slice(node.id + 1, node.last + 1)
+    .every(({ tag, outlook }) => INLINE_TAGS.has(tag) && !outlook);
+
+const textCache = new WeakMap();
+
+// The one rule for what people edit in one box: the outermost element that has text
+// of its own, and nothing else in it than inline elements and line breaks. Returns a
+// Map with the element of the text for each element in it.
+const findTexts = (doc) => {
+  if (textCache.has(doc)) return textCache.get(doc);
+  const texts = new Map();
+  doc.nodes.forEach((node) => {
+    if (!node.texts.length || texts.has(node) || isHidden(doc, node)) return;
+    if (!isInlineOnly(doc, node)) return;
+    doc.nodes.slice(node.id, node.last + 1).forEach((item) => texts.set(item, node));
+  });
+  textCache.set(doc, texts);
+  return texts;
+};
+
+// The runs of a text, and the place in the file that they are written back to. The
+// space around the text stays as it is.
+const readRich = (doc, root) => {
+  const pieces = [];
+  const add = (start, end, marks) => {
+    if (start < end) pieces.push({ start, end, marks, text: doc.html.slice(start, end) });
+  };
+  const visit = (node, marks) => {
+    let { end } = node;
+    getChildren(doc, node).forEach((child) => {
+      add(end, child.start, marks);
+      end = child.outerEnd;
+      if (child.tag === "br") pieces.push({ ...child, marks, text: null });
+      else visit(child, [...marks, child.id]);
+    });
+    add(end, node.innerEnd, marks);
+  };
+  visit(root, []);
+
+  const isFilled = ({ text }) => text !== null && !isBlank(text);
+  const filled = pieces.slice(pieces.findIndex(isFilled), pieces.findLastIndex(isFilled) + 1);
+  // Someone may have cleared all of it.
+  if (!filled.length) return { start: root.end, end: root.innerEnd, runs: [] };
+  const edgeOf = (piece, side) => {
+    const [outer] = piece.marks;
+    if (outer !== undefined) return side < 0 ? doc.nodes[outer].start : doc.nodes[outer].outerEnd;
+    return side < 0
+      ? piece.start + piece.text.search(/\S/)
+      : piece.start + piece.text.trimEnd().length;
+  };
+
+  // A browser shows a line of the file and the space around it as one space.
+  let isSpaced = true;
+  const runs = filled.map(({ text, marks }) => {
+    if (text === null) {
+      isSpaced = true;
+      return ["\n", ...marks];
+    }
+    const spaced = decodeEntities(text.replace(/[ \t\r\n]+/g, " "));
+    const characters = isSpaced ? spaced.replace(/^ /, "") : spaced;
+    if (characters) isSpaced = characters.endsWith(" ");
+    return [characters, ...marks];
+  });
+  // No line ends with a space.
+  let isEnd = true;
+  for (const run of runs.toReversed()) {
+    if (isEnd) run[0] = run[0].replace(/ $/, "");
+    if (run[0]) isEnd = run[0] === "\n";
+  }
+  return {
+    start: edgeOf(filled[0], -1),
+    end: edgeOf(filled.at(-1), 1),
+    runs: joinRuns(runs),
+  };
+};
+
+const BOLD_RE = /^(?:bold|bolder|[6-9]00)$/i;
+
+const isBold = (doc, node) => {
+  const weight = getStyle(sourceTag(doc, node), "font-weight");
+  return weight ? BOLD_RE.test(weight) : /^(?:b|strong|th|h[1-6])$/.test(node.tag);
+};
+
+const hasHref = (doc, node) =>
+  node.tag === "a" && getAttribute(sourceTag(doc, node), "href") !== null;
+
+const readHref = (doc, node) =>
+  decodeEntities(getAttribute(sourceTag(doc, node), "href"));
+
+export const isLinkProperty = (property) => /^(?:href|link\d+)$/.test(property);
+
+// Every mark is a link, bold, or another style that the template gave some words.
+const kindOf = (doc, mark) => {
+  if (typeof mark === "string") return mark === "bold" ? "bold" : "link";
+  const node = doc.nodes[mark];
+  if (hasHref(doc, node)) return "link";
+  return isBold(doc, node) ? "bold" : "other";
+};
+
+const MARK_COLORS = {
+  bold: ["boldColor", "Bold color"],
+  link: ["linkColor", "Link color"],
+  other: ["otherColor", "Other text color"],
+};
+
+const readColor = (doc, edits, node) =>
+  ancestorsOf(doc, node)
+    .map((item) => edits.get(`${item.id}:color`) ?? toHex(getStyle(sourceTag(doc, item), "color")))
+    .find(Boolean) ?? "#000000";
+
+// All texts of the email, each with the key of its field, its place in the file and
+// what the file says.
+export const listTexts = (doc) => {
+  const roots = findTexts(doc);
+  return doc.nodes.flatMap((node) => {
+    if (roots.get(node) === node) {
+      const { start, runs } = readRich(doc, node);
+      return [{ key: `${node.id}:rich`, start, value: runs }];
+    }
+    if (roots.has(node)) return [];
+    return node.texts.map((range, index) => ({
+      key: `${node.id}:text${index}`,
+      start: range.start,
+      value: readText(doc, range),
+    }));
+  });
+};
+
+export const isTextProperty = (property) => /^(?:rich|text\d+)$/.test(property);
+
+// What the file says for the key of a text.
+export const readSource = (doc, key) => {
+  const [id, property] = key.split(":");
+  const node = doc.nodes[id];
+  return property === "rich"
+    ? readRich(doc, node).runs
+    : readText(doc, node.texts[property.slice(4)]);
+};
+
+const LINE_SEPARATOR = "\u2028";
+
+// Edits from before a text was one piece have a key for each part of it. edits are
+// those of one copy, and markText gets each part that has none.
+export const joinTextEdits = (doc, edits, markText) => {
+  const roots = findTexts(doc);
+  const joined = new Map(edits);
+  const edited = new Set();
+  edits.forEach((_, key) => {
+    const [id, property] = key.split(":");
+    const root = roots.get(doc.nodes[id]);
+    if (!root || !property.startsWith("text")) return;
+    edited.add(root);
+    joined.delete(key);
+  });
+
+  const changes = [...edited].flatMap((root) =>
+    doc.nodes.slice(root.id, root.last + 1).flatMap(({ id, texts }) =>
+      texts.map((range, index) => {
+        const value = edits.get(`${id}:text${index}`) ?? markText(readText(doc, range));
+        // A line break must not become an element, or the ids after it would change.
+        return { ...range, value: encodeText(value.replace(/\r?\n/g, LINE_SEPARATOR)) };
+      }),
+    ),
+  );
+  if (!changes.length) return joined;
+  const next = parseEmail(splice(doc.html, changes));
+  edited.forEach(({ id }) => {
+    const { runs } = readRich(next, next.nodes[id]);
+    joined.set(`${id}:rich`, mapText(runs, (text) => text.replaceAll(LINE_SEPARATOR, "\n")));
+  });
+  return joined;
+};
+
+// Whether the edit is to a link or other words that were since taken out of a text.
+export const isDropped = (doc, edits, key) => {
+  const [id, property] = key.split(":");
+  const root = findTexts(doc).get(doc.nodes[id]);
+  const runs = root && edits.get(`${root.id}:rich`);
+  if (!runs) return false;
+  const marks = listMarks(runs);
+  const kind = Object.keys(MARK_COLORS).find((name) => MARK_COLORS[name][0] === property);
+  if (kind) return !marks.some((mark) => kindOf(doc, mark) === kind);
+  const mark = /^link\d/.test(property) ? property : Number(id);
+  return mark !== root.id && !marks.includes(mark);
+};
+
+const quoteText = (text) => {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length > 28 ? `${line.slice(0, 27).trimEnd()}…` : line;
+};
+
 const describeNode = (doc, node, edits) => {
   const fields = [];
   const add = (owner, property, kind, label, value, note) => {
     const key = `${owner.id}:${property}`;
-    fields.push({ key, kind, label, source: value, value: edits.get(key) ?? value, note });
+    const field = { key, kind, label, source: value, value: edits.get(key) ?? value, note };
+    fields.push(field);
+    return field;
   };
 
   const tag = sourceTag(doc, node);
   const hasText = node.texts.length > 0;
-  node.texts.forEach((range, index) => {
-    const label = node.texts.length > 1 ? `Text ${index + 1}` : "Text";
-    add(node, `text${index}`, "text", label, readText(doc, range));
-  });
+  let marks = [];
+  let known = [];
+  if (findTexts(doc).has(node)) {
+    const { runs } = readRich(doc, node);
+    const field = add(node, "rich", "rich", "Text", runs);
+    marks = listMarks(field.value);
+    known = listMarks(runs);
+    const ancestors = ancestorsOf(doc, node);
+    const weighed = ancestors.find(
+      (item) => isBold(doc, item) || getStyle(sourceTag(doc, item), "font-weight"),
+    );
+    Object.assign(field, {
+      kindOf: (mark) => kindOf(doc, mark),
+      // The marks that the text has in the file, which it can get back.
+      known,
+      // Bold does nothing in a text that is bold already, and a link has no links in it.
+      canBold: !weighed || !isBold(doc, weighed),
+      canLink: !ancestors.some((item) => hasHref(doc, item)),
+    });
+    const links = marks
+      .filter((mark) => kindOf(doc, mark) === "link")
+      .map((mark) => {
+        const words = field.value.filter(([, ...others]) => others.includes(mark));
+        return { mark, words: quoteText(toText(words)) };
+      });
+    links.forEach(({ mark, words }, index) => {
+      // A text can say "here" more than once.
+      const isSame = (other) => other.words === words;
+      const number = links.filter(isSame).length > 1
+        ? ` ${links.slice(0, index + 1).filter(isSame).length}`
+        : "";
+      const label = `Link${number} on “${words}”`;
+      const added =
+        typeof mark === "string"
+          ? add(node, mark, "url", label, "#")
+          : add(doc.nodes[mark], "href", "url", label, readHref(doc, doc.nodes[mark]));
+      Object.assign(added, { name: "Link", mark });
+    });
+  } else {
+    node.texts.forEach((range, index) => {
+      const label = node.texts.length > 1 ? `Text ${index + 1}` : "Text";
+      add(node, `text${index}`, "text", label, readText(doc, range));
+    });
+  }
 
   if (node.tag === "img") {
     const src = decodeEntities(getAttribute(tag, "src") ?? "");
@@ -313,13 +561,9 @@ const describeNode = (doc, node, edits) => {
     add(node, "alt", "line", "Description", decodeEntities(getAttribute(tag, "alt") ?? ""));
   }
 
-  const link = ancestorsOf(doc, node).find(
-    (item) =>
-      item.tag === "a" && getAttribute(sourceTag(doc, item), "href") !== null,
-  );
+  const link = ancestorsOf(doc, node).find((item) => hasHref(doc, item));
   if (link && (hasText || node.tag === "img" || link === node)) {
-    const href = getAttribute(sourceTag(doc, link), "href");
-    add(link, "href", "url", "Link", decodeEntities(href));
+    add(link, "href", "url", "Link", readHref(doc, link));
   }
 
   const background = (hasText ? wrappersOf(doc, node) : [node])
@@ -331,14 +575,16 @@ const describeNode = (doc, node, edits) => {
   }
 
   if (hasText) {
-    const inherited = ancestorsOf(doc, node)
-      .map(
-        (item) =>
-          edits.get(`${item.id}:color`) ??
-          toHex(getStyle(sourceTag(doc, item), "color")),
-      )
-      .find(Boolean);
-    add(node, "color", "color", "Text color", inherited ?? "#000000");
+    add(node, "color", "color", "Text color", readColor(doc, edits, node));
+    Object.entries(MARK_COLORS).forEach(([kind, [property, label]]) => {
+      const mark = marks.find((item) => kindOf(doc, item) === kind);
+      if (mark === undefined) return;
+      // A new one looks like the first one that the text had.
+      const model =
+        typeof mark === "string" ? known.find((item) => kindOf(doc, item) === kind) : mark;
+      const owner = doc.nodes[model] ?? node;
+      add(node, property, "color", label, readColor(doc, edits, owner));
+    });
   }
 
   if (!fields.length) return null;
@@ -353,7 +599,8 @@ const describeNode = (doc, node, edits) => {
 
 // Layout cells have nothing to edit, so a click on one picks what is behind it.
 export const describeElement = (doc, id, edits = new Map()) => {
-  for (const item of ancestorsOf(doc, doc.nodes[id])) {
+  const node = doc.nodes[id];
+  for (const item of ancestorsOf(doc, findTexts(doc).get(node) ?? node)) {
     const element = describeNode(doc, item, edits);
     if (element) return element;
   }
@@ -381,18 +628,22 @@ export const findWrittenLink = (doc) => {
     ({ id, tag }) => tag === "a" && describeElement(doc, id)?.label === "Button",
   );
   if (!button) return null;
-  const href = decodeEntities(getAttribute(sourceTag(doc, button), "href"));
-  for (const node of doc.nodes) {
-    if (ancestorsOf(doc, node).some(({ tag }) => tag === "a")) continue;
-    const texts = node.texts.map((range) => readText(doc, range));
-    const index = texts.findIndex((text) => text === href || ADDRESS_RE.test(text));
-    if (index < 0) continue;
-    return {
-      link: { id: button.id, property: "href", source: href },
-      text: { id: node.id, property: `text${index}`, source: texts[index] },
-    };
-  }
-  return null;
+  const href = readHref(doc, button);
+  const isWritten = (text) =>
+    ADDRESS_RE.test(text) || (!isUnfinishedLink(href) && text.includes(href));
+  const text = listTexts(doc).find(({ key, value }) => {
+    const [id] = key.split(":");
+    if (ancestorsOf(doc, doc.nodes[id]).some(({ tag }) => tag === "a")) return false;
+    // An address that is a link itself is not one to copy.
+    const isPlain = ([, ...marks]) => !marks.some((mark) => kindOf(doc, mark) === "link");
+    return isWritten(toText(typeof value === "string" ? value : value.filter(isPlain)));
+  });
+  if (!text) return null;
+  const [id, property] = text.key.split(":");
+  return {
+    link: { id: button.id, property: "href", source: href },
+    text: { id: Number(id), property, source: text.value },
+  };
 };
 
 export const findInboxPreview = (doc) =>
@@ -462,9 +713,64 @@ const buildSpace = (tag, width) => {
 };
 
 const isEmptied = (doc, node, edits) =>
-  node.texts.length > 0 &&
+  edits.has(`${node.id}:rich`)
+    ? !toText(edits.get(`${node.id}:rich`)).trim()
+    : node.texts.length > 0 &&
   node.texts.every((_, index) => edits.get(`${node.id}:text${index}`)?.trim() === "") &&
   countContent(doc, node) === node.texts.length;
+
+// The tags around the words of a mark. A new link looks like the first one that the
+// text had, or else like its text with a line under it.
+const writeMark = (doc, root, mark, edits, readTag, getMark) => {
+  if (typeof mark === "number") {
+    const node = doc.nodes[mark];
+    return [readTag(node), `</${node.tag}>`];
+  }
+  const colorOf = (property) => edits.get(`${root.id}:${property}`);
+  if (mark === "bold") {
+    const color = colorOf("boldColor");
+    return [color ? `<strong style="color: ${color}">` : "<strong>", "</strong>"];
+  }
+  const model = listMarks(readRich(doc, root).runs).find((other) => kindOf(doc, other) === "link");
+  const color = colorOf("linkColor") ?? readColor(doc, edits, root);
+  let tag =
+    model === undefined
+      ? `<a href="#" style="color: ${color}; text-decoration: underline">`
+      : readTag(doc.nodes[model]);
+  tag = setAttribute(tag, "href", encodeAttribute(edits.get(`${root.id}:${mark}`) ?? "#"));
+  if (getMark) {
+    tag = setAttribute(tag, "data-edit-id", getMark(root));
+    tag = setAttribute(tag, "data-edit-link", mark);
+  }
+  return [tag, "</a>"];
+};
+
+const writeRich = (doc, root, runs, edits, readTag, getMark) => {
+  let html = "";
+  let open = [];
+  const change = (marks) => {
+    const same = open.findIndex((mark, index) => mark !== marks[index]);
+    const kept = same < 0 ? open.length : same;
+    const write = (mark) => writeMark(doc, root, mark, edits, readTag, getMark);
+    html += open.slice(kept).reverse().map((mark) => write(mark)[1]).join("");
+    marks.slice(kept).forEach((mark, index) => {
+      const [tag] = write(mark);
+      // Bold words in a link are in the color of the link, or they would not look like one.
+      const link = marks.slice(0, kept + index).find((other) => kindOf(doc, other) === "link");
+      const isOwnColor = link !== undefined && getStyle(tag, "color");
+      html += isOwnColor
+        ? setStyle(tag, "color", getStyle(write(link)[0], "color") ?? "inherit")
+        : tag;
+    });
+    open = marks;
+  };
+  runs.forEach(([characters, ...marks]) => {
+    change(marks);
+    html += encodeContent(characters);
+  });
+  change([]);
+  return html;
+};
 
 // getMark returns the id that marks an element for the preview, so a click can
 // be traced back to the source. An element without text left is marked too, so
@@ -489,7 +795,11 @@ export const getChanges = (doc, edits, getMark) => {
     const [id, property] = key.split(":");
     const node = nodes[id];
 
-    if (property.startsWith("text")) {
+    if (property === "rich") {
+      editOutlook(node, property, toText(value));
+    } else if (/^link\d|.Color$/.test(property)) {
+      // For words in a text, so these are written with it below.
+    } else if (property.startsWith("text")) {
       changes.push({ ...node.texts[property.slice(4)], value: encodeContent(value) });
       if (node.texts.length === 1) editOutlook(node, property, value);
     } else if (property === "background") {
@@ -532,6 +842,18 @@ export const getChanges = (doc, edits, getMark) => {
     }
   });
 
+  // After the colors of single elements, which edits from before a text was one piece
+  // can have.
+  Object.entries(MARK_COLORS).forEach(([kind, [property]]) =>
+    edits.forEach((value, key) => {
+      const [id, name] = key.split(":");
+      if (name !== property) return;
+      listMarks(readRich(doc, nodes[id]).runs)
+        .filter((mark) => kindOf(doc, mark) === kind)
+        .forEach((mark) => editTag(nodes[mark], (tag) => setStyle(tag, "color", value)));
+    }),
+  );
+
   if (getMark) {
     nodes
       .filter((node) => node.isBody)
@@ -544,6 +866,17 @@ export const getChanges = (doc, edits, getMark) => {
         editTag(node, (tag) => setAttribute(tag, "data-edit-empty", "")),
       );
   }
+
+  edits.forEach((runs, key) => {
+    const [id, property] = key.split(":");
+    if (property !== "rich") return;
+    const root = nodes[id];
+    const readTag = (node) => tags.get(node) ?? sourceTag(doc, node);
+    const { start, end } = readRich(doc, root);
+    changes.push({ start, end, value: writeRich(doc, root, runs, edits, readTag, getMark) });
+    // The text has the tags in it now.
+    nodes.slice(root.id + 1, root.last + 1).forEach((node) => tags.delete(node));
+  });
 
   removed.forEach((node) => {
     tags.delete(node);

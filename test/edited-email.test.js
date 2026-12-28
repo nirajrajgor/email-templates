@@ -13,8 +13,8 @@ const setUp = () => {
   email.load(html);
   const ref = email.findMainRef();
   const setText = (value, at = ref) => {
-    const field = email.describe(at).fields.find(({ kind }) => kind === "text");
-    email.setEdit(field, value);
+    const field = email.describe(at).fields.find(({ kind }) => kind === "rich");
+    email.setEdit(field, [[value]]);
     email.record({ name: "text change", target: at });
   };
   const setColor = (value) => {

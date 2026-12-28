@@ -19,6 +19,7 @@ import {
   isPresent,
   isRow,
   moveSection,
+  parseKey,
   removeSection,
 } from "../email-sections.js";
 import { templates } from "./templates.js";
@@ -124,7 +125,7 @@ test("every action on every section leaves a valid email", () => {
             message,
           );
         }
-        assert.equal(countChanges(containers, layout, NO_EDITS), 1, message);
+        assert.equal(countChanges(doc, containers, layout, NO_EDITS), 1, message);
       }
     }
   }
@@ -144,21 +145,22 @@ test("moving a section back restores the exact file", () => {
 });
 
 test("removing either of two duplicates restores the exact file", () => {
-  for (const { file, html, containers } of emails) {
+  for (const { file, html, doc, containers } of emails) {
     for (const section of sectionsOf(containers)) {
       const copied = duplicateSection(ORIGINAL, section, 1);
       if (!copied) continue;
       for (const ref of [section.ref, `${section.ref}~1`]) {
         const layout = removeSection(copied, findSection(containers, copied, ref));
         assert.equal(buildEmail(html, NO_EDITS, layout), html, `${ref} in ${file}`);
-        assert.equal(countChanges(containers, layout, NO_EDITS), 0, `${ref} in ${file}`);
+        assert.equal(countChanges(doc, containers, layout, NO_EDITS), 0, `${ref} in ${file}`);
       }
     }
   }
 });
 
 test("a duplicate counts like its original once that is removed", () => {
-  const containers = findSections(parseEmail(`<body><h1>A</h1><p>B</p><p>C</p></body>`));
+  const doc = parseEmail(`<body><h1>A</h1><p>B</p><p>C</p></body>`);
+  const containers = findSections(doc);
   const [a, b, c] = sectionsOf(containers).map(({ ref }) => ref);
   const countAfter = (...steps) => {
     const layout = steps.reduce((before, [action, ref, option]) => {
@@ -166,7 +168,7 @@ test("a duplicate counts like its original once that is removed", () => {
       assert.ok(next);
       return next;
     }, ORIGINAL);
-    return countChanges(containers, layout, NO_EDITS);
+    return countChanges(doc, containers, layout, NO_EDITS);
   };
   const copied = [duplicateSection, a, 1];
   assert.equal(countAfter(copied), 1);
@@ -203,12 +205,12 @@ test("edits stay on their section when it moves or others are removed", () => {
 
 test("a duplicate starts with the edits so far and then changes on its own", () => {
   const two = idOf("Two");
-  const edits = new Map([[`${two}:text0`, "Edited"]]);
+  const edits = new Map([[`${two}:rich`, [["Edited"]]]]);
   const section = at(ORIGINAL, two);
   const layout = duplicateSection(ORIGINAL, section, 1);
   copyEdits(edits, ORIGINAL, section, 1);
   edits.set(`${two}~1:color`, "#ff0000");
-  edits.set(`${two}:text0`, "First");
+  edits.set(`${two}:rich`, [["First"]]);
   assert.deepEqual(wordsOf(buildEmail(SMALL, edits, layout)), ["One", "First", "Edited", "Three"]);
 
   const html = buildEmail(SMALL, edits, layout, { withIds: true });
@@ -222,7 +224,7 @@ test("a duplicate starts with the edits so far and then changes on its own", () 
   assert.equal(element.id, `${two}~1`);
   assert.deepEqual(
     element.fields.map(({ key, value }) => [key, value]),
-    [[`${two}~1:text0`, "Edited"], [`${two}~1:color`, "#ff0000"]],
+    [[`${two}~1:rich`, [["Edited"]]], [`${two}~1:color`, "#ff0000"]],
   );
 
   // The first one can go while the duplicate stays.
@@ -231,7 +233,7 @@ test("a duplicate starts with the edits so far and then changes on its own", () 
   assert.equal(isPresent(small, removed, String(two)), false);
   assert.equal(isPresent(small, removed, `${two}~1`), true);
   // The duplicate took the place of the first one, so only its two edits count.
-  assert.equal(countChanges(small, removed, edits), 2);
+  assert.equal(countChanges(parseEmail(SMALL), small, removed, edits), 2);
 });
 
 test("a card's last section cannot be removed", () => {
@@ -307,7 +309,7 @@ test("a list is one block that other sections move past, and its rows stay in it
 });
 
 test("the last row takes the list along, unless the block shows more", () => {
-  for (const { file, html, containers } of emails) {
+  for (const { file, html, doc, containers } of emails) {
     for (const { items } of containers.filter(({ isList }) => isList)) {
       const rows = items.filter(({ kind }) => kind === "section");
       const block = containers.flatMap((container) => container.items).find(({ inner }) => inner?.some((list) => list.items === items));
@@ -320,7 +322,7 @@ test("the last row takes the list along, unless the block shows more", () => {
       assert.equal(Boolean(removed), block.hasOnlyRows, file);
       if (!removed) continue;
       assertValid(buildEmail(html, NO_EDITS, removed), file);
-      assert.equal(countChanges(containers, removed, NO_EDITS), 1, file);
+      assert.equal(countChanges(doc, containers, removed, NO_EDITS), 1, file);
       assert.equal(isPresent(containers, removed, String(first)), false, file);
       assert.equal(isPresent(containers, removed, String(block.first)), false, file);
       assert.equal(findSection(containers, removed, first), null, file);
@@ -410,7 +412,7 @@ test("a section with two lists has rows in both", () => {
   const words = (order) =>
     buildEmail(html, NO_EDITS, order).replace(/\$1/g, "").replace(/<[^>]+>/g, " ").trim().split(/\s+/).join(" ");
   assert.equal(words(layout), "Order Watch Mug Mug Prices Shipping Tax");
-  assert.equal(countChanges(containers, layout, NO_EDITS), 2);
+  assert.equal(countChanges(doc, containers, layout, NO_EDITS), 2);
   layout = removeSection(layout, find(layout, "Watch"));
   assert.equal(words(layout), "Order Mug Mug Prices Shipping Tax");
   assert.equal(isListBlock(find(ORIGINAL, "Prices")), true);
@@ -451,7 +453,7 @@ test("a duplicated line keeps its color and can be edited on its own", () => {
   assert.deepEqual([id, `${id}~1`, `${id}~2`].map(colorOf), ["#ff0000", "#00ff00", "#00ff00"]);
   assert.equal(isPresent(containers, second, `${id}~2`), true);
   assert.equal(isPresent(containers, first, `${id}~2`), false);
-  assert.equal(countChanges(containers, second, edits), 5);
+  assert.equal(countChanges(doc, containers, second, edits), 5);
 });
 
 test("removing a duplicate undoes it, wherever it was moved", () => {
@@ -576,7 +578,9 @@ test("unfinished links are listed in the order of the email, from the given elem
   const refs = parseEmail(html).nodes.filter(({ tag }) => tag === "a").map(({ id }) => String(id));
   const [hash, full, blank, , bare, start] = refs;
   const find = (edits, layout, after) =>
-    findUnfinishedLinks(html, new Map(edits), layout ?? ORIGINAL, after);
+    findUnfinishedLinks(html, new Map(edits), layout ?? ORIGINAL, after).map((key) =>
+      key.replace(":href", ""),
+    );
 
   assert.deepEqual(find([]), [hash, blank, bare, start]);
   assert.deepEqual(find([], ORIGINAL, full), [blank, bare, start, hash]);
@@ -602,11 +606,11 @@ test("unfinished links are listed in the order of the email, from the given elem
 
 test("every unfinished link in the templates can be edited", () => {
   for (const { file, html, doc, containers } of emails) {
-    const refs = findUnfinishedLinks(html, NO_EDITS, ORIGINAL);
-    assert.equal(refs.length, (html.match(/<a\b[^>]*\shref="#"/g) ?? []).length, file);
-    for (const ref of refs) {
-      const { fields } = describeRef(doc, containers, ref, NO_EDITS);
-      assert.ok(fields.some(({ key }) => key === `${ref}:href`), `${file} ${ref}`);
+    const keys = findUnfinishedLinks(html, NO_EDITS, ORIGINAL);
+    assert.equal(keys.length, (html.match(/<a\b[^>]*\shref="#"/g) ?? []).length, file);
+    for (const key of keys) {
+      const { fields } = describeRef(doc, containers, parseKey(key).ref, NO_EDITS);
+      assert.ok(fields.some((field) => field.key === key), `${file} ${key}`);
     }
   }
 });

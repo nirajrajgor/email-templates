@@ -7,11 +7,13 @@ import {
   encodeAttribute,
   encodeText,
   getAttribute,
+  listTexts,
   parseEmail,
   readText,
   sourceTag,
   splice,
 } from "./email-edits.js";
+import { mapText, toRuns } from "./rich-text.js";
 
 // A hyphen stays as it is. Escaping it is an error in a pattern with the "u" flag.
 const escapeRe = (text) => text.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
@@ -56,15 +58,28 @@ const NAME_MARK = "\uFDD0";
 const CAPITALS_MARK = "\uFDD1";
 const MARKS_RE = /[\uFDD0\uFDD1]/g;
 
-export const isMarked = (text) => text.search(MARKS_RE) >= 0;
+const isMarkedLine = (line) => line.search(MARKS_RE) >= 0;
+
+export const isMarked = (text) => toRuns(text).some(([characters]) => isMarkedLine(characters));
 
 export const markName = (text, name) =>
-  replaceName(text.replace(MARKS_RE, ""), name, (match) =>
-    match.replace(/\s+/g, " ") === name ? NAME_MARK : CAPITALS_MARK,
+  mapText(text, (characters) =>
+    replaceName(characters.replace(MARKS_RE, ""), name, (match) =>
+      match.replace(/\s+/g, " ") === name ? NAME_MARK : CAPITALS_MARK,
+    ),
   );
 
 export const fillName = (text, name) =>
-  text.replace(MARKS_RE, (mark) => (mark === NAME_MARK ? name : name.toUpperCase()));
+  mapText(text, (characters) =>
+    characters.replace(MARKS_RE, (mark) => (mark === NAME_MARK ? name : name.toUpperCase())),
+  );
+
+// In how many places a text has the name. Each line, link and bold part is one. A name
+// that goes across two of them is not found, and stays.
+export const countName = (text, name) =>
+  toRuns(text)
+    .flatMap(([characters]) => characters.split("\n"))
+    .filter((line) => isMarkedLine(line) || hasName(line, name)).length;
 
 // The message in a link such as https://wa.me/?text=I%20like%20Acme.
 const renameLink = (link, { from, to }) => {
@@ -76,14 +91,12 @@ const renameLink = (link, { from, to }) => {
   return link.replace(name, () => encode(to));
 };
 
-const keyOf = (node, index) => `${node.id}:text${index}`;
-
-// The keys of the texts that have the name.
+// The keys of the texts that have the name, each with the number of places.
 export const findNamedTexts = (doc, name) =>
-  doc.nodes.flatMap((node) =>
-    node.texts
-      .map((range, index) => hasName(readText(doc, range), name) && keyOf(node, index))
-      .filter(Boolean),
+  new Map(
+    listTexts(doc)
+      .map(({ key, value }) => [key, countName(value, name)])
+      .filter(([, count]) => count),
   );
 
 // Changes only the characters of the name. The rest of the file, and so the position

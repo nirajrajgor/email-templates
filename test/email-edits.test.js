@@ -13,6 +13,7 @@ import {
   getMissingScheme,
   parseEmail,
 } from "../email-edits.js";
+import { toText } from "../rich-text.js";
 import { templates } from "./templates.js";
 
 const emails = [...templates];
@@ -49,7 +50,7 @@ test("each email opens on a heading or its first visible text", () => {
   ]);
   const others = labels.filter(([, { label }]) => label !== "Heading");
   assert.deepEqual(
-    others.map(([file, { fields }]) => [file, fields[0].value]),
+    others.map(([file, { fields }]) => [file, toText(fields[0].value)]),
     [["reengagement.html", "Come back soon"]],
   );
   assert.equal(findMainElement(parseEmail("<body></body>")), null);
@@ -69,7 +70,7 @@ test("every Outlook button copy changes with its button", () => {
       const edited = applyEdits(
         html,
         new Map([
-          [keys.Text, "New $& label"],
+          [keys.Text, [["New $& label"]]],
           [keys.Link, "https://acme.com/new"],
           [keys.Background, "#123456"],
           [keys["Text color"], "#fedcba"],
@@ -100,7 +101,7 @@ test("every Outlook copy of an avatar changes with it", () => {
       const edited = applyEdits(
         html,
         new Map([
-          [keys.Text, "AL"],
+          [keys.Text, [["AL"]]],
           [keys.Background, "#123456"],
           [keys["Text color"], "#fedcba"],
         ]),
@@ -338,6 +339,6 @@ test("the templates that write out the link of their button are known", () => {
   assert.deepEqual(found.map(([file]) => file), written);
   assert.equal(found.length, 16);
   for (const [file, { link, text }] of found) {
-    if (link.source !== "#") assert.equal(text.source, link.source, file);
+    if (link.source !== "#") assert.ok(toText(text.source).includes(link.source), file);
   }
 });

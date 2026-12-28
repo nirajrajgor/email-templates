@@ -26,7 +26,7 @@ const open = (id) => {
     const [ref, property] = findBar(source).number.key.split(":");
     const at = `${ref}${copy}`;
     const field = email.describe(at).fields.find(({ key }) => key === `${at}:${property}`);
-    email.setEdit(field, value);
+    email.setEdit(field, field.kind === "rich" ? [[value]] : value);
     email.record({ name: "text change", target: at });
   };
   // The sizes of a bar and the space beside it, by their ref in the preview.
