@@ -65,6 +65,8 @@ const isBlank = (raw) => !/[^\s\u200c]/.test(decodeEntities(raw));
 // The site's build writes the entities as the characters themselves.
 const PADDING_RE = /(?:[\s\u200c]|&nbsp;|&zwnj;)+$/;
 
+const OUTLOOK_SHAPE_RE = /<v:(?:roundrect|oval)(?:"[^"]*"|[^">])*>/;
+
 export const parseEmail = (html) => {
   const nodes = [];
   const stack = [];
@@ -94,8 +96,8 @@ export const parseEmail = (html) => {
     end = match.index + token.length;
 
     if (token.startsWith("<!--")) {
-      // Outlook draws its own copy of the button that follows this comment.
-      if (token.includes("<v:roundrect")) outlook = { start: match.index, end };
+      // Outlook draws its own copy of the button or circle that follows this comment.
+      if (OUTLOOK_SHAPE_RE.test(token)) outlook = { start: match.index, end };
     } else if (endTag) {
       const depth = stack.findLastIndex(
         (node) => node.tag === endTag.toLowerCase(),
@@ -114,7 +116,7 @@ export const parseEmail = (html) => {
         end,
         outerEnd: end,
         texts: [],
-        outlook: tag === "a" ? outlook : null,
+        outlook: tag === "a" || tag === "div" ? outlook : null,
       };
       outlook = null;
       nodes.push(node);
@@ -403,14 +405,12 @@ export const describeInboxPreview = (doc, edits = new Map()) => {
   };
 };
 
-const ROUNDRECT_RE = /<v:roundrect(?:"[^"]*"|[^">])*>/;
-
 const editOutlookCopy = (copy, property, value) => {
   if (property === "href") {
-    return copy.replace(ROUNDRECT_RE, (tag) => setAttribute(tag, "href", encodeAttribute(value)));
+    return copy.replace(OUTLOOK_SHAPE_RE, (tag) => setAttribute(tag, "href", encodeAttribute(value)));
   }
   if (property === "background") {
-    return copy.replace(ROUNDRECT_RE, (tag) => {
+    return copy.replace(OUTLOOK_SHAPE_RE, (tag) => {
       const isFilled = getAttribute(tag, "strokecolor") === getAttribute(tag, "fillcolor");
       const next = setAttribute(tag, "fillcolor", value);
       return isFilled ? setAttribute(next, "strokecolor", value) : next;

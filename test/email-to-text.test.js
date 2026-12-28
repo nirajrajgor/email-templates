@@ -23,7 +23,7 @@ import { templates } from "./templates.js";
 
 const squash = (text) => text.replace(/[^\p{L}\p{N}$%{}]+/gu, " ").trim();
 // Avatars beside a name, and the color key of a chart.
-const LEFT_OUT = ["MC", "DO", "This week", "Last week"];
+const LEFT_OUT = ["MC", "DO", "PR", "This week", "Last week"];
 
 const inBody = (html) => emailToText(`<body>${html}</body>`);
 const inRow = (...cells) =>

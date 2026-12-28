@@ -241,7 +241,9 @@ test("a card's last section cannot be removed", () => {
 const LISTS = {
   "abandoned-cart.html": [2, 3],
   "account-billing-update.html": [5, 3],
+  "comment-mention.html": [3],
   "ecommerce-order.html": [2, 3],
+  "event-ticket.html": [2],
   "gift-card.html": [3],
   "login-alert.html": [4],
   "music-event-promotion.html": [3],
@@ -253,6 +255,7 @@ const LISTS = {
   "support-ticket-confirmation.html": [3],
   "trial-ending.html": [3],
   "usage-limit.html": [3],
+  "waitlist-confirmation.html": [3],
   "webinar-invitation.html": [3, 2],
   "weekly-report.html": [3, 2],
 };

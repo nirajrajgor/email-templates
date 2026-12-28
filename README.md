@@ -78,6 +78,9 @@ When you are finished, download or copy the HTML at the bottom of the panel. You
 - [Price Drop](https://nirajrajgor.github.io/email-templates/preview.html?template=price-drop)
 - [Support Ticket Confirmation](https://nirajrajgor.github.io/email-templates/preview.html?template=support-ticket-confirmation)
 - [Weekly Report](https://nirajrajgor.github.io/email-templates/preview.html?template=weekly-report)
+- [Waitlist Confirmation](https://nirajrajgor.github.io/email-templates/preview.html?template=waitlist-confirmation)
+- [Comment Mention](https://nirajrajgor.github.io/email-templates/preview.html?template=comment-mention)
+- [Event Ticket](https://nirajrajgor.github.io/email-templates/preview.html?template=event-ticket)
 
 ## Integration Collections
 

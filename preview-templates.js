@@ -238,4 +238,22 @@ export const previewTemplates = {
     pinned: ["#157347", "#b42318"],
     themedExtra: ["#bcd3ca", "#f1f5f3", "#edf1ee"],
   },
+  "waitlist-confirmation": {
+    title: "Waitlist Confirmation Emailer",
+    background: "#e9ecf5",
+    brand: "#2340c8",
+    themedExtra: ["#dfe3ec", "#e9ecf5"],
+  },
+  "comment-mention": {
+    title: "Comment Mention Emailer",
+    background: "#e6ecee",
+    brand: "#0b5c7a",
+    themedExtra: ["#dce4e7", "#e6ecee"],
+  },
+  "event-ticket": {
+    title: "Event Ticket Emailer",
+    background: "#e9e9dc",
+    brand: "#47561b",
+    themedExtra: ["#dddfce", "#e9e9dc"],
+  },
 };
