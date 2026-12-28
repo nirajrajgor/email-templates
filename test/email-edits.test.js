@@ -284,6 +284,8 @@ test("a link needs a scheme or a placeholder", () => {
     "",
     "htt",
     "{{ .ConfirmationURL }}",
+    "{% unsubscribe_link %}",
+    "{$unsubscribe}",
     "${url}",
     "[add URL]",
     "%recipient.url%",

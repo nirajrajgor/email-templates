@@ -173,8 +173,9 @@ const toHex = (value) => {
 };
 
 // Inboxes only follow a full address. A link may also start with a placeholder
-// that the email tool fills in, such as {{ .ConfirmationURL }} or *|URL|*.
-const COMPLETE_LINK_RE = /^(?:[a-z][a-z\d+-]*:|\/\/|#|\{\{|\$\{|\[|%|\*\||<)/i;
+// that the email tool fills in, such as {{ .ConfirmationURL }}, {% unsubscribe_link %}
+// or *|URL|*.
+const COMPLETE_LINK_RE = /^(?:[a-z][a-z\d+-]*:|\/\/|#|\{|\$\{|\[|%|\*\||<)/i;
 
 // What the start of a link lacks, or null when it works as it is.
 export const getMissingScheme = (value) => {

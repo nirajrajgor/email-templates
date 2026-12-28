@@ -147,8 +147,8 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
   };
 
   const syncLinkCheck = (count) => {
-    // The line stays when the last link is done, or the field would jump away from
-    // under the pointer. The next selection hides it.
+    // The line stays when the last link is done, or the field and the buttons below
+    // would jump away from under the pointer. The next click in the email hides it.
     if (count) linkCheck.hidden = false;
     nextLinkButton.hidden = !count;
     const need = count === 1 ? "link needs" : "links need";
@@ -167,16 +167,19 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
     const { ref } = parseKey(key);
     const count = unfinished.length;
     const isUnfinished = unfinished.includes(ref);
+    const hasNext = unfinished.some((other) => other !== ref);
+    // A warning already says what is wrong with the link.
+    const needsHint = isUnfinished && warning.hidden;
     let text = "";
-    if (isUnfinished) {
-      if (warning.hidden) text = "This link goes nowhere yet. Paste its address here.";
-    } else if (count && email.isEdited(key)) {
+    if (needsHint) {
+      text = "This link goes nowhere yet. Paste its address here.";
+    } else if (hasNext && email.isEdited(key)) {
       text = `${count} ${count === 1 ? "link" : "links"} left`;
     }
     note.text.textContent = text;
     note.root.hidden = !text;
-    note.root.classList.toggle("is-done", !isUnfinished);
-    note.button.hidden = !unfinished.some((other) => other !== ref);
+    note.root.classList.toggle("is-count", !needsHint);
+    note.button.hidden = !hasNext;
   };
 
   const syncFields = () => {
@@ -394,7 +397,6 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
       : "Click anything in the email to edit it.";
     mark("data-edit-section", section?.ref ?? null);
     mark("data-edit-selected", selected?.id ?? null);
-    linkCheck.hidden = true;
     syncFields();
     syncSection();
   };
@@ -425,7 +427,9 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
   };
 
   const deselect = () => {
-    if (target) select(null);
+    if (!target) return;
+    linkCheck.hidden = true;
+    select(null);
   };
   // Removing a section by keyboard moves the focus to the Undo button.
   [panel, sectionControls, undoButton].forEach((element) =>
@@ -438,6 +442,7 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
   );
 
   const openElement = (ref, { isKeyboard }) => {
+    linkCheck.hidden = true;
     select(ref);
     if (!target) return;
     const wasHidden = !scroller.offsetHeight;
