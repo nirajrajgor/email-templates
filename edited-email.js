@@ -20,6 +20,7 @@ import {
   findLinkMismatches,
   findSection,
   findSections,
+  findUnfinishedLinks,
   isPresent,
   moveSection,
   parseKey,
@@ -133,6 +134,8 @@ export const createEditedEmail = ({
       return main && String(main.id);
     },
     findLinkMismatches: () => findLinkMismatches(writtenLink, containers, layout, edits),
+    // Starts with the next one after the element with this ref.
+    findUnfinishedLinks: (ref) => findUnfinishedLinks(themedHtml, edits, layout, ref),
 
     getEdit: (key) => edits.get(key),
     isEdited: (key) => edits.has(key),

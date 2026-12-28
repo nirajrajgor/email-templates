@@ -1171,6 +1171,99 @@ test("on a phone the panel stays closed until something is edited", async ({
   await expect(text).toBeInViewport({ ratio: 1 });
 });
 
+test("the count of unfinished links leads to each one until all have an address", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("preview.html?template=year-in-review");
+  const count = page.locator("#link-check");
+  const next = count.getByRole("button", { name: "Show next" });
+  const selected = page.frameLocator("#template-frame").locator("[data-edit-selected]");
+  const link = page.getByLabel("Link", { exact: true });
+  const note = page.locator(".link-note");
+  await expect(count).toContainText("3 links need an address");
+
+  await next.click();
+  await expect(selected).toHaveText("Set my 2027 goal");
+  await expect(link).toBeFocused();
+  await expect(note).toContainText("This link goes nowhere yet.");
+  await expect(note.getByRole("button")).toBeHidden();
+  // The "#" is selected, so typing replaces it. The start of an address is not one.
+  await page.keyboard.type("https://");
+  await expect(count).toContainText("3 links need an address");
+  await page.keyboard.type("milepost.example/goal");
+  await expect(link).toHaveValue("https://milepost.example/goal");
+  await expect(count).toContainText("2 links need an address");
+  await expect(note).toBeHidden();
+
+  await next.click();
+  await expect(selected).toHaveText("Email settings");
+  // One can be left for later.
+  await next.click();
+  await expect(selected).toHaveText("Unsubscribe");
+  await link.fill("milepost.example/stop");
+  await expect(page.getByText("Add https:// so this link works.")).toBeVisible();
+  await expect(count).toContainText("2 links need an address");
+  await link.fill("https://milepost.example/stop");
+  await expect(count).toContainText("1 link needs an address");
+  await next.click();
+  await expect(selected).toHaveText("Email settings");
+  await link.fill("https://milepost.example/settings");
+  await expect(count).toContainText("All links have an address");
+  await expect(next).toBeHidden();
+  await expect.poll(() => readDownload(page)).not.toContain('href="#"');
+
+  await selected.click();
+  await expect(count).toBeHidden();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(count).toContainText("1 link needs an address");
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await expect(count).toContainText("3 links need an address");
+});
+
+test("a link leads to the next unfinished one when the count is out of view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("preview.html?template=year-in-review");
+  const email = page.frameLocator("#template-frame");
+  const link = page.getByLabel("Link", { exact: true });
+  const note = page.locator(".link-note");
+  const next = note.getByRole("button", { name: "Show next" });
+  await email.getByText("Set my 2027 goal").click();
+  await next.click();
+  await expect(email.locator("[data-edit-selected]")).toHaveText("Email settings");
+  await expect(link).toBeFocused();
+  await link.fill("https://milepost.example/settings");
+  await expect(note).toContainText("2 links left");
+  await expect(next).toBeInViewport({ ratio: 1 });
+  await next.click();
+  await link.fill("https://milepost.example/stop");
+  await expect(note).toContainText("1 link left");
+  await next.click();
+  await expect(email.locator("[data-edit-selected]")).toHaveText("Set my 2027 goal");
+  await expect(next).toBeHidden();
+  await expect(note).toContainText("This link goes nowhere yet.");
+});
+
+test("unfinished links in removed and duplicated sections are counted as the email shows them", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=waitlist-confirmation");
+  const email = page.frameLocator("#template-frame");
+  const count = page.locator("#link-count");
+  await expect(count).toHaveText("6 links need an address");
+  await email.getByText("Watch the demo").click();
+  await page.getByRole("button", { name: "Duplicate" }).click();
+  await expect(count).toHaveText("7 links need an address");
+  await expect(email.getByText("Watch the demo")).toHaveCount(2);
+  await page.locator("#next-link").click();
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(count).toHaveText("6 links need an address");
+
+  await page.goto("preview.html?template=supabase-confirm-signup");
+  await expect(page.getByLabel("Inbox preview", { exact: true })).toBeVisible();
+  await expect(count).toBeHidden();
+});
+
 test("changing a button's link points to the text with the old link", async ({
   page,
 }) => {

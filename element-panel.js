@@ -76,6 +76,9 @@ const isOpenKey = ({ key, ctrlKey, metaKey, altKey }) =>
 export const initElementPanel = ({ email, onChange, onSelect }) => {
   const emailSettings = document.getElementById("email-settings");
   const inboxPreview = document.getElementById("inbox-preview");
+  const linkCheck = document.getElementById("link-check");
+  const linkCount = document.getElementById("link-count");
+  const nextLinkButton = document.getElementById("next-link");
   const frame = document.getElementById("template-frame");
   const panel = document.getElementById("element-panel");
   const scroller = document.getElementById("rail-body");
@@ -143,21 +146,71 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
       : `The button's link is ${other}. Both should match.`;
   };
 
+  const syncLinkCheck = (count) => {
+    // The line stays when the last link is done, or the field would jump away from
+    // under the pointer. The next selection hides it.
+    if (count) linkCheck.hidden = false;
+    nextLinkButton.hidden = !count;
+    const need = count === 1 ? "link needs" : "links need";
+    const text = count ? `${count} ${need} an address` : "All links have an address";
+    if (linkCount.textContent !== text) linkCount.textContent = text;
+  };
+
+  // One "Show next" is enough, so the one under a link shows once the count above is
+  // scrolled out of view.
+  new IntersectionObserver(
+    ([{ isIntersecting }]) => panel.classList.toggle("has-count-above", isIntersecting),
+    { root: scroller, threshold: 1 },
+  ).observe(linkCheck);
+
+  const syncLinkNote = ({ note, warning }, key, unfinished) => {
+    const { ref } = parseKey(key);
+    const count = unfinished.length;
+    const isUnfinished = unfinished.includes(ref);
+    let text = "";
+    if (isUnfinished) {
+      if (warning.hidden) text = "This link goes nowhere yet. Paste its address here.";
+    } else if (count && email.isEdited(key)) {
+      text = `${count} ${count === 1 ? "link" : "links"} left`;
+    }
+    note.text.textContent = text;
+    note.root.hidden = !text;
+    note.root.classList.toggle("is-done", !isUnfinished);
+    note.button.hidden = !unfinished.some((other) => other !== ref);
+  };
+
   const syncFields = () => {
     const mismatches = email.findLinkMismatches();
-    controls.forEach(({ reset, warning }, key) => {
+    const unfinished = email.findUnfinishedLinks(target);
+    syncLinkCheck(unfinished.length);
+    controls.forEach((control, key) => {
+      const { reset, warning, note } = control;
       reset.hidden = !email.isEdited(key);
       if (!warning) return;
       const message = getWarning(key, mismatches);
       // Writing the same text again would make a screen reader repeat it.
       if (warning.textContent !== message) warning.textContent = message;
       warning.hidden = !message;
+      if (note) syncLinkNote(control, key, unfinished);
     });
   };
 
   // On a phone a warning can be below the part of the panel that shows.
   const revealWarning = (warning) => {
     if (warning && !warning.hidden) warning.scrollIntoView({ block: "nearest" });
+  };
+
+  const createLinkNote = () => {
+    const root = document.createElement("p");
+    root.className = "field-note link-note";
+    const text = document.createElement("span");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "text-button";
+    button.textContent = "Show next";
+    button.addEventListener("click", openNextLink);
+    root.append(text, button);
+    return { root, text, button };
   };
 
   const actionButton = (action) =>
@@ -249,9 +302,11 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
   const setEdit = (field, value) => {
     email.setEdit(field, value);
     reportEdit(field, { key: field.key });
-    const { warning } = controls.get(field.key);
+    const { warning, note } = controls.get(field.key);
     const wasHidden = warning?.hidden;
+    const before = note?.text.textContent;
     syncFields();
+    if (note && note.text.textContent !== before) revealWarning(note.root);
     if (wasHidden) revealWarning(warning);
   };
 
@@ -304,7 +359,12 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
       note.textContent = field.note;
       wrapper.append(note);
     }
-    controls.set(field.key, { reset, warning });
+    let note = null;
+    if (parseKey(field.key).property === "href") {
+      note = createLinkNote();
+      wrapper.append(note.root);
+    }
+    controls.set(field.key, { reset, warning, note });
     return wrapper;
   };
 
@@ -334,6 +394,7 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
       : "Click anything in the email to edit it.";
     mark("data-edit-section", section?.ref ?? null);
     mark("data-edit-selected", selected?.id ?? null);
+    linkCheck.hidden = true;
     syncFields();
     syncSection();
   };
@@ -398,6 +459,20 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
     // Shows the whole field, or the start of one that is taller than the panel.
     field.scrollIntoView({ block: "nearest" });
   };
+
+  const openNextLink = () => {
+    const [ref] = email.findUnfinishedLinks(target);
+    openElement(ref, { isKeyboard: false });
+    frameDocument
+      ?.querySelector("[data-edit-selected]")
+      ?.scrollIntoView({ block: "nearest" });
+    const input = document.getElementById(`field-${ref}-href`);
+    input.focus({ preventScroll: true });
+    // Pasting an address then replaces the "#".
+    input.select();
+    input.closest(".field").scrollIntoView({ block: "nearest" });
+  };
+  nextLinkButton.addEventListener("click", openNextLink);
 
   // Everything a click can pick becomes a Tab stop, in the order of the email.
   const addTabStops = (doc) => {
