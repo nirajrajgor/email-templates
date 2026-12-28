@@ -428,8 +428,7 @@
     "homeDescription": "Send a subscription cancellation email that states when access ends, what changes on the free plan and how to come back.",
     "categories": [
       "account"
-    ],
-    "new": true
+    ]
   },
   "price-drop.html": {
     "lastmod": "2026-12-08",
@@ -440,8 +439,7 @@
     "categories": [
       "ecommerce",
       "marketing"
-    ],
-    "new": true
+    ]
   },
   "support-ticket-confirmation.html": {
     "lastmod": "2026-12-16",
@@ -451,8 +449,7 @@
     "homeDescription": "Send a support ticket confirmation email with help articles to try now and the time a person will reply.",
     "categories": [
       "account"
-    ],
-    "new": true
+    ]
   },
   "weekly-report.html": {
     "lastmod": "2026-12-22",
