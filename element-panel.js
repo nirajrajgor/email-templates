@@ -190,6 +190,12 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
     const mismatches = email.findLinkMismatches();
     const unfinished = email.findUnfinishedLinks(target);
     syncLinkCheck(unfinished.length);
+    // What a bar goes by depends on the text that was just typed.
+    const described = target === null ? null : email.describe(target);
+    described?.fields.forEach(({ key, note }) => {
+      const { fieldNote } = controls.get(key) ?? {};
+      if (fieldNote && fieldNote.textContent !== note) fieldNote.textContent = note;
+    });
     controls.forEach((control, key) => {
       const { reset, warning, note } = control;
       reset.hidden = !email.isEdited(key);
@@ -373,11 +379,13 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
       wrapper.append(warning);
     }
 
+    let fieldNote = null;
     if (field.note) {
-      const note = document.createElement("p");
-      note.className = "field-note";
-      note.textContent = field.note;
-      wrapper.append(note);
+      fieldNote = document.createElement("p");
+      fieldNote.className = "field-note";
+      fieldNote.setAttribute("role", "status");
+      fieldNote.textContent = field.note;
+      wrapper.append(fieldNote);
     }
     if (field.key !== inboxPreviewKey && email.isNameElsewhere(field.key)) {
       wrapper.append(createNameNote());
@@ -387,7 +395,7 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
       note = createLinkNote();
       wrapper.append(note.root);
     }
-    controls.set(field.key, { reset, warning, note });
+    controls.set(field.key, { reset, warning, note, fieldNote });
     return wrapper;
   };
 

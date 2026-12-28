@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { load } from "cheerio";
 
+import { getBars } from "../email-bars.js";
 import { applyEdits, findWrittenLink, parseEmail, readText } from "../email-edits.js";
 import {
   buildEmail,
@@ -111,7 +112,12 @@ test("every action on every section leaves a valid email", () => {
         const separators = section.container.items.some(
           ({ kind }) => kind === "separator",
         );
-        if (!separators) {
+        // Removing a row that has a part of a split bar takes that part along.
+        const isPart = getBars(doc)
+          .filter(({ scale }) => scale === "total")
+          .flatMap(({ bars }) => bars.map(({ number }) => parseInt(number.key, 10)))
+          .some((id) => size.first <= id && id <= size.last);
+        if (!separators && !(isPart && action === "remove")) {
           assert.equal(
             next.length - html.length,
             difference * (size.end - size.start),
