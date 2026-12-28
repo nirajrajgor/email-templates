@@ -2121,6 +2121,39 @@ test("line breaks, pasting and Ctrl+Z work in the box", async ({ page, context }
   await expect.poll(() => readSentence(page)).toBe("<br>Second terms");
 });
 
+test("each place that someone types in is a step for the undo", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const box = await openSentence(page);
+  const undo = page.getByRole("button", { name: "Undo text change" });
+  await selectWords(box, "Using");
+  await page.keyboard.type("While using");
+  await selectWords(box, "Privacy settings");
+  await page.keyboard.press("Backspace");
+  // The link is gone, so what comes after it is plain.
+  await page.keyboard.type("Thanks");
+  await expect(box.locator(".is-link")).toHaveCount(0);
+  await expect(box).toHaveText(/While using .* Thanks$/);
+  await undo.click();
+  await expect(box).toHaveText(/While using .* Privacy settings$/);
+  await undo.click();
+  await expect(box).toHaveText(/needed\. Using .* Privacy settings$/);
+});
+
+test("the words stay selected when a button is pressed by keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const box = await openSentence(page);
+  const bold = page.getByRole("button", { name: "Bold", exact: true });
+  await selectWords(box, "accept the");
+  await page.keyboard.press("Tab");
+  await expect(bold).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(bold).toBeFocused();
+  expect(await page.evaluate(() => String(getSelection()))).toBe("accept the");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Space");
+  await expect(linkOn(page, "accept the")).toBeFocused();
+});
+
 test("a phone keyboard that composes words keeps the text and its links", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const box = await openSentence(page);

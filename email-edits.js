@@ -731,7 +731,15 @@ const writeRich = (doc, root, runs, edits, readTag, getMark) => {
     const kept = same < 0 ? open.length : same;
     const write = (mark) => writeMark(doc, root, mark, edits, readTag, getMark);
     html += open.slice(kept).reverse().map((mark) => write(mark)[1]).join("");
-    html += marks.slice(kept).map((mark) => write(mark)[0]).join("");
+    marks.slice(kept).forEach((mark, index) => {
+      const [tag] = write(mark);
+      // Bold words in a link are in the color of the link, or they would not look like one.
+      const link = marks.slice(0, kept + index).find((other) => kindOf(doc, other) === "link");
+      const isOwnColor = link !== undefined && getStyle(tag, "color");
+      html += isOwnColor
+        ? setStyle(tag, "color", getStyle(write(link)[0], "color") ?? "inherit")
+        : tag;
+    });
     open = marks;
   };
   runs.forEach(([characters, ...marks]) => {

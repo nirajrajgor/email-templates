@@ -197,6 +197,15 @@ test("the address of a link that was taken out is kept, but not counted", () => 
   assert.doesNotMatch(email.getHtml(), /data-edit/);
 });
 
+test("bold words in a link are in the color of the link", () => {
+  const text = [["Open ", 3], ["settings", 3, 2], [" now", 2]];
+  const html = HTML.replace("<strong>", '<strong style="color: #111111">');
+  assert.match(
+    applyEdits(html, new Map([["1:rich", text], ["1:linkColor", "#ff0000"]])),
+    /<a href="#" style="color: #ff0000">Open <strong style="color: #ff0000">settings<\/strong><\/a><strong style="color: #111111"> now<\/strong>/,
+  );
+});
+
 test("a duplicate has its own links, and a new name changes every part of a text", () => {
   const html = `<body><p><strong>Acme</strong> is here. Ask Acme.</p><p>Two</p><p>Three</p></body>`;
   const email = createEditedEmail({ background: "#ffffff" });

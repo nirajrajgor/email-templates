@@ -89,15 +89,20 @@ const trimSelection = (text, { start, end }) => {
   return { start: start + words.search(/\S|$/), end: start + words.trimEnd().length };
 };
 
-// onInput gets the new runs, and what was done to them other than typing. onLink gets
+// onInput gets the new runs, with a number that stays the same while someone types in
+// one place, or with the name of a button. onLink gets
 // the mark of a new link.
 export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
   const { kindOf, known } = field;
+  const isLink = (mark) => kindOf(mark) === "link";
   let runs = field.value;
   let selection = null;
   let replaced = null;
   // Typing goes on with these marks, for as long as the caret stays there.
   let typing = null;
+  // Counts how often the caret was moved. Typing in another place is another step for
+  // an undo.
+  let burst = 0;
 
   const root = document.createElement("div");
   root.className = "text-box";
@@ -152,11 +157,14 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
   // that the caret is in.
   const findRange = (kind) => {
     if (!selection) return null;
+    const { start, end } = selection;
     const isKind = (mark) => kindOf(mark) === kind;
+    // At the end of a link the caret is not in it, because typing goes on without it.
+    const isIn = () => (typing?.marks ?? findTypingMarks(runs, start, end, isLink)).some(isKind);
     const range =
-      selection.end > selection.start
+      end > start
         ? trimSelection(toText(runs), selection)
-        : findMarked(runs, selection.start, isKind);
+        : isIn() && findMarked(runs, start, isKind);
     if (!range || range.start === range.end) return null;
     const isOn = sliceRuns(runs, range.start, range.end).every(([, ...marks]) => marks.some(isKind));
     return { ...range, isKind, isOn };
@@ -194,8 +202,12 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
       runs = addMark(runs, start, end, added, isKind, { isOuter: kind === "link" });
     }
     typing = null;
-    const isInBox = document.activeElement === box;
-    draw(isInBox ? selection : null);
+    // Selecting the words again takes the focus from the button.
+    const focused = document.activeElement;
+    const place = selection;
+    draw(place);
+    if (focused !== box && root.contains(focused)) focused.focus();
+    selection = place;
     onInput(runs, { name: kind });
     syncButtons();
     if (kind === "link" && added !== null) onLink(added);
@@ -205,23 +217,32 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
     const marks =
       start === end && typing?.at === start
         ? typing.marks
-        : findTypingMarks(runs, start, end, (mark) => kindOf(mark) === "link");
+        : findTypingMarks(runs, start, end, isLink);
     runs = replaceRuns(runs, start, end, characters, marks);
     const at = start + characters.length;
-    // A text that was cleared starts over.
-    typing = { at, marks: runs.length ? marks : [] };
+    // Words that were all deleted take their link or bold along.
+    const used = listMarks(runs);
+    typing = { at, marks: marks.filter((mark) => used.includes(mark)) };
     lastCaret = { id, at };
     return { start: at, end: at };
   };
 
+  const followCaret = ({ start, end }) => {
+    if (typing?.at === start && start === end) return;
+    typing = null;
+    burst += 1;
+  };
+
   box.addEventListener("beforeinput", (event) => {
     replaced = readSelection(box);
+    // The selection can have changed just now, before there is an event for it.
+    if (replaced && !event.isComposing) followCaret(replaced);
     if (/^(?:format|history)/.test(event.inputType)) event.preventDefault();
     if (!/^insert(?:Paragraph|LineBreak)$/.test(event.inputType) || !event.cancelable) return;
     event.preventDefault();
     if (!replaced) return;
     draw(change({ ...replaced, characters: "\n" }));
-    onInput(runs);
+    onInput(runs, { burst });
   });
 
   box.addEventListener("input", (event) => {
@@ -236,7 +257,7 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
     const place = change(typed);
     // Drawing would take the word away from a keyboard that is still composing it.
     if (!event.isComposing) draw(place);
-    onInput(runs);
+    onInput(runs, { burst });
   });
   box.addEventListener("compositionend", () => draw(readSelection(box)));
 
@@ -255,7 +276,7 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
     const next = readSelection(box);
     if (!next || document.activeElement !== box) return;
     selection = next;
-    if (next.start !== typing?.at || next.end !== typing.at) typing = null;
+    followCaret(next);
     syncButtons();
   };
   document.addEventListener("selectionchange", onSelectionChange);

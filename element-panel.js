@@ -327,9 +327,9 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
       target: fieldKey === inboxPreviewKey ? undefined : target,
     });
 
-  const setEdit = (field, value, { name: done } = {}) => {
+  const setEdit = (field, value, { name: done, burst = "" } = {}) => {
     email.setEdit(field, value);
-    reportEdit(field, { key: done ? undefined : field.key, done });
+    reportEdit(field, { key: done ? undefined : field.key + burst, done });
     if (field.kind === "rich") syncFieldList();
     const { warning, note } = controls.get(field.key);
     const wasHidden = warning?.hidden;
