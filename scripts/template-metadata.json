@@ -462,12 +462,24 @@
     ],
     "new": true
   },
-  "waitlist-confirmation.html": {
+  "loyalty-points-update.html": {
     "lastmod": "2026-12-28",
-    "image": "waitlist-confirmation-preview.webp",
-    "title": "Waitlist Confirmation HTML Email Template",
-    "description": "Confirm a waitlist signup, with the place in line, the invite date, three things to do while waiting, and a link to move up.",
-    "homeDescription": "Send a waitlist confirmation email that shows the place in line, the invite date and a share link that moves people up.",
+    "image": "loyalty-points-update-preview.webp",
+    "title": "Loyalty Points Update HTML Email Template",
+    "description": "Tell members what their points can buy today, how many expire and when, and how far away the next reward is.",
+    "homeDescription": "Send a loyalty points email that shows the balance, the points about to expire and the rewards a member can get now.",
+    "categories": [
+      "marketing",
+      "ecommerce"
+    ],
+    "new": true
+  },
+  "year-in-review.html": {
+    "lastmod": "2026-12-28",
+    "image": "year-in-review-preview.webp",
+    "title": "Year in Review HTML Email Template",
+    "description": "Show each user how their year compares with the last one, with four personal highlights and a button to set a new goal.",
+    "homeDescription": "Send a year in review email that compares a user's total with last year and lists their personal highlights.",
     "categories": [
       "marketing",
       "account"
@@ -493,6 +505,18 @@
     "homeDescription": "Send an event ticket email with a QR code and seat for each guest and a button to add the date to a calendar.",
     "categories": [
       "ecommerce"
+    ],
+    "new": true
+  },
+  "waitlist-confirmation.html": {
+    "lastmod": "2026-12-28",
+    "image": "waitlist-confirmation-preview.webp",
+    "title": "Waitlist Confirmation HTML Email Template",
+    "description": "Confirm a waitlist signup, with the place in line, the invite date, three things to do while waiting, and a link to move up.",
+    "homeDescription": "Send a waitlist confirmation email that shows the place in line, the invite date and a share link that moves people up.",
+    "categories": [
+      "marketing",
+      "account"
     ],
     "new": true
   }
