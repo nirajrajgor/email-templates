@@ -39,6 +39,37 @@ test("only the whole name is changed, and capitals stay capitals", () => {
   assert.equal(rename("Is it A+B?", "A+B"), "Is it Lumen?");
 });
 
+test("a name can have any character", () => {
+  const characters = Array.from({ length: 0x250 - 0x21 }, (_, index) =>
+    String.fromCharCode(0x21 + index),
+  );
+  for (const character of [...characters, "\u2013", "\u2019", "\u{1F680}"]) {
+    for (const name of [`T${character}Mobile`, `${character}Mobile`, `T${character}`]) {
+      // This one is a path.
+      if (name === "/Mobile") continue;
+      assert.equal(hasName(`By ${name} Inc.`, name), true, name);
+      assert.equal(renameText(`By ${name} Inc.`, { from: name, to: "Acme" }), "By Acme Inc.");
+    }
+  }
+});
+
+test("a name in an address is not changed", () => {
+  const rename = (text) => renameText(text, { from: "Acme", to: "Blue Sky" });
+  const addresses = [
+    "https://portal.example.com/Acme/start",
+    "(http://a.co/?from=Acme)",
+    "a.co/Acme",
+    "/Acme/start",
+    "{{ .SiteURL }}/Acme",
+    "${url}/Acme",
+  ];
+  addresses.forEach((address) => {
+    assert.equal(hasName(address, "Acme"), false, address);
+    assert.equal(rename(`Acme: ${address} by Acme.`), `Blue Sky: ${address} by Blue Sky.`);
+  });
+  assert.equal(rename("Acme/Beta and Acme. Go"), "Blue Sky/Beta and Blue Sky. Go");
+});
+
 test("a new name changes every text of every template, and nothing else", () => {
   const withoutField = [];
   Object.keys(previewTemplates).forEach((id) => {
@@ -153,6 +184,42 @@ test("a text that already had the new name is no longer a change of its own", ()
   assert.equal(email.countNamePlaces(), 2);
   email.resetEdit(field.key);
   assert.equal(email.getHtml(), html);
+});
+
+test("a text that was changed to the new name by hand follows the next name", () => {
+  const typeIn = (email, names) => names.forEach((name) => email.setName(name));
+  const lumen = ["L", "Lu", "Lum", "Lume", "Lumen"];
+  const nova = ["N", "No", "Nov", "Nova"];
+  const ways = {
+    "typed over": nova,
+    "deleted at once": ["", ...nova],
+    "deleted by letter": [...lumen.slice(0, -1).reverse(), "", ...nova],
+  };
+  Object.entries(ways).forEach(([way, names]) => {
+    const { email, readTexts, fieldOf } = open("year-in-review");
+    email.setEdit(fieldOf("Milepost").field, "Lumen");
+    typeIn(email, [...lumen, ...names]);
+    assert.ok(readTexts().includes("Nova"), way);
+    assert.ok(!readTexts().some((text) => hasName(text, "Lumen")), way);
+  });
+
+  // Leaving the field ends the name too, so more letters are a new name.
+  const { email, readTexts, fieldOf } = open("year-in-review");
+  email.setEdit(fieldOf("Milepost").field, "Lumen");
+  typeIn(email, lumen);
+  email.settleName();
+  typeIn(email, ["Lumen L", "Lumen Labs"]);
+  assert.ok(readTexts().includes("Lumen Labs"));
+});
+
+test("a text that only has the start of the new name stays", () => {
+  const { email, readTexts, fieldOf } = open("year-in-review");
+  email.setEdit(fieldOf("Milepost").field, "Blue");
+  ["B", "Bl", "Blu", "Blue", "Blue ", "Blue S", "Blue Sk", "Blue Sky"].forEach((name) =>
+    email.setName(name),
+  );
+  assert.ok(readTexts().includes("Blue"));
+  assert.ok(readTexts().some((text) => text.startsWith("Blue Sky, 240")));
 });
 
 test("the places are counted as the email shows them", () => {

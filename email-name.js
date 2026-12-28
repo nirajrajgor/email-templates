@@ -13,19 +13,25 @@ import {
   splice,
 } from "./email-edits.js";
 
-const escapeRe = (text) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&");
+// A hyphen stays as it is. Escaping it is an error in a pattern with the "u" flag.
+const escapeRe = (text) => text.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
 
 // A line of the file can end in the middle of a name.
 const toPattern = (name) => name.split(/\s+/).map(escapeRe).join("\\s+");
 
-// The whole name, also in capitals. It is not in "acme.com", "@Acme" or "ACME40".
+// A word that is a web address or a path, such as https://a.co/Acme or {{ .SiteURL }}/Acme.
+const ADDRESS = "(?<!\\S)(?:\\S*(?:\\/\\/|\\.\\p{L}{2,}\\/|\\}\\/)|\\/)\\S*";
+
+// The whole name, also in capitals. It is not in "acme.com", "@Acme" or "ACME40". It
+// also matches a whole address, as the first group, so that a name in it is skipped.
 const nameRe = (name, flags = "gu") =>
   new RegExp(
-    `(?<![\\p{L}\\p{N}_@])(?:${toPattern(name)}|${toPattern(name.toUpperCase())})(?![\\p{L}\\p{N}_@]|\\.\\p{L})`,
+    `(${ADDRESS})|(?<![\\p{L}\\p{N}_@])(?:${toPattern(name)}|${toPattern(name.toUpperCase())})(?![\\p{L}\\p{N}_@]|\\.\\p{L})`,
     flags,
   );
 
-export const hasName = (text, name) => nameRe(name, "u").test(text);
+export const hasName = (text, name) =>
+  [...text.matchAll(nameRe(name))].some(([, address]) => !address);
 
 // A name in capitals stays in capitals, unless it is always written that way.
 const matchCase = (match, { from, to }) =>
@@ -33,7 +39,9 @@ const matchCase = (match, { from, to }) =>
 
 // encode returns the new name the way the text around it has to be written.
 export const renameText = (text, name, { encode = (value) => value, flags } = {}) =>
-  text.replace(nameRe(name.from, flags), (match) => encode(matchCase(match, name)));
+  text.replace(nameRe(name.from, flags), (match, address) =>
+    address ? match : encode(matchCase(match, name)),
+  );
 
 // The message in a link such as https://wa.me/?text=I%20like%20Acme.
 const renameLink = (link, { from, to }) => {

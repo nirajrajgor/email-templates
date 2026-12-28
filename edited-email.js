@@ -55,6 +55,12 @@ export const createEditedEmail = ({
   // The name and the edits before the name was typed. Each letter starts from here, or
   // the "A" of a new name would be changed again in every text that says "A".
   let beforeName = null;
+  // A text that someone changed to the new name by hand has no edit anymore. Once the
+  // name is typed, that text follows the next name too.
+  const settleName = () => {
+    if (!beforeName) return;
+    beforeName.edits = beforeName.edits.filter(([key]) => edits.has(key));
+  };
   let layout = new Map();
   // Copy numbers are never used twice, so a removed duplicate cannot lend its
   // edits to a new one. An undo leaves this number alone.
@@ -168,8 +174,13 @@ export const createEditedEmail = ({
     hasName: () => namedTexts.length > 0,
     // An empty name brings back the one in the file.
     setName: (value) => {
-      beforeName ??= { name: name.to, edits: [...edits] };
-      name.to = value.trim() || name.from;
+      const typed = value.trim();
+      beforeName ??= { name: name.to, edits: [...edits], typed: name.to };
+      // Deleting or replacing letters means that the name before was typed to its end.
+      if (!beforeName.isDeleting && !typed.startsWith(beforeName.typed)) settleName();
+      beforeName.isDeleting = typed !== beforeName.typed && beforeName.typed.startsWith(typed);
+      beforeName.typed = typed;
+      name.to = typed || name.from;
       applyTheme();
       edits.clear();
       beforeName.edits.forEach(([key, before]) => {
@@ -181,6 +192,8 @@ export const createEditedEmail = ({
         if (after !== source) edits.set(key, after);
       });
     },
+    // Call this when someone leaves the field.
+    settleName,
     countNamePlaces: () => findNamePlaces().length,
     // Whether another text says the company name as well. A text counts too when the
     // name was changed only there, until there is a new name for all of them.
