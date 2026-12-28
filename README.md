@@ -81,6 +81,8 @@ When you are finished, download or copy the HTML at the bottom of the panel. You
 - [Waitlist Confirmation](https://nirajrajgor.github.io/email-templates/preview.html?template=waitlist-confirmation)
 - [Comment Mention](https://nirajrajgor.github.io/email-templates/preview.html?template=comment-mention)
 - [Event Ticket](https://nirajrajgor.github.io/email-templates/preview.html?template=event-ticket)
+- [Loyalty Points Update](https://nirajrajgor.github.io/email-templates/preview.html?template=loyalty-points-update)
+- [Year in Review](https://nirajrajgor.github.io/email-templates/preview.html?template=year-in-review)
 
 ## Integration Collections
 

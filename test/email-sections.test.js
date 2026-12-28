@@ -246,6 +246,7 @@ const LISTS = {
   "event-ticket.html": [2],
   "gift-card.html": [3],
   "login-alert.html": [4],
+  "loyalty-points-update.html": [2, 3],
   "music-event-promotion.html": [3],
   "payment-failed.html": [3],
   "price-drop.html": [2],

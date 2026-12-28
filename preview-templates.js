@@ -256,4 +256,18 @@ export const previewTemplates = {
     brand: "#47561b",
     themedExtra: ["#dddfce", "#e9e9dc"],
   },
+  "loyalty-points-update": {
+    title: "Loyalty Points Update Emailer",
+    background: "#efe6e7",
+    brand: "#4a1722",
+    pinned: ["#f5b04c", "#2c1517"],
+    themedExtra: ["#74404b", "#eadfe0", "#efe6e7"],
+  },
+  "year-in-review": {
+    title: "Year in Review Emailer",
+    background: "#e3e7ec",
+    brand: "#0c2340",
+    pinned: ["#f2601d"],
+    themedExtra: ["#5d7796", "#dbe1e8", "#e3e7ec"],
+  },
 };
