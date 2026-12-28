@@ -44,7 +44,7 @@ export const decodeEntities = (text) =>
 
 // Better Auth templates are pasted into JS template literals, where a backtick
 // or a backslash would break the code around them.
-const encodeText = (text) =>
+export const encodeText = (text) =>
   text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -54,7 +54,7 @@ const encodeText = (text) =>
     .replace(/`/g, "&#96;")
     .replace(/\\/g, "&#92;");
 
-const encodeAttribute = (text) => encodeText(text).replace(/"/g, "&quot;");
+export const encodeAttribute = (text) => encodeText(text).replace(/"/g, "&quot;");
 const encodeContent = (text) => encodeText(text).replace(/\r?\n/g, "<br />");
 
 const collapse = (text) => text.replace(/[ \t\r\n]+/g, " ").trim();

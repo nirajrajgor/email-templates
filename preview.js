@@ -1,3 +1,4 @@
+import { initCompanyName } from "./company-name.js";
 import { initCustomizer } from "./customizer.js";
 import { applyDarkSimulation } from "./dark-mode.js";
 import { initElementPanel } from "./element-panel.js";
@@ -426,6 +427,7 @@ const updateDownload = () => {
   downloadLink.href = downloadBlobUrl;
 };
 
+let companyName = null;
 let customizer = null;
 const pluralize = (count) => `${count} ${count === 1 ? "change" : "changes"}`;
 
@@ -466,6 +468,7 @@ const restartUpdateTimer = () => {
 const updateSoon = () => {
   saveEdits();
   syncChangeSummary();
+  companyName.sync();
   restartUpdateTimer();
 };
 
@@ -484,6 +487,7 @@ const elementPanel = initElementPanel({
   email,
   onChange: recordChange,
   onSelect: closeDropdowns,
+  onOpenName: () => companyName.focus(),
 });
 
 const syncBackground = () =>
@@ -493,6 +497,7 @@ const undo = () => {
   const step = email.undo();
   if (!step) return;
   const focused = document.activeElement;
+  companyName.refresh();
   customizer.refresh();
   syncBackground();
   elementPanel.showUndone(step.target);
@@ -515,10 +520,11 @@ const undoByKey = (event) => {
     !event.altKey;
   if (!isUndo) return;
   // Half a color, or none, is not a change yet, so there the browser's undo is
-  // right.
+  // right. The same goes for a company name that was cleared.
   const { target } = event;
-  const isEmptyColor = target.matches?.(".color-row input") && !target.value;
-  if (isEmptyColor || target.matches?.(".is-invalid")) return;
+  const isEmpty =
+    target.matches?.(".color-row input, #company-name-input") && !target.value;
+  if (isEmpty || target.matches?.(".is-invalid")) return;
   event.preventDefault();
   undo();
 };
@@ -526,6 +532,7 @@ document.addEventListener("keydown", undoByKey);
 
 resetButton.addEventListener("click", () => {
   email.reset();
+  companyName.refresh();
   customizer.refresh();
   syncBackground();
   // The newest file can have other elements than the one people edited.
@@ -578,6 +585,13 @@ const init = async () => {
   elementPanel.refresh(email.findMainRef());
   renderFrame();
 
+  companyName = initCompanyName({
+    email,
+    onChange: (change) => {
+      elementPanel.refresh();
+      recordChange(change);
+    },
+  });
   customizer = initCustomizer({
     colors: email.colors,
     onInput: (color, value, change) => {

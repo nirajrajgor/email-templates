@@ -477,11 +477,11 @@ test("a redraw keeps the document, so it never misses a click", async ({ page })
 
 test("the skip link moves past the email", async ({ page }) => {
   await page.goto("preview.html?template=weekly-report");
-  const brand = page.getByLabel("Pick a brand color");
-  await expect(brand).toBeVisible();
+  const name = page.getByLabel("Company name", { exact: true });
+  await expect(name).toBeVisible();
   await page.getByRole("link", { name: "Skip to the editing panel" }).press("Enter");
   await page.keyboard.press("Tab");
-  await expect(brand).toBeFocused();
+  await expect(name).toBeFocused();
 });
 
 test("a reset can be undone, also after another change", async ({ page }) => {
@@ -1168,6 +1168,93 @@ test("the inbox preview is editable whatever is selected", async ({ page }) => {
   await page.getByRole("button", { name: "Reset inbox preview" }).click();
   await expect(field).toHaveValue(/^312 signups/);
   await expect(page.locator("#change-summary")).toContainText("No changes");
+});
+
+test("a new company name changes the whole email, and clearing it brings back the old one", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=referral");
+  const email = page.frameLocator("#template-frame");
+  const name = page.getByLabel("Company name", { exact: true });
+  const reset = page.getByRole("button", { name: "Reset company name" });
+  const note = page.locator("#company-name-note");
+  await expect(name).toHaveValue("Acme");
+  await expect(note).toHaveText("Used in 4 places in this email.");
+  await expect(reset).toBeHidden();
+
+  await name.fill("Lumen");
+  await expect(note).toHaveText(
+    "Changed in 4 places. The logo and web addresses still say Acme.",
+  );
+  await expect(email.getByText("Know someone who'd like Lumen?")).toBeVisible();
+  await expect(email.getByText("© 2026 Lumen Inc.")).toBeVisible();
+  await expect(page.locator("#last-change")).toHaveText("Last: company name");
+  await expect.poll(() => readDownload(page)).toContain("using%20Lumen%20and");
+
+  await page.reload();
+  await expect(name).toHaveValue("Lumen");
+  await expect(email.getByText("© 2026 Lumen Inc.")).toBeVisible();
+
+  await name.fill("");
+  await expect(note).toHaveText("While this is empty, the email says Acme.");
+  await expect(name).toHaveAttribute("placeholder", "Acme");
+  await expect(email.getByText("© 2026 Acme Inc.")).toBeVisible();
+  await name.blur();
+  await expect(name).toHaveValue("Acme");
+  await expect(note).toHaveText("Used in 4 places in this email.");
+
+  await page.locator("#undo").click();
+  await expect(name).toHaveValue("Lumen");
+  await reset.click();
+  await expect(name).toHaveValue("Acme");
+  await expect(email.getByText("© 2026 Acme Inc.")).toBeVisible();
+  await page.locator("#undo").click();
+  await page.locator("#reset-all").click();
+  await expect(name).toHaveValue("Acme");
+  await expect(page.locator("#change-summary")).toContainText("No changes");
+});
+
+test("Ctrl+Z in a cleared company name puts back only the name", async ({ page }) => {
+  await page.goto("preview.html?template=year-in-review");
+  const text = page.getByLabel("Text", { exact: true });
+  await text.fill("A good year");
+  const name = page.getByLabel("Company name", { exact: true });
+  await name.selectText();
+  await page.keyboard.press("Delete");
+  await expect(name).toHaveValue("");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(name).toHaveValue("Milepost");
+  await expect(text).toHaveValue("A good year");
+});
+
+test("clicking the name in the email leads to the field that changes it everywhere", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("preview.html?template=year-in-review");
+  const email = page.frameLocator("#template-frame");
+  const name = page.getByLabel("Company name", { exact: true });
+  const note = page.locator(".name-note");
+  await email.getByText("Maya, you ran").click();
+  await expect(note).toHaveCount(0);
+  await email.getByText("Milepost", { exact: true }).click();
+  await expect(note).toHaveText("To change Milepost everywhere, use Company name");
+  // It stays when the name was changed here first.
+  await page.getByLabel("Text", { exact: true }).fill("Lumen");
+  await expect(page.locator("#company-name-note")).toHaveText("Used in 1 place in this email.");
+  await note.getByRole("button", { name: "Company name" }).click();
+  await expect(name).toBeFocused();
+  await expect(name).toBeInViewport({ ratio: 1 });
+  await page.keyboard.type("Lumen");
+  await expect(page.locator("#company-name-note")).toHaveText("Changed in 2 places.");
+  await expect(email.getByText("Lumen, 240 Harbor Way")).toBeVisible();
+  await expect(page.locator("#reset-all")).toHaveText("Reset all (1)");
+});
+
+test("an email without a company name has no field for it", async ({ page }) => {
+  await page.goto("preview.html?template=abandoned-cart");
+  await expect(page.getByLabel("Inbox preview", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Company name", { exact: true })).toBeHidden();
 });
 
 test("download and copy stay in reach on a phone", async ({ page }) => {

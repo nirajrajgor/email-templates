@@ -73,7 +73,7 @@ const nameSection = (section) => (isRow(section) ? "Row" : "Section");
 const isOpenKey = ({ key, ctrlKey, metaKey, altKey }) =>
   (key === "Enter" || key === " ") && !ctrlKey && !metaKey && !altKey;
 
-export const initElementPanel = ({ email, onChange, onSelect }) => {
+export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
   const emailSettings = document.getElementById("email-settings");
   const inboxPreview = document.getElementById("inbox-preview");
   const linkCheck = document.getElementById("link-check");
@@ -218,6 +218,20 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
     button.addEventListener("click", openNextLink);
     root.append(text, button);
     return { root, text, button };
+  };
+
+  // People often change the name in one place first, so the way to change all of them
+  // shows there too.
+  const createNameNote = () => {
+    const root = document.createElement("p");
+    root.className = "field-note name-note";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "text-button";
+    button.textContent = "Company name";
+    button.addEventListener("click", onOpenName);
+    root.append(`To change ${email.name.to} everywhere, use `, button);
+    return root;
   };
 
   const actionButton = (action) =>
@@ -365,6 +379,9 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
       note.textContent = field.note;
       wrapper.append(note);
     }
+    if (field.key !== inboxPreviewKey && email.isNameElsewhere(field.key)) {
+      wrapper.append(createNameNote());
+    }
     let note = null;
     if (parseKey(field.key).property === "href") {
       note = createLinkNote();
@@ -404,7 +421,8 @@ export const initElementPanel = ({ email, onChange, onSelect }) => {
     syncSection();
   };
 
-  // Shows the current values after an undo or a brand color changed them.
+  // Shows the current values after an undo, a brand color or a company name
+  // changed them.
   const refresh = (ref = target) => {
     renderInboxPreview();
     select(ref);

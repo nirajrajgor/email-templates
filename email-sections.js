@@ -252,6 +252,10 @@ const findCopies = (containers, layout, id) => {
   return [0];
 };
 
+// The refs that an element is in the email with: its own, and those in duplicates.
+export const findRefs = (containers, layout, id) =>
+  findCopies(containers, layout, id).map((copy) => joinRef(id, copy));
+
 // False for an element of a section or separator that was removed.
 export const isPresent = (containers, layout, ref) => {
   const { id, copy } = splitRef(ref);
