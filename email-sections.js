@@ -7,6 +7,7 @@
 // The layout is a Map of container id to the order of its items. It holds only
 // the containers that changed, so an empty layout is the original email.
 
+import { addBarSizes, describeBar } from "./email-bars.js";
 import {
   applyEdits,
   countContent,
@@ -449,7 +450,9 @@ export const copyEdits = (edits, layout, section, newCopy) => {
 export const describeRef = (doc, containers, ref, edits) => {
   const { id, copy } = splitRef(ref);
   const item = itemOf(containers, id);
-  const element = describeElement(doc, id, viewEdits(edits, item, copy));
+  const view = viewEdits(edits, item, copy);
+  const described = describeElement(doc, id, view);
+  const element = described && describeBar(doc, described, view);
   if (!element || !copy) return element && { ...element, id: String(element.id) };
   const copyOf = (nodeId) => (contains(item, nodeId) ? copy : 0);
   return {
@@ -463,11 +466,20 @@ export const describeRef = (doc, containers, ref, edits) => {
 };
 
 export const buildEmail = (html, edits, layout, { withIds = false } = {}) => {
-  if (!layout.size) return applyEdits(html, viewEdits(edits, null, 0), { withIds });
   const doc = parseEmail(html);
-  const [root] = findSections(doc);
+  if (!layout.size) {
+    return applyEdits(html, addBarSizes(doc, viewEdits(edits, null, 0)), { withIds });
+  }
+  const containers = findSections(doc);
+  const [root] = containers;
+  const viewCopies = (id) =>
+    findCopies(containers, layout, id).map((copy) =>
+      viewEdits(edits, itemOf(containers, id), copy),
+    );
+  const viewSized = (item, copy) =>
+    addBarSizes(doc, viewEdits(edits, item, copy), viewCopies);
   const changesFor = (item, copy) =>
-    getChanges(doc, viewEdits(edits, item, copy), withIds ? ({ id }) => joinRef(id, copy) : null);
+    getChanges(doc, viewSized(item, copy), withIds ? ({ id }) => joinRef(id, copy) : null);
   const changes = changesFor(null, 0);
 
   // Writes one item, with the containers inside it in their new order.
