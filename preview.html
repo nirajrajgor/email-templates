@@ -6,9 +6,9 @@
     <meta name="robots" content="noindex, follow">
     <link rel="icon" type="image/svg+xml" href="./logo.svg">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-    <script type="module" crossorigin="" src="/email-templates/assets/preview-D-5VT78X.js"></script>
+    <script type="module" crossorigin="" src="/email-templates/assets/preview-Cm9OaSzB.js"></script>
     <link rel="modulepreload" crossorigin="" href="/email-templates/assets/saved-edits-CX5zbd8j.js">
-    <link rel="stylesheet" crossorigin="" href="/email-templates/assets/preview-Dzjea9vU.css">
+    <link rel="stylesheet" crossorigin="" href="/email-templates/assets/preview-CfXoDXzQ.css">
   </head>
   <body>
     <nav class="preview-toolbar" aria-label="Template preview controls">
@@ -25,7 +25,7 @@
 
       <div class="toolbar-center">
         <div class="dark-menu" id="viewport-menu">
-          <button class="action-button secondary" type="button" id="viewport-menu-button" aria-haspopup="menu" aria-expanded="false" aria-label="Preview width and CSS fallback">
+          <button class="action-button secondary" type="button" id="viewport-menu-button" aria-haspopup="menu" aria-expanded="false" aria-label="Preview size">
             <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path d="M3 4.5h14v9H3v-9ZM7.5 17h5M10 13.5V17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
             </svg>
@@ -35,33 +35,33 @@
             </svg>
           </button>
           <div class="dark-menu-list" id="viewport-menu-list" role="menu" hidden="">
-            <p class="dark-menu-heading">Viewport stress test</p>
+            <p class="dark-menu-heading">Preview size</p>
             <button class="dark-menu-item is-active" type="button" role="menuitemradio" aria-checked="true" data-viewport="desktop">
               <span class="dark-menu-item-name">Desktop</span>
               <span class="dark-menu-item-description">
-                Full-width rendering with embedded styles applied
+                The email at its full width
               </span>
             </button>
             <button class="dark-menu-item" type="button" role="menuitemradio" aria-checked="false" data-viewport="mobile">
-              <span class="dark-menu-item-name">Mobile · 375px</span>
+              <span class="dark-menu-item-name">Phone</span>
               <span class="dark-menu-item-description">
-                Embedded styles and media queries applied
+                The email on a screen 375px wide
               </span>
             </button>
             <button class="dark-menu-item" type="button" role="menuitemradio" aria-checked="false" data-viewport="mobile-nocss">
-              <span class="dark-menu-item-name">Mobile fallback · 375px</span>
+              <span class="dark-menu-item-name">Phone, basic styles</span>
               <span class="dark-menu-item-description">
-                Embedded &lt;style&gt; blocks removed; inline styles retained
+                Some email apps, such as Gmail with an account from another
+                provider, remove part of the styles
               </span>
             </button>
             <p class="dark-menu-note">
-              Approximation only: rendering and CSS support vary by app,
-              account, and device.
+              This is an estimate. Real email apps can look different.
             </p>
           </div>
         </div>
         <div class="dark-menu" id="dark-menu">
-          <button class="action-button secondary dark-toggle" type="button" id="dark-menu-button" aria-haspopup="menu" aria-expanded="false" aria-label="Dark mode stress test">
+          <button class="action-button secondary dark-toggle" type="button" id="dark-menu-button" aria-haspopup="menu" aria-expanded="false" aria-label="Dark mode preview">
             <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path d="M16 11.5A6.5 6.5 0 0 1 8.5 4a6.5 6.5 0 1 0 7.5 7.5Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
             </svg>
@@ -71,29 +71,27 @@
             </svg>
           </button>
           <div class="dark-menu-list" id="dark-menu-list" role="menu" hidden="">
-            <p class="dark-menu-heading">Dark mode stress test</p>
+            <p class="dark-menu-heading">Dark mode preview</p>
             <button class="dark-menu-item is-active" type="button" role="menuitemradio" aria-checked="true" data-dark-mode="none">
               <span class="dark-menu-item-name">Light</span>
               <span class="dark-menu-item-description">
-                Source rendering, no forced transformation
+                The email as it was designed
               </span>
             </button>
             <button class="dark-menu-item" type="button" role="menuitemradio" aria-checked="false" data-dark-mode="partial">
-              <span class="dark-menu-item-name">Partial inversion</span>
+              <span class="dark-menu-item-name">Dark</span>
               <span class="dark-menu-item-description">
-                Approximates light surfaces becoming dark and dark text
-                becoming light
+                Light backgrounds turn dark, and dark text turns light
               </span>
             </button>
             <button class="dark-menu-item" type="button" role="menuitemradio" aria-checked="false" data-dark-mode="full">
-              <span class="dark-menu-item-name">Full inversion</span>
+              <span class="dark-menu-item-name">Dark, all flipped</span>
               <span class="dark-menu-item-description">
-                Approximates all HTML colors inverting; images stay unchanged
+                Every color turns into its opposite, except in pictures
               </span>
             </button>
             <p class="dark-menu-note">
-              Approximation only: email clients apply different
-              transformations.
+              This is an estimate. Each email app has its own dark mode.
             </p>
           </div>
         </div>
@@ -123,34 +121,37 @@
         </svg>
       </button>
       <div class="rail-body" id="rail-body">
+        <div class="panel-head" id="panel-head">
+          <button class="text-button" type="button" id="show-email" hidden="">
+            <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            Whole email
+          </button>
+          <h2 class="panel-title" id="panel-title" tabindex="-1" aria-live="polite"></h2>
+        </div>
         <div class="rail-section" id="email-settings" hidden="">
+          <p class="email-hint" id="email-hint" role="status"></p>
           <div class="offer" id="brand-offer" role="group" aria-label="Your brand" hidden=""></div>
           <div id="company-name" hidden=""></div>
           <div id="brand-colors" hidden=""></div>
           <div id="inbox-preview"></div>
-          <div class="checks" id="checks">
-            <div class="check" id="link-check" hidden="">
-              <span id="link-count" role="status"></span>
-              <button class="text-button" type="button" id="next-link">Show next</button>
-            </div>
-            <div class="check" id="read-check" hidden="">
-              <span id="read-count" role="status"></span>
-              <button class="text-button" type="button" id="next-read">Show next</button>
-            </div>
-          </div>
         </div>
-        <div class="rail-section" id="element-panel" hidden="">
-          <h2 class="element-title" id="element-title" aria-live="polite"></h2>
-          <div id="element-fields"></div>
-        </div>
+        <div class="rail-section" id="element-fields" hidden=""></div>
         <div class="section-controls" id="section-controls" hidden="">
           <p class="field-label" id="section-label">Section</p>
           <div class="section-buttons" id="section-buttons" role="group" aria-label="Section">
-            <button class="action-button secondary" type="button" data-section-action="up">
-              Move up
+            <button class="action-button secondary" type="button" data-section-action="up" aria-label="Move up" title="Move up">
+              <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M10 16V4M5 9l5-5 5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+              <span>Move up</span>
             </button>
-            <button class="action-button secondary" type="button" data-section-action="down">
-              Move down
+            <button class="action-button secondary" type="button" data-section-action="down" aria-label="Move down" title="Move down">
+              <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M10 4v12M5 11l5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+              <span>Move down</span>
             </button>
             <button class="action-button secondary" type="button" data-section-action="duplicate">
               Duplicate
@@ -161,11 +162,19 @@
           </div>
           <p class="field-note" id="section-note" role="status"></p>
         </div>
-        <p class="element-hint" id="element-hint"></p>
       </div>
       <!-- Takes the focus after the last undo, where Enter must do nothing. -->
       <div class="rail-footer" id="rail-footer" role="group" aria-label="Changes and export" tabindex="-1">
-        <p class="field-note" id="saved-note" hidden="">Saved in this browser</p>
+        <div class="checks" id="checks">
+          <div class="check" id="read-check" hidden="">
+            <span id="read-count" role="status"></span>
+            <button class="text-button" type="button" id="next-read">Show next</button>
+          </div>
+          <div class="check" id="link-check" hidden="">
+            <span id="link-count" role="status"></span>
+            <button class="text-button" type="button" id="next-link">Show next</button>
+          </div>
+        </div>
         <div class="change-summary" id="change-summary" hidden="">
           <span class="sr-only" id="change-status" aria-live="polite"></span>
           <span class="last-change" id="last-change" aria-hidden="true"></span>
