@@ -1968,6 +1968,8 @@ test("a template that failed to load once is exported only without saved edits",
   await page.reload();
   await expect(warning).toBeVisible();
   await page.frameLocator("#template-frame").getByText("Top pages").hover();
+  // The email is shorter until its images are there.
+  await expect.poll(() => readFrameState(page)).toBe("complete");
   await page.mouse.wheel(0, 2000);
   await expect
     .poll(() => page.locator("#preview-stage").evaluate((stage) => stage.scrollTop))
