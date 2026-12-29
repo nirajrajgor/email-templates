@@ -367,6 +367,18 @@ body {
   min-height: 28px;
 }
 
+/* The words of a link can be too long to fit beside two buttons. */
+.field-head:has(.text-button + .text-button) {
+  gap: 6px;
+}
+
+.field-head:has(.text-button + .text-button) .field-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .field-label {
   color: var(--muted);
   font-size: 12px;

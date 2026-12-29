@@ -2684,6 +2684,12 @@ const openSentence = async (page, template = "policy-update", words = "Using Acm
   return page.getByLabel("Text", { exact: true });
 };
 
+const removeLinkOn = (page, words) =>
+  page
+    .locator(".field", { has: linkOn(page, words) })
+    .getByRole("button", { name: "Remove link" })
+    .click();
+
 const selectWords = (box, words) =>
   box.evaluate((element, text) => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -2770,15 +2776,10 @@ test("a retyped sentence gets its link and bold words back", async ({ page }) =>
     '<strong>Nothing to do.</strong> See the <a href="https://acme.com/b">terms</a> or your <a href="https://acme.com/a">settings</a>.',
   );
 
-  // A click in a link is enough to take it off.
-  await selectWords(box, "ter");
-  await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("ArrowRight");
-  await expect(link).toHaveAttribute("aria-pressed", "true");
-  await link.click();
+  await removeLinkOn(page, "terms");
   await expect(linkOn(page, "terms")).toHaveCount(0);
-  await expect(page.locator("#last-change")).toHaveText("Link changed");
-  await page.getByRole("button", { name: "Undo link change" }).click();
+  await expect(page.locator("#last-change")).toHaveText("Link removed");
+  await page.getByRole("button", { name: "Undo remove link" }).click();
   await expect(linkOn(page, "terms")).toHaveValue("https://acme.com/b");
   await page.getByRole("button", { name: "Reset text" }).click();
   await expect(box).toHaveText(/^No action needed/);
@@ -2801,23 +2802,79 @@ test("a link that was taken off or reset leaves no address for other words", asy
   await expect(linkOn(page, "Dec 15")).toHaveValue("#");
 
   await page.keyboard.type("https://acme.com/b");
-  await selectWords(box, "Dec 15");
-  await link.click();
+  await removeLinkOn(page, "Dec 15");
   await expect(linkOn(page, "Dec 15")).toHaveCount(0);
   await expect(summary).toContainText("No changes");
   await addLink("new terms");
   await expect(linkOn(page, "new terms")).toHaveValue("#");
   await page.getByRole("button", { name: "Undo link change" }).click();
-  await page.getByRole("button", { name: "Undo link change" }).click();
+  await page.getByRole("button", { name: "Undo remove link" }).click();
   await expect(linkOn(page, "Dec 15")).toHaveValue("https://acme.com/b");
 
   // The links of the template follow the same rule.
   await page.getByRole("button", { name: "Reset text" }).click();
   await linkOn(page, "Privacy settings").fill("https://acme.com/c");
-  await selectWords(box, "Privacy settings");
-  await link.click();
+  await removeLinkOn(page, "Privacy settings");
   await addLink("Dec 15");
   await expect(linkOn(page, "Dec 15")).toHaveValue("#");
+});
+
+test("the button in a linked word leads to the address, and keeps the link", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const box = await openSentence(page);
+  const field = linkOn(page, "Privacy settings");
+  const editLink = page.getByRole("button", { name: "Edit link", exact: true });
+  await field.fill("https://acme.com/a");
+
+  // A click in the link is enough, and so is a part of its words.
+  for (const press of [() => editLink.click(), () => box.press("ControlOrMeta+k")]) {
+    await selectWords(box, "Priv");
+    await page.keyboard.press("ArrowRight");
+    await expect(editLink).toBeVisible();
+    await press();
+    await expect(field).toBeFocused();
+    expect(await field.evaluate((input) => input.selectionEnd - input.selectionStart)).toBe(18);
+  }
+  await selectWords(box, "settings");
+  await editLink.click();
+  await expect(field).toBeFocused();
+  await expect(page.locator("#last-change")).toContainText("Link changed");
+  await expect.poll(() => readSentence(page)).toMatch(/ <a href="https:\/\/acme\.com\/a">Privacy settings<\/a>$/);
+
+  // Beside the link, the button makes a new one.
+  await selectWords(box, "Using");
+  await expect(editLink).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Link", exact: true })).toBeVisible();
+});
+
+test("the link button does not turn several links into one", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const box = await openSentence(page, "year-in-review", "Unsubscribe");
+  await linkOn(page, "Email settings").fill("https://acme.com/a");
+  await linkOn(page, "Unsubscribe").fill("https://acme.com/b");
+  await box.press("ControlOrMeta+a");
+  await page.getByRole("button", { name: "Link", exact: true }).click();
+  await expect(page.getByText("Select only one link")).toBeVisible();
+  await expect(linkOn(page, "Email settings")).toHaveValue("https://acme.com/a");
+  await expect(linkOn(page, "Unsubscribe")).toHaveValue("https://acme.com/b");
+  await selectWords(box, "settings");
+  await expect(page.getByText("Select only one link")).toBeHidden();
+});
+
+test("a link that is removed by keyboard leaves its words and the focus in the text", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const box = await openSentence(page, "year-in-review", "Unsubscribe");
+  const words = await box.textContent();
+  await linkOn(page, "Unsubscribe").press("Shift+Tab");
+  await expect(page.locator(":focus")).toHaveText("Remove link");
+  await page.keyboard.press("Enter");
+  await expect(box).toBeFocused();
+  await expect(box).toHaveText(words);
+  // Only this one of the two links is gone.
+  await expect(box.locator(".is-link")).toHaveText(["Email settings"]);
+  await expect(linkOn(page, "Email settings")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(box.locator(".is-link")).toHaveText(["Email settings", "Unsubscribe"]);
 });
 
 test("a shortcut right after a selection covers all of it", async ({ page }) => {
