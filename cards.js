@@ -35,8 +35,7 @@ const featuredIn = (metadata, key) =>
 
 const renderCard = ({ template, heading, title, description, alt, tags }) => {
   const { image } = template;
-  // A name is escaped wherever it lands, so one with "&" or "#" still links.
-  const file = escapeHtml(template.file);
+  // A name is escaped, so one with "&" or "#" still links.
   const slug = encodeURIComponent(template.file.replace(/\.html$/, ""));
   const preview = `./preview.html?template=${slug}`;
   const badge = template.new
@@ -72,12 +71,11 @@ const renderCard = ({ template, heading, title, description, alt, tags }) => {
   </p>
   <div class="catalog-card-footer">${tagLine}
     <a
-      class="catalog-card-download"
-      href="./templates/${encodeURIComponent(template.file)}"
-      download="${file}"
+      class="catalog-card-edit"
+      href="${preview}"
       ><svg aria-hidden="true" viewBox="0 0 24 24">
-        <use href="./icons.svg#icon-download"></use></svg
-      ><span class="catalog-card-download-label">Download</span><span class="sr-only"> ${escapeHtml(title)}</span></a
+        <use href="./icons.svg#icon-pencil"></use></svg
+      ><span class="catalog-card-edit-label">Customize</span><span class="sr-only"> ${escapeHtml(title)}</span></a
     >
   </div>
 </article>`;

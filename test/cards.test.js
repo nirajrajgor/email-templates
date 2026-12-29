@@ -36,10 +36,10 @@ const inPageOrder = (key) =>
       )
     : filesIn(key);
 
-const downloads = ($, cards) =>
+const filesOf = ($, cards) =>
   $(cards)
-    .find("a[download]")
-    .map((_, link) => $(link).attr("download"))
+    .find("a.catalog-card-edit")
+    .map((_, link) => `${$(link).attr("href").split("?template=")[1]}.html`)
     .get();
 
 for (const { key, page } of COLLECTIONS) {
@@ -48,7 +48,7 @@ for (const { key, page } of COLLECTIONS) {
 
     // A page whose marker is missing or names another collection fails here.
     assert.deepEqual(
-      downloads($, $(".template-grid article.wrapper")),
+      filesOf($, $(".template-grid article.wrapper")),
       inPageOrder(key),
     );
   });
@@ -61,7 +61,7 @@ for (const { key, page } of CATEGORIES) {
 
     // A template sits in the section of the first category it lists.
     assert.deepEqual(
-      downloads($, section.find("article.wrapper")),
+      filesOf($, section.find("article.wrapper")),
       inPageOrder(key)
         .filter((file) => metadata[file].categories[0] === key)
         .slice(0, MAX_FEATURED_PER_SECTION),
@@ -128,7 +128,7 @@ const cardsOf = (marker) => {
       tags: $(card).find(".catalog-card-tags").text(),
       isNew: $(card).find(".catalog-card-new").length === 1,
       links: [...new Set($(card).find("a").map((_, a) => $(a).attr("href")).get())],
-      download: $(card).find("a[download]").text().replace(/\s+/g, " ").trim(),
+      button: $(card).find("a.catalog-card-edit").text().replace(/\s+/g, " ").trim(),
     }))
     .get();
 };
@@ -143,11 +143,8 @@ test("a category card names the template's other categories", () => {
       src: "./terms-update-preview.webp",
       tags: "Ecommerce",
       isNew: true,
-      links: [
-        "./preview.html?template=terms-update",
-        "./templates/terms-update.html",
-      ],
-      download: "Download Terms & Conditions",
+      links: ["./preview.html?template=terms-update"],
+      button: "Customize Terms & Conditions",
     },
     {
       title: "Plain",
@@ -157,8 +154,8 @@ test("a category card names the template's other categories", () => {
       src: "./plain-preview.webp",
       tags: "",
       isNew: false,
-      links: ["./preview.html?template=plain", "./templates/plain.html"],
-      download: "Download Plain",
+      links: ["./preview.html?template=plain"],
+      button: "Customize Plain",
     },
   ]);
 });
@@ -172,7 +169,7 @@ test("a homepage card names every category under an Emailer title", () => {
   assert.equal(card.heading, "H3");
   assert.equal(card.alt, "Terms & Conditions Thumbnail");
   assert.equal(card.tags, "Marketing · Ecommerce");
-  assert.equal(card.download, "Download Terms & Conditions Emailer");
+  assert.equal(card.button, "Customize Terms & Conditions Emailer");
 
   // A template is featured only under the first category it lists.
   assert.deepEqual(cardsOf("featured ecommerce"), []);
@@ -240,7 +237,7 @@ test("a file or image name with symbols still makes working links", () => {
   const $ = load(renderCards("<!-- cards marketing -->", odd));
 
   assert.equal($("img").attr("src"), './q"a.png');
-  assert.equal($("a[download]").attr("download"), "q&a#1.html");
-  assert.equal($("a[download]").attr("href"), "./templates/q%26a%231.html");
-  assert.equal($("h2 a").attr("href"), "./preview.html?template=q%26a%231");
+  for (const link of $("article a").get()) {
+    assert.equal($(link).attr("href"), "./preview.html?template=q%26a%231");
+  }
 });
