@@ -148,8 +148,7 @@ export const renameHtml = (html, name) => {
 };
 
 // What still has the old name, and people have to change themselves.
-export const findOldNames = (html, { from }) => {
-  const doc = parseEmail(html);
+export const findOldNames = (doc, { from }) => {
   const old = escapeRe(from.replace(/\s+/g, ""));
   const logoRe = new RegExp(`${old}[^/]*$`, "i");
   const oldRe = new RegExp(old, "i");
@@ -157,7 +156,7 @@ export const findOldNames = (html, { from }) => {
   // Two colors in a name split it into two texts, such as TRAIL and FORGE.
   const isDrawn = ({ id, last, end, outerEnd }) =>
     last > id &&
-    new RegExp(`^\\s*${old}\\s*$`, "i").test(html.slice(end, outerEnd).replace(/<[^>]*>/g, ""));
+    new RegExp(`^\\s*${old}\\s*$`, "i").test(doc.html.slice(end, outerEnd).replace(/<[^>]*>/g, ""));
 
   const found = new Set();
   const values = listTexts(doc).map(({ value }) => toText(value));

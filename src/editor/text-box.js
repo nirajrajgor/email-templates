@@ -273,6 +273,8 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
   box.addEventListener("compositionend", () => draw(readSelection(box)));
 
   box.addEventListener("keydown", (event) => {
+    // One key can move the caret away and the next one back, before there is an event.
+    if (!event.isComposing) syncSelection();
     const kind = KEYS[event.key.toLowerCase()];
     if (!kind || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
     event.preventDefault();

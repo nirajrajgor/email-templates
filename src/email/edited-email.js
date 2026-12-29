@@ -49,6 +49,18 @@ import { isSameText } from "./rich-text.js";
 // Most templates are from this company. The others say their own.
 const COMPANY_NAME = "Acme";
 
+// Runs build again only when one of the inputs is another one. So an input that changes
+// has to be replaced, and never changed in place.
+const remember = (build) => {
+  let last = null;
+  return (...inputs) => {
+    if (!last || inputs.some((input, index) => input !== last.inputs[index])) {
+      last = { inputs, result: build(...inputs) };
+    }
+    return last.result;
+  };
+};
+
 const isRecolored = ({ from, to }) => from.toLowerCase() !== to.toLowerCase();
 
 export const createEditedEmail = ({
@@ -65,9 +77,9 @@ export const createEditedEmail = ({
   ];
   const name = { from: companyName, to: companyName };
   // The edits as they are saved, with marks for the company name in the texts, and the
-  // same edits with the name filled in.
+  // same edits with the name filled in, which are replaced with each change.
   const markedEdits = new Map();
-  const edits = new Map();
+  let edits = new Map();
   // The colors that were picked for people because the brand color was hard to read. They
   // are only right for that one, so another brand color takes them away.
   let fixes = new Map();
@@ -129,7 +141,7 @@ export const createEditedEmail = ({
       const { ref, property } = parseKey(key);
       if (isAddedLink(property) && !markedEdits.has(`${ref}:rich`)) markedEdits.delete(key);
     });
-    edits.clear();
+    edits = new Map();
     markedEdits.forEach((marked, key) => {
       const value = isText(key) ? fillName(marked, name.to) : marked;
       if (!isText(key) || !isSameText(value, readSource(doc, toFileKey(key)))) edits.set(key, value);
@@ -196,10 +208,21 @@ export const createEditedEmail = ({
     return [...new Set(keys)].filter(countNameIn);
   };
 
-  const getHtml = (options) =>
-    buildEmail(themedHtml, edits, layout, { ...options, pictures, logoName: getLogoName() });
+  // One letter that someone types asks for the email several times, and building it is
+  // most of the work.
+  const createBuild = (withIds) =>
+    remember((html, own, order, sizes, logoName) =>
+      buildEmail(html, own, order, { withIds, pictures: sizes, logoName }),
+    );
+  const buildPlain = createBuild(false);
+  const buildWithIds = createBuild(true);
+  const getHtml = ({ withIds = false } = {}) =>
+    (withIds ? buildWithIds : buildPlain)(themedHtml, edits, layout, pictures, getLogoName());
+  // The email that shows, with ids.
+  const parseShown = remember(parseEmail);
+  const getShownDoc = () => parseShown(getHtml({ withIds: true }));
 
-  const readLogoSource = () => ({ doc, containers, html: getHtml({ withIds: true }), edits });
+  const readLogoSource = () => ({ doc, containers, shown: getShownDoc(), edits });
   const getLogos = () => findLogos(readLogoSource());
 
   const countAllChanges = () =>
@@ -237,7 +260,7 @@ export const createEditedEmail = ({
     setPictureSize: (src, { width, height }) => {
       const known = pictures.get(src);
       if (known?.width === width && known.height === height) return false;
-      pictures.set(src, { width, height });
+      pictures = new Map(pictures).set(src, { width, height });
       return true;
     },
 
@@ -334,7 +357,7 @@ export const createEditedEmail = ({
     },
     // What still has the name in the file: "logo", promo "code", and "web" and
     // "email" addresses.
-    findOldNames: () => findOldNames(buildEmail(themedHtml, edits, layout), name),
+    findOldNames: () => findOldNames(getShownDoc(), name),
 
     // Elements are named by their ref, such as "12", or "12~1" in a duplicate.
     isPresent: (ref) => isPresent(containers, layout, ref),
@@ -342,13 +365,13 @@ export const createEditedEmail = ({
     describeInboxPreview: () => describeInboxPreview(doc, edits),
     findLinkMismatches: () => findLinkMismatches(writtenLink, containers, layout, edits),
     // The keys of the links, starting with the next one after this key or element.
-    findUnfinishedLinks: (after) => findUnfinishedLinks(themedHtml, edits, layout, after),
+    findUnfinishedLinks: (after) => findUnfinishedLinks(getShownDoc(), after),
 
     // The texts and logos that a change made hard to read. See checkReadability.
     checkReadability: (getPicture, after) =>
       countAllChanges()
         ? checkReadability({
-            html: getHtml({ withIds: true }),
+            doc: getShownDoc(),
             fileDoc: originalDoc,
             getPicture,
             after,

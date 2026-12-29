@@ -1,6 +1,7 @@
 // The box at the top of the panel that offers the name, the logo and the color from
 // another email.
 
+import { afterPress } from "./after-press.js";
 import { createBrandMemory } from "./brand-memory.js";
 import { createLogoThumb } from "./logo-thumb.js";
 import { createButton, createElement } from "./offer-box.js";
@@ -20,7 +21,6 @@ export const initBrandOffer = ({ id, email, onUse }) => {
   // What was just chosen, until the next click in the email or another name, logo or color.
   let note = null;
   let shown = null;
-  let isPointerDown = false;
 
   const readParts = () => JSON.stringify(email.getBrandParts());
 
@@ -141,18 +141,10 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     else container.replaceChildren();
   };
 
-  // A button below the box would move away between the press and the release.
-  const syncAfterPress = () => {
-    if (!isPointerDown) return sync();
-    document.addEventListener("pointerup", () => setTimeout(sync), { once: true });
-  };
-  document.addEventListener("pointerdown", () => (isPointerDown = true), true);
-  ["pointerup", "pointercancel"].forEach((type) =>
-    document.addEventListener(type, () => (isPointerDown = false), true),
-  );
   document.getElementById("email-settings").addEventListener("focusout", (event) => {
-    // The field still has the focus during this event.
-    if (event.target.matches(FIELDS)) setTimeout(syncAfterPress);
+    // The box would move the button below it that someone may be pressing. The field also
+    // still has the focus during this event.
+    if (event.target.matches(FIELDS)) afterPress(sync);
   });
   // Another tab can have a new brand.
   window.addEventListener("storage", () => sync());

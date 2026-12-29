@@ -233,6 +233,7 @@ body {
 .panel-head .text-button {
   align-items: center;
   display: inline-flex;
+  font-size: 15px;
   gap: 4px;
   margin: 0 -6px 0 -8px;
 }
@@ -1152,7 +1153,7 @@ body {
 
 /* The keyboard of a phone leaves little room, and someone who types needs it all. */
 @media (max-width: 60rem) and (pointer: coarse) {
-  .rail-body:has(.text-box:focus-within) .section-controls {
+  .rail-body:is(:has(.text-box:focus-within), .is-leaving-text) .section-controls {
     display: none;
   }
 }

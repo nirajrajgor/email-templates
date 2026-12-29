@@ -5,12 +5,13 @@ import { initCustomizer } from "./customizer.js";
 import { applyDarkSimulation } from "./dark-mode.js";
 import { initElementPanel } from "./element-panel.js";
 import { createEditedEmail } from "../email/edited-email.js";
+import { createEmailView } from "./email-view.js";
 import { emailToText } from "../email/email-to-text.js";
 import { createLogoPixels } from "./logo-pixels.js";
 import { isSampleLogoLink } from "../email/new-logo.js";
 import { createPictureCheck } from "./picture-check.js";
 import { previewTemplates } from "./preview-templates.js";
-import { editsKey, hasSavedEdits } from "./saved-edits.js";
+import { createSavedEdits, hasSavedEdits } from "./saved-edits.js";
 
 const params = new URLSearchParams(window.location.search);
 const requestedId = params.get("template") || "purchase-confirmation";
@@ -63,10 +64,10 @@ const removeStyleBlocks = (html) =>
   html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
 
 // The email can be clicked long before its images finish and the frame loads.
-// Until the panel is attached, a click would follow the email's own link.
+// Until it is attached, a click would follow the email's own link.
 let attachedDocument = null;
 let attachRequest;
-const attachPanel = () => {
+const attachEmail = () => {
   const doc = frame.contentDocument;
   if (doc?.URL !== "about:srcdoc" || doc.readyState === "loading") return false;
   if (doc === attachedDocument) return false;
@@ -74,7 +75,7 @@ const attachPanel = () => {
   // loaded.
   syncPreviewSize();
   attachedDocument = doc;
-  elementPanel.attach(doc);
+  emailView.attach(doc);
   doc.addEventListener("keydown", undoByKey);
   doc.addEventListener("pointerdown", holdUpdate);
   doc.addEventListener("pointerup", resumeUpdate);
@@ -86,7 +87,7 @@ const attachPanel = () => {
 const attachWhenParsed = () => {
   cancelAnimationFrame(attachRequest);
   attachRequest = requestAnimationFrame(() => {
-    if (!attachPanel()) attachWhenParsed();
+    if (!attachEmail()) attachWhenParsed();
   });
 };
 
@@ -96,7 +97,7 @@ const replaceEmail = (doc, html) => {
   const next = new DOMParser().parseFromString(html, "text/html");
   doc.documentElement.replaceWith(next.documentElement);
   syncFrameDarkSimulation();
-  elementPanel.showRedrawn();
+  emailView.showRedrawn();
 
   // The email is shorter until its images are there, so it keeps its height.
   frameResizeObserver.disconnect();
@@ -223,12 +224,12 @@ const showSettled = () => {
     frameResizeObserver.observe(doc.body);
   }
   syncPreviewSize();
-  elementPanel.revealSection();
+  emailView.reveal();
 };
 
 frame.addEventListener("load", () => {
   // Animation frames stop in a background tab, so the load attaches it too.
-  if (attachPanel()) cancelAnimationFrame(attachRequest);
+  if (attachEmail()) cancelAnimationFrame(attachRequest);
   showSettled();
 });
 window.addEventListener("resize", syncSoon);
@@ -389,46 +390,10 @@ const copyToClipboard = async (getContent, message) => {
 
 let downloadBlobUrl = null;
 
-const saveKey = editsKey(id);
-let isSaved = true;
-// What the browser has saved as far as this tab knows, and whether this tab saved it.
-let savedText = null;
-let isOwnSave = false;
-const readSaved = () => {
-  try {
-    return localStorage.getItem(saveKey);
-  } catch {
-    return null;
-  }
-};
-const saveEdits = () => {
-  try {
-    const text = email.countChanges() ? JSON.stringify(email.getSaved()) : null;
-    if (text === null) localStorage.removeItem(saveKey);
-    else localStorage.setItem(saveKey, text);
-    savedText = text;
-    isOwnSave = true;
-    isSaved = true;
-  } catch {
-    // The storage can be full, or turned off in the browser's settings.
-    isSaved = false;
-  }
-};
-
-const loadEmail = (html) => {
-  savedText = readSaved();
-  isOwnSave = false;
-  try {
-    email.load(html, JSON.parse(savedText));
-    email.getHtml({ withIds: true });
-  } catch {
-    // Saved edits that can't be read must not keep the template from opening.
-    email.load(html);
-  }
-};
+const savedEdits = createSavedEdits({ id, email });
 
 window.addEventListener("beforeunload", (event) => {
-  if (!isSaved && email.countChanges()) event.preventDefault();
+  if (!savedEdits.isSaved() && email.countChanges()) event.preventDefault();
 });
 
 const updateDownload = () => {
@@ -476,7 +441,7 @@ const syncChangeSummary = () => {
   const back = count ? "Your edits are back" : "";
   const restored = isFromOtherTab ? "Updated from your other tab" : back;
   lastText = step ? `Last: ${step.name}` : restored;
-  const isKept = count > 0 && isSaved;
+  const isKept = count > 0 && savedEdits.isSaved();
   const isFirstSave = Boolean(step) && isKept && savedTimer === undefined;
   if (isFirstSave) savedTimer = setTimeout(endSavedNote, SAVED_NOTE_TIME);
   if (savedTimer && !isKept) endSavedNote();
@@ -511,14 +476,29 @@ const restartUpdateTimer = (delay = 150) => {
     updateDownload();
   }, delay);
 };
-const updateSoon = ({ isUndo } = {}) => {
+
+// Everything beside the email that shows something of it, so a change can't miss a part.
+// - from: "name", "colors" or "panel" when the change was made there. That one shows it
+//   already, and drawing it again would disturb who is typing.
+// - target: what to select in the panel, or undefined to keep what is.
+const refreshAll = ({ from, target, isUndo = false } = {}) => {
+  stage.style.setProperty("--template-bg", email.getBackground());
+  // The note below the name counts its places, which every change can add to.
+  if (from === "name") companyName.sync();
+  else companyName.refresh();
+  if (from !== "colors") customizer.refresh();
+  if (isUndo) elementPanel.showUndone(target);
+  else if (from !== "panel") elementPanel.refresh(target);
+  syncChangeSummary();
+  brandOffer.sync({ isUndo });
+};
+
+const showChange = (how) => {
   // The release after a right click can go missing, and an edit means it is over.
   isHeld = false;
   isFromOtherTab = false;
-  saveEdits();
-  syncChangeSummary();
-  companyName.sync();
-  brandOffer.sync({ isUndo });
+  savedEdits.save();
+  refreshAll(how);
   restartUpdateTimer();
 };
 
@@ -533,19 +513,18 @@ const resumeUpdate = () => {
   if (updateTimer !== null) restartUpdateTimer();
 };
 
-const recordChange = (change) => {
+const recordChange = (change, how) => {
   email.record(change);
-  updateSoon();
+  showChange(how);
 };
 
 const pictureCheck = createPictureCheck({
   getLinks: email.listPictures,
   onSize: (src, size) => {
     if (!email.setPictureSize(src, size)) return;
-    // Nobody changed anything here, so this must not replace what another tab saved.
-    if (isOwnSave && readSaved() === savedText) saveEdits();
+    savedEdits.saveDetails();
     // The next email can have a logo once it has loaded.
-    brandOffer?.sync();
+    brandOffer.sync();
     restartUpdateTimer(0);
   },
   onResult: () => elementPanel.showPictureResult(),
@@ -558,13 +537,21 @@ const getLogoPicture = (link) => {
   return pictureCheck.isUsable(link) ? null : undefined;
 };
 
-const elementPanel = initElementPanel({
+const emailView = createEmailView({
+  frame,
   email,
-  onChange: recordChange,
-  onSelect: () => {
+  onPress: () => {
     closeDropdowns();
     brandOffer.clearNote();
   },
+  onOpen: (ref, how) => elementPanel.open(ref, how),
+  onEscape: () => elementPanel.deselect(),
+});
+
+const elementPanel = initElementPanel({
+  email,
+  view: emailView,
+  onChange: (change) => recordChange(change, { from: "panel" }),
   onOpenName: () => {
     elementPanel.deselect();
     companyName.focus();
@@ -575,36 +562,19 @@ const elementPanel = initElementPanel({
   getLogoPicture,
 });
 
-const syncBackground = () =>
-  stage.style.setProperty("--template-bg", email.getBackground());
-
-// Shows the current name and colors after something else than their fields changed them.
-const refreshBrand = () => {
-  companyName.refresh();
-  customizer.refresh();
-  syncBackground();
-};
-
-// Another tab can have the same template open, and each save has the whole email. So this
-// one takes over what the other one saved, or its next save would delete that. The steps
-// to undo go, because they would too.
-const takeNewerEdits = (html, { isOtherTab = false } = {}) => {
-  // Edits that could not be saved are only here.
-  if (!isSaved || readSaved() === savedText) return;
-  loadEmail(html);
+// Another tab can have the same template open.
+const takeNewerEdits = ({ isOtherTab = false } = {}) => {
+  if (!savedEdits.takeNewer()) return;
   isFromOtherTab = isOtherTab;
   const focused = document.activeElement;
   const { selectionStart, selectionEnd } = focused;
-  refreshBrand();
-  elementPanel.refresh();
+  refreshAll();
   // The fields were drawn again, and people go on typing where they were.
   const field = !focused.isConnected && document.getElementById(focused.id);
   if (field) {
     field.focus({ preventScroll: true });
     if (typeof selectionStart === "number") field.setSelectionRange(selectionStart, selectionEnd);
   }
-  syncChangeSummary();
-  brandOffer.sync();
   restartUpdateTimer();
 };
 
@@ -612,9 +582,7 @@ const undo = () => {
   const step = email.undo();
   if (!step) return;
   const focused = document.activeElement;
-  refreshBrand();
-  elementPanel.showUndone(step.target);
-  updateSoon({ isUndo: true });
+  showChange({ target: step.target, isUndo: true });
 
   // The fields were drawn again, and the button hides after the last step. Pressing
   // Enter once more must not start a download, so the focus goes beside it.
@@ -645,9 +613,7 @@ document.addEventListener("keydown", undoByKey);
 
 resetButton.addEventListener("click", () => {
   email.reset();
-  refreshBrand();
-  elementPanel.refresh(null);
-  recordChange({ name: "reset all" });
+  recordChange({ name: "reset all" }, { target: null });
   undoButton.focus();
 });
 
@@ -707,28 +673,19 @@ const init = async () => {
     else downloadLink.href = template.file;
     return;
   }
-  loadEmail(html);
-  syncBackground();
-  syncChangeSummary();
-  updateDownload();
-  elementPanel.refresh(null);
+  savedEdits.open(html);
   renderFrame();
-  pictureCheck.update();
+  updateDownload();
 
   companyName = initCompanyName({
     email,
-    onChange: (change) => {
-      elementPanel.refresh();
-      recordChange(change);
-    },
+    onChange: (change) => recordChange(change, { from: "name" }),
   });
   customizer = initCustomizer({
     colors: email.colors,
     onInput: (color, value, change) => {
       email.setColor(color, value);
-      elementPanel.refresh();
-      syncBackground();
-      recordChange(change);
+      recordChange(change, { from: "colors" });
     },
   });
   brandOffer = initBrandOffer({
@@ -744,18 +701,18 @@ const init = async () => {
         if (logoSize) email.setPictureSize(logo, logoSize);
         email.setLogo(logo);
       }
-      refreshBrand();
-      elementPanel.refresh();
       recordChange({ name: "your brand" });
     },
   });
+  refreshAll({ target: null });
+  pictureCheck.update();
 
-  window.addEventListener("storage", ({ key }) => {
-    if (key === saveKey) takeNewerEdits(html, { isOtherTab: true });
+  window.addEventListener("storage", (event) => {
+    if (savedEdits.isAbout(event)) takeNewerEdits({ isOtherTab: true });
   });
   // The browser's Back button can show this page as it was before later edits.
   window.addEventListener("pageshow", ({ persisted }) => {
-    if (persisted) takeNewerEdits(html);
+    if (persisted) takeNewerEdits();
   });
 };
 

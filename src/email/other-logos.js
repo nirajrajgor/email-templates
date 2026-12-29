@@ -5,7 +5,7 @@
 // other brands, such as those that a shop sells, so those stay out of this.
 
 import { isDarkColor, parseColor } from "./color.js";
-import { decodeEntities, getAttribute, getBackground, parseEmail, sourceTag } from "./email-edits.js";
+import { decodeEntities, getAttribute, getBackground, sourceTag } from "./email-edits.js";
 import { findSection, parseKey } from "./email-sections.js";
 import { isSampleLogo } from "./new-logo.js";
 
@@ -29,13 +29,12 @@ const findBackground = (doc, node) => {
 };
 
 // The logos of the company in the order of the email. doc is the email without edits, and
-// html the one with them and with ids.
+// shown the one with them and with ids.
 // - logos: each with its ref, the picture that it shows (src), the link that people gave
 //   it, if any, the color behind it, and whether that is dark.
 // - brandCount: how many sample logos stand for other brands.
-export const findLogos = ({ doc, containers, html, edits }) => {
+export const findLogos = ({ doc, containers, shown, edits }) => {
   const ids = findCompanyLogos(doc, containers);
-  const shown = parseEmail(html);
   const images = shown.nodes.filter(({ tag }) => tag === "img");
   const logos = images.flatMap((node) => {
     const tag = sourceTag(shown, node);
