@@ -180,6 +180,10 @@ const toHex = (value) => {
   return color && color.a > 0 ? rgbToHex(color) : null;
 };
 
+// Such as C:\logo.png, which Windows copies with quotes around it.
+export const isLocalFile = (link) =>
+  /^[\s"']*(?:[a-z]:[\\/]|file:|~\/|\/(?:Users|home)\/)/i.test(link);
+
 // Outlook leaves these pictures out.
 export const isSvgLink = (link) => /^[^?#]*\.svgz?\s*(?:[?#]|$)|^\s*data:image\/svg/i.test(link);
 

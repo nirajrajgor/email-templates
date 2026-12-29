@@ -5,7 +5,7 @@ import { load } from "cheerio";
 import sharp from "sharp";
 
 import { createEditedEmail } from "../edited-email.js";
-import { isSvgLink } from "../email-edits.js";
+import { isLocalFile, isSvgLink } from "../email-edits.js";
 import { SAMPLE_LOGO_RATIO } from "../logo-fit.js";
 import { previewTemplates } from "../preview-templates.js";
 import { templates } from "./templates.js";
@@ -133,6 +133,15 @@ test("the size goes with the link, in an undo, a reset, a duplicate and a visit 
   assert.equal(email.getHtml(), fitted);
   email.undo();
   assert.equal(email.getHtml(), original);
+});
+
+test("a file on a computer is told by its path", () => {
+  ["C:\\logos\\a.png", '"C:\\a.png"', "file:///a.png", "/Users/me/a.png", "~/a.png"].forEach(
+    (link) => assert.ok(isLocalFile(link), link),
+  );
+  ["https://a.co/Users/a.png", "cid:logo", "{{ logo }}", "data:image/png;base64,x"].forEach(
+    (link) => assert.ok(!isLocalFile(link), link),
+  );
 });
 
 test("an SVG is told by its link", () => {

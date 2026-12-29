@@ -459,16 +459,19 @@ const syncChangeSummary = () => {
 // Redraw once after a burst of picker or keyboard input.
 let updateTimer = null;
 let isHeld = false;
-const restartUpdateTimer = () => {
+// How long the redraw waits for the size of a new picture.
+const PICTURE_DELAY = 500;
+const restartUpdateTimer = (delay = 150) => {
   clearTimeout(updateTimer);
   updateTimer = setTimeout(() => {
     // The size of a picture can start this during a click.
     if (isHeld) return;
+    // A new logo would show in the size of the old one first, and then jump.
+    if (pictureCheck.update()) return restartUpdateTimer(PICTURE_DELAY);
     updateTimer = null;
     renderFrame();
     updateDownload();
-    pictureCheck.update();
-  }, 150);
+  }, delay);
 };
 const updateSoon = () => {
   // The release after a right click can go missing, and an edit means it is over.
@@ -500,7 +503,7 @@ const pictureCheck = createPictureCheck({
   onSize: (src, size) => {
     if (!email.setPictureSize(src, size)) return;
     saveEdits();
-    restartUpdateTimer();
+    restartUpdateTimer(0);
   },
   onFailure: () => elementPanel.showNewWarnings(),
 });

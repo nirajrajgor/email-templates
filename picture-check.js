@@ -47,15 +47,17 @@ export const createPictureCheck = ({ getLinks, onSize, onFailure }) => {
   return {
     hasFailed: (src) => failed.has(src),
     isLoading: () => getLinks().some((src) => loading.has(src)),
-    // Call this when the links may have changed.
+    // Call this when the links may have changed. Returns whether there are new ones.
     update: () => {
       const links = getLinks();
       failed.forEach((src) => {
         if (!links.includes(src)) failed.delete(src);
       });
-      links
-        .filter((src) => canLoad(src) && ![loading, loaded, failed].some((known) => known.has(src)))
-        .forEach((src) => loading.set(src, check(src)));
+      const added = links.filter(
+        (src) => canLoad(src) && ![loading, loaded, failed].some((known) => known.has(src)),
+      );
+      added.forEach((src) => loading.set(src, check(src)));
+      return added.length > 0;
     },
     settle: () =>
       Promise.race([

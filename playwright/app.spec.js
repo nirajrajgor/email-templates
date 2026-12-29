@@ -2404,6 +2404,28 @@ test("a new logo fits, in the email, the download and on the next visit", async 
   await expect(logo).toHaveCSS("width", "97px");
 });
 
+test("a new logo never shows in the size of the old one", async ({ page, context }) => {
+  await context.route("https://logo.example/**", fulfillLogo);
+  await page.goto("preview.html?template=abandoned-cart");
+  const logo = page.frameLocator("#template-frame").locator("img").first();
+  await logo.click();
+  // The file turns the outline of this picture off.
+  await expect(logo).toHaveCSS("outline-style", "solid");
+  await page.evaluate(() => {
+    window.widths = [];
+    const watch = () => {
+      const image = document.getElementById("template-frame").contentDocument.images[0];
+      if (image?.src.includes("logo.example") && image.complete) window.widths.push(image.width);
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  await page.getByLabel("Image link", { exact: true }).fill("https://logo.example/long.png");
+  await expect(logo).toHaveCSS("width", "208px");
+  await page.waitForTimeout(700);
+  expect([...new Set(await page.evaluate(() => window.widths))]).toEqual([208]);
+});
+
 test("a download and a copy wait for the size of a new logo", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await context.route("https://logo.example/**", async (route) => {
@@ -2444,6 +2466,9 @@ test("a picture that does not load, or that Outlook leaves out, gets a warning",
   await link.fill("https://logo.example/logo.svg");
   await expect(warning).toHaveText("Some versions of Outlook don't show SVG pictures. Use a PNG.");
   await expect(logo).toHaveCSS("width", "97px");
+
+  await link.fill("C:\\logos\\logo.png");
+  await expect(warning).toContainText("This file is on your computer");
 
   // An email tool fills these in, so there is nothing to load.
   await link.fill("https://logo.example/{{ missing }}.png");

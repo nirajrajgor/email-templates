@@ -3,7 +3,7 @@
 // section is the row.
 
 import { createColorInput, createFieldHead } from "./customizer.js";
-import { getMissingScheme, isLinkProperty, isSvgLink } from "./email-edits.js";
+import { getMissingScheme, isLinkProperty, isLocalFile, isSvgLink } from "./email-edits.js";
 import { isListBlock, isRow, parseKey } from "./email-sections.js";
 import { listMarks } from "./rich-text.js";
 import { createTextBox } from "./text-box.js";
@@ -20,8 +20,9 @@ const HIGHLIGHT_CSS = `
   [data-edit-empty] { outline: 1px dashed #98a2b3; outline-offset: 2px; }
   [data-edit-empty]::after { content: "Empty text"; font: 500 13px/1.4 Arial, sans-serif; opacity: 0.7; }
   [data-edit-section] { outline: 1px dashed #2563eb; outline-offset: -1px; scroll-margin: 16px; }
-  [data-edit-hover] { outline: 1px solid #2563eb; outline-offset: 2px; }
-  [data-edit-selected] { outline: 2px solid #2563eb; outline-offset: 2px; scroll-margin: 16px; }
+  /* Some pictures have a style that turns the outline off. */
+  [data-edit-hover] { outline: 1px solid #2563eb !important; outline-offset: 2px; }
+  [data-edit-selected] { outline: 2px solid #2563eb !important; outline-offset: 2px; scroll-margin: 16px; }
   [data-edit-id]:focus-visible { outline: ${RING_LINE}px solid #2563eb !important; outline-offset: ${RING_GAP}px !important; box-shadow: 0 0 0 ${RING_GAP}px #fff !important; scroll-margin: 16px; }
   [data-edit-inset]:focus-visible { outline-offset: -${RING_LINE}px !important; box-shadow: inset 0 0 0 ${RING_WIDTH}px #fff !important; }
 `;
@@ -151,6 +152,9 @@ export const initElementPanel = ({
     const isLink = isLinkProperty(property) || property === "src";
     const link = isLink ? email.getEdit(key) : undefined;
     if (link?.trim() === "") return "This link is empty.";
+    if (link && property === "src" && isLocalFile(link)) {
+      return "This file is on your computer, so nobody else can see it. Use a web address.";
+    }
     const scheme = link && getMissingScheme(link);
     if (scheme) return `Add ${scheme} so this link works.`;
     if (link && property === "src") {
