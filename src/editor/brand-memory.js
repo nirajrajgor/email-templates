@@ -69,10 +69,9 @@ export const createBrandMemory = ({ id, getParts, getStorage = () => localStorag
     // What of the brand this email can take over, or null. Someone who has set a
     // part of it here has made their choice.
     findOffer: () => {
-      const { brands, declined } = read();
-      const brand = brands.at(-1);
+      const brand = read().brands.at(-1);
       const parts = getParts();
-      if (!brand || declined[id] === toKey(brand)) return null;
+      if (!brand) return null;
       if (PARTS.some((key) => isSet(parts[key]))) return null;
       const keys = PARTS.filter(
         (key) => parts[key] && brand[key] && parts[key].to !== brand[key],
@@ -80,14 +79,16 @@ export const createBrandMemory = ({ id, getParts, getStorage = () => localStorag
       return keys.length ? Object.fromEntries(keys.map((key) => [key, brand[key]])) : null;
     },
 
-    // Another brand is offered here again.
+    // Whether the offer was turned down here. Another brand is a new offer.
+    isDeclined: () => {
+      const { brands, declined } = read();
+      const brand = brands.at(-1);
+      return Boolean(brand) && declined[id] === toKey(brand);
+    },
     decline: () => {
       const state = read();
       const brand = state.brands.at(-1);
       if (brand) write({ ...state, declined: { ...state.declined, [id]: toKey(brand) } });
     },
-    // The name of the brand, which this email may have no place for.
-    getName: () => read().brands.at(-1)?.name,
-    forget: () => write({ brands: [], declined: {} }),
   };
 };
