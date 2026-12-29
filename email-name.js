@@ -9,11 +9,10 @@ import {
   getAttribute,
   listTexts,
   parseEmail,
-  readText,
   sourceTag,
   splice,
 } from "./email-edits.js";
-import { mapText, toRuns } from "./rich-text.js";
+import { mapText, replaceRuns, sliceRuns, toRuns, toText } from "./rich-text.js";
 
 // A hyphen stays as it is. Escaping it is an error in a pattern with the "u" flag.
 const escapeRe = (text) => text.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
@@ -39,9 +38,6 @@ const nameRe = (name, flags = "gu") => {
   );
 };
 
-export const hasName = (text, name) =>
-  [...text.matchAll(nameRe(name))].some(([, address]) => !address);
-
 const replaceName = (text, name, getValue, flags) =>
   text.replace(nameRe(name, flags), (match, address) => (address ? match : getValue(match)));
 
@@ -64,24 +60,33 @@ const isMarkedLine = (line) => line.search(MARKS_RE) >= 0;
 
 export const isMarked = (text) => toRuns(text).some(([characters]) => isMarkedLine(characters));
 
-export const markName = (text, name) =>
-  mapText(text, (characters) =>
-    replaceName(characters.replace(MARKS_RE, ""), name, (match) =>
-      match.replace(/\s+/g, " ") === name.replace(/\s+/g, " ") ? NAME_MARK : CAPITALS_MARK,
-    ),
-  );
+// It looks at the whole text, because a part of an address can be bold or a link. A name
+// that is only partly bold or a link stays.
+export const markName = (text, name) => {
+  const unmarked = mapText(text, (characters) => characters.replace(MARKS_RE, ""));
+  const clean = name.replace(/\s+/g, " ");
+  const runs = [...toText(unmarked).matchAll(nameRe(name))]
+    .filter(([, address]) => !address)
+    .reduceRight((changed, { 0: match, index }) => {
+      const end = index + match.length;
+      const [[, ...marks], ...others] = sliceRuns(changed, index, end);
+      if (others.length) return changed;
+      const mark = match.replace(/\s+/g, " ") === clean ? NAME_MARK : CAPITALS_MARK;
+      return replaceRuns(changed, index, end, mark, marks);
+    }, toRuns(unmarked));
+  return typeof text === "string" ? toText(runs) : runs;
+};
 
 export const fillName = (text, name) =>
   mapText(text, (characters) =>
     characters.replace(MARKS_RE, (mark) => (mark === NAME_MARK ? name : name.toUpperCase())),
   );
 
-// In how many places a text has the name. Each line, link and bold part is one. A name
-// that goes across two of them is not found, and stays.
+// In how many places a text has the name. Each line, link and bold part is one.
 export const countName = (text, name) =>
-  toRuns(text)
+  toRuns(isMarked(text) ? text : markName(text, name))
     .flatMap(([characters]) => characters.split("\n"))
-    .filter((line) => isMarkedLine(line) || hasName(line, name)).length;
+    .filter(isMarkedLine).length;
 
 // The message in a link such as https://wa.me/?text=I%20like%20Acme.
 const renameLink = (link, { from, to }) => {
@@ -155,19 +160,19 @@ export const findOldNames = (html, { from }) => {
     new RegExp(`^\\s*${old}\\s*$`, "i").test(html.slice(end, outerEnd).replace(/<[^>]*>/g, ""));
 
   const found = new Set();
+  const values = listTexts(doc).map(({ value }) => toText(value));
+  if (values.some((value) => codeRe.test(value))) found.add("code");
   doc.nodes.forEach((node) => {
     const read = (name) =>
       decodeEntities(getAttribute(sourceTag(doc, node), name) ?? "");
     if (node.tag === "img" ? logoRe.test(read("src")) : node.texts.length && isDrawn(node)) {
       found.add("logo");
     }
-    const values = node.texts.map((range) => readText(doc, range));
-    if (values.some((value) => codeRe.test(value))) found.add("code");
     if (node.tag === "a") values.push(read("href"));
-    values
-      .flatMap((value) => value.match(new RegExp(ADDRESS, "giu")) ?? [])
-      .filter((address) => oldRe.test(address))
-      .forEach((address) => found.add(/^[^/]*@/.test(address) ? "email" : "web"));
   });
+  values
+    .flatMap((value) => value.match(new RegExp(ADDRESS, "giu")) ?? [])
+    .filter((address) => oldRe.test(address))
+    .forEach((address) => found.add(/^[^/]*@/.test(address) ? "email" : "web"));
   return found;
 };

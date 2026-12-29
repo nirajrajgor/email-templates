@@ -3,9 +3,11 @@ import test from "node:test";
 
 import { createEditedEmail } from "../edited-email.js";
 import { parseEmail, readText } from "../email-edits.js";
-import { findOldNames, hasName, renameHtml, renameText } from "../email-name.js";
+import { countName, findOldNames, renameHtml, renameText } from "../email-name.js";
 import { previewTemplates } from "../preview-templates.js";
 import { templates } from "./templates.js";
+
+const hasName = (text, name) => countName(text, name) > 0;
 
 const open = (id) => {
   const html = templates.get(`${id}.html`);
@@ -89,6 +91,32 @@ test("a name that is a web address is changed, but not inside a longer address",
   assert.equal(rename("acme.com\u2014news acme.com\u00AE acme.com?"), "Blue Sky\u2014news Blue Sky\u00AE Blue Sky?");
 });
 
+test("a name in an address stays too when only a part of the address is bold or a link", () => {
+  const { html, email, fieldOf } = open("year-in-review");
+  const { field } = fieldOf("Your highlights");
+  const places = email.countNamePlaces();
+  const rename = (from, runs) => {
+    email.load(html);
+    email.setName(from);
+    email.setEdit(field, runs);
+    const count = email.countNamePlaces() - places;
+    email.setName("Blue Sky");
+    return [count, email.getEdit(field.key)];
+  };
+  const addresses = [
+    ["acme.com", [["https://"], ["acme.com", "bold"], ["/billing"]]],
+    ["acme.com", [["https://"], ["acme.com", "link1"]]],
+    ["Acme", [["https://a.co/"], ["Acme", "bold"], ["/start"]]],
+    ["Acme", [["help@"], ["Acme", "bold"], [".com"]]],
+    ["Acme", [["Acme", "bold"], ["ology"]]],
+  ];
+  addresses.forEach(([from, runs]) => assert.deepEqual(rename(from, runs), [0, runs]));
+  assert.deepEqual(rename("Acme", [["By "], ["Acme", "bold"], [", at https://a.co/"], ["Acme", "bold"]]), [
+    1,
+    [["By "], ["Blue Sky", "bold"], [", at https://a.co/"], ["Acme", "bold"]],
+  ]);
+});
+
 test("a new name changes every text of every template, and nothing else", () => {
   const withoutField = [];
   Object.keys(previewTemplates).forEach((id) => {
@@ -167,6 +195,7 @@ test("the logo and the addresses that keep the old name are found", () => {
   assert.deepEqual(read("Go to portal.example.com/Acme/start"), ["web"]);
   assert.deepEqual(read("Follow https://social.example/@acme"), ["web"]);
   assert.deepEqual(read("Ask Acme-support@example.com"), ["email"]);
+  assert.deepEqual(read("Go to https://a.co/<b>Acme</b>/start"), ["web"]);
   assert.deepEqual(read("Go to example.com, Acme fans."), []);
   assert.deepEqual([...findOldNames('<body><img src="https://a.co/lumen.png"></body>', name)], []);
 });
