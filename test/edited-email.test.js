@@ -180,6 +180,19 @@ test("a save from the first version still opens", () => {
   );
 });
 
+test("a saved edit to nothing leaves out only itself", () => {
+  const { email, ref } = setUp();
+  email.setEdit(email.describe(ref).fields[0], [["Good morning"]]);
+  const saved = email.getSaved();
+  const html = email.getHtml();
+  // Fixing the color of a bold text once saved this.
+  saved.edits.push(["null:color", "#1f1f1f"]);
+  const next = setUp().email;
+  next.load(saved.html, saved);
+  assert.equal(next.getHtml(), html);
+  assert.ok(!JSON.stringify(next.getSaved()).includes("null:"));
+});
+
 test("a new duplicate never gets the edits of one that was undone", () => {
   const { email, setText, change } = setUp();
   const first = change("duplicate");
