@@ -91,6 +91,12 @@ export const previewTemplates = {
     brand: "#d4a574",
     themedExtra: ["#8b7355", "#a8998a", "#5c4b37", "#e8e3dd"],
   },
+  "login-code": {
+    title: "Login Code (OTP) Emailer",
+    background: "#eaeff7",
+    brand: "#1d4ed8",
+    themedExtra: ["#eaeff7"],
+  },
   "supabase-confirm-signup": supabaseTemplate("Confirm Signup"),
   "supabase-change-email": supabaseTemplate("Change Email Address"),
   "supabase-email-otp": supabaseTemplate("Email OTP"),

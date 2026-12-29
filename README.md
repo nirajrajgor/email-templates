@@ -85,6 +85,7 @@ The next template you open offers the company name and brand color that you set 
 - [Event Ticket](https://nirajrajgor.github.io/email-templates/preview.html?template=event-ticket)
 - [Loyalty Points Update](https://nirajrajgor.github.io/email-templates/preview.html?template=loyalty-points-update)
 - [Year in Review](https://nirajrajgor.github.io/email-templates/preview.html?template=year-in-review)
+- [Login Code (OTP)](https://nirajrajgor.github.io/email-templates/preview.html?template=login-code)
 
 ## Integration Collections
 

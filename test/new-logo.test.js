@@ -88,7 +88,7 @@ test("a new logo gets the same area in every template", () => {
       assert.ok(Number(long.width) > Number(square.width), id);
     });
   }
-  assert.equal(count, 41);
+  assert.equal(count, 42);
 });
 
 test("a picture that is not a logo, or is not known, keeps the size in the file", () => {
