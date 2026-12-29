@@ -27,3 +27,6 @@ scripts/send-template.js
 *.sw?
 
 .cursorrules
+
+# Local Apple Mail test setup
+/.mail-test/
