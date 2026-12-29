@@ -1152,7 +1152,7 @@ body {
 
 /* The keyboard of a phone leaves little room, and someone who types needs it all. */
 @media (max-width: 60rem) and (pointer: coarse) {
-  .rail-body:has(.text-box:focus-within) .section-controls {
+  .rail-body:is(:has(.text-box:focus-within), .is-leaving-text) .section-controls {
     display: none;
   }
 }

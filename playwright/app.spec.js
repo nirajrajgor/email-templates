@@ -2958,7 +2958,7 @@ test("a click far down a long text shows the caret in the box", async ({ page })
 });
 
 test.describe("on a touch screen", () => {
-  test.use({ hasTouch: true, viewport: { width: 390, height: 664 } });
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 664 } });
 
   test("a tap opens the text without the keyboard", async ({ page }) => {
     await openEditor(page, "weekly-report");
@@ -2969,6 +2969,59 @@ test.describe("on a touch screen", () => {
     const box = page.getByLabel("Text", { exact: true });
     await expect(box).toHaveText("Top pages");
     await expect(box).not.toBeFocused();
+  });
+
+  test("one tap goes back to the editor after typing, and leaves no outline", async ({ page }) => {
+    // Tall enough for the panel to grow when the section buttons come back.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openEditor(page, "weekly-report");
+    const heading = page.frameLocator("#template-frame").locator("h1");
+    const back = page.getByRole("button", { name: "Editor", exact: true });
+    const outlined = page
+      .frameLocator("#template-frame")
+      .locator("[data-edit-hover], [data-edit-selected], [data-edit-section]");
+    await heading.tap();
+    await expect(heading).toHaveAttribute("data-edit-selected");
+    // A finger that is gone hovers over nothing.
+    await expect(heading).not.toHaveAttribute("data-edit-hover");
+    await back.tap();
+    await expect(back).toBeHidden();
+    await expect(outlined).toHaveCount(0);
+
+    await heading.tap();
+    const box = page.getByLabel("Text", { exact: true });
+    await box.tap();
+    await box.fill("A good week");
+    await expect(page.locator("#section-controls")).toBeHidden();
+    await back.tap();
+    await expect(back).toBeHidden();
+    await expect(outlined).toHaveCount(0);
+
+    // Anything else in the panel takes the first tap too.
+    await heading.tap();
+    await box.tap();
+    await page.keyboard.type("!");
+    await page.getByRole("button", { name: "Reset text", exact: true }).tap();
+    await expect(box).not.toHaveText(/A good week/);
+    await expect(page.locator("#section-controls")).toBeVisible();
+  });
+
+  test("the section buttons come back when a press ends over the email", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openEditor(page, "weekly-report");
+    // A mouse on a touch screen puts the caret in the text right away.
+    await page.frameLocator("#template-frame").locator("h1").click();
+    await expect(page.getByLabel("Text", { exact: true })).toBeFocused();
+    await expect(page.locator("#section-controls")).toBeHidden();
+    await page.locator("#panel-title").hover();
+    await page.mouse.down();
+    await page.mouse.move(195, 200, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.locator("#section-controls")).toBeVisible();
+
+    await page.frameLocator("#template-frame").locator("h1").click();
+    await page.getByRole("button", { name: "Editor", exact: true }).click();
+    await expect(page.locator("#panel-title")).toHaveText("Editor");
   });
 });
 

@@ -2,6 +2,7 @@
 // it. In a list, the section is the row. What happens in the email itself is in
 // email-view.js.
 
+import { afterPress } from "./after-press.js";
 import { createColorInput, createFieldHead } from "./customizer.js";
 import { getMissingScheme, isLinkProperty, isLocalFile, isSvgLink } from "../email/email-edits.js";
 import { isListBlock, isRow, parseKey } from "../email/email-sections.js";
@@ -270,6 +271,14 @@ export const initElementPanel = ({
   };
   brandColors.addEventListener("focusout", ({ relatedTarget }) => {
     if (!brandColors.contains(relatedTarget)) setTimeout(syncFields);
+  });
+
+  // On a phone the section buttons are hidden while someone types, and come back when they
+  // press something else. Everything above moves up then, so that has to wait.
+  fieldList.addEventListener("focusout", ({ target: left }) => {
+    if (!left.closest(".text-box")) return;
+    scroller.classList.add("is-leaving-text");
+    afterPress(() => scroller.classList.remove("is-leaving-text"));
   });
 
   // On a phone a warning can be below the part of the panel that shows.

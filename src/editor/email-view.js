@@ -82,6 +82,8 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
     outlined = { section, selected };
     mark("data-edit-section", section);
     mark("data-edit-selected", selected);
+    // An element that was pointed at can still have its outline.
+    if (selected === null && section === null) mark("data-edit-hover", null);
   };
 
   const scrollTo = (ref, block = "nearest") => find(ref)?.scrollIntoView({ block });
@@ -172,8 +174,9 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
       hasRing = event.target.matches(":focus-visible");
       event.target.toggleAttribute("data-edit-inset", isRingClipped(event.target));
     });
-    doc.addEventListener("mouseover", (event) =>
-      mark("data-edit-hover", findHovered(event.target)),
+    // A finger does not hover, and nothing would take the outline away again.
+    doc.addEventListener("pointerover", ({ target, pointerType }) =>
+      mark("data-edit-hover", pointerType === "touch" ? null : findHovered(target)),
     );
     doc.addEventListener("mouseleave", () => mark("data-edit-hover", null));
   };
