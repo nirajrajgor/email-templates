@@ -2128,6 +2128,40 @@ test("a card says Continue editing while its template has saved edits", async ({
   await expect(page).toHaveURL(/preview\.html\?template=supabase-reauthentication$/);
 });
 
+test("the Templates link goes back to the page that the template was opened from", async ({
+  page,
+}) => {
+  const back = page.locator("#back-link");
+  await page.goto("ecommerce-email-templates.html");
+  await page.getByRole("link", { name: "Browse Abandonment", exact: true }).click();
+  await expect(back).toHaveAccessibleName("Back to Ecommerce templates");
+  await page.reload();
+  await back.click();
+  await expect(page).toHaveURL(/ecommerce-email-templates\.html$/);
+
+  // The search on another page also counts as that page.
+  await page.goto("index.html");
+  await page.getByRole("combobox", { name: "Search templates" }).fill("magic link");
+  await page.getByRole("option", { name: /Supabase/ }).first().click();
+  await expect(back).toHaveAccessibleName("Back to templates");
+  await back.click();
+  await expect(page).toHaveURL(/index\.html$/);
+});
+
+test("a template opened from a shared link goes back to its own collection or home", async ({
+  page,
+}) => {
+  const back = page.locator("#back-link");
+  await page.goto("preview.html?template=browse-abandonment");
+  await expect(back).toHaveAttribute("href", "./index.html");
+  await page.goto("preview.html?template=supabase-magic-link");
+  await expect(back).toHaveAttribute("href", "./supabase.html");
+  await page.goto("preview.html?template=browse-abandonment", {
+    referer: "https://www.google.com/",
+  });
+  await expect(back).toHaveAttribute("href", "./index.html");
+});
+
 test("the Better Auth collection opens a working template preview", async ({
   page,
 }) => {

@@ -1,3 +1,4 @@
+import { findBackPage } from "./back-page.js";
 import { initBrandOffer } from "./brand-offer.js";
 import { initCompanyName } from "./company-name.js";
 import { initCustomizer } from "./customizer.js";
@@ -126,9 +127,15 @@ document.title = `${template.title} | Email Template Preview`;
 titleNode.textContent = template.title.replace(/ Emailer$/, "");
 stage.style.setProperty("--template-bg", email.getBackground());
 downloadLink.download = template.file.split("/").pop();
+const backPage = findBackPage(document.referrer, window.location.href) ?? {
+  page: template.back ?? "index.html",
+  label: template.integration,
+};
+backLink.href = `./${backPage.page}`;
+if (backPage.label) {
+  backLink.setAttribute("aria-label", `Back to ${backPage.label} templates`);
+}
 if (template.integration) {
-  backLink.href = template.back;
-  backLink.setAttribute("aria-label", `Back to ${template.integration} templates`);
   copyHtmlMenuItem.querySelector("span").textContent =
     `Copy ${template.integration} HTML`;
 }
