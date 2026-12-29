@@ -5,7 +5,7 @@ const supabaseTemplate = (title) => ({
   title: `Supabase ${title}`,
   background: "#f3f4f6",
   brand: "#4f46e5",
-  back: "./supabase.html",
+  back: "supabase.html",
   integration: "Supabase",
 });
 
@@ -15,7 +15,7 @@ const betterAuthTemplate = (title) => ({
   background: "#ffffff",
   brand: "#18181b",
   themedExtra: ["#18181b"],
-  back: "./better-auth.html",
+  back: "better-auth.html",
   integration: "Better Auth",
 });
 
