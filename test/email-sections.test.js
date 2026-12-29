@@ -570,6 +570,10 @@ test("a duplicate with a button and its link as text is compared with itself", (
   });
 });
 
+// The unfinished links of an email with these edits and this layout.
+const findUnfinished = (html, edits, layout, after) =>
+  findUnfinishedLinks(parseEmail(buildEmail(html, edits, layout, { withIds: true })), after);
+
 test("unfinished links are listed in the order of the email, from the given element", () => {
   const html = `<body><table>${["#", "https://a.co", " ", "{{ .URL }}", "a.co", "https://"]
     .map((href, index) => `<tr><td><a href="${href}">Link ${index}</a></td></tr>`)
@@ -578,7 +582,7 @@ test("unfinished links are listed in the order of the email, from the given elem
   const refs = parseEmail(html).nodes.filter(({ tag }) => tag === "a").map(({ id }) => String(id));
   const [hash, full, blank, , bare, start] = refs;
   const find = (edits, layout, after) =>
-    findUnfinishedLinks(html, new Map(edits), layout ?? ORIGINAL, after).map((key) =>
+    findUnfinished(html, new Map(edits), layout ?? ORIGINAL, after).map((key) =>
       key.replace(":href", ""),
     );
 
@@ -606,7 +610,7 @@ test("unfinished links are listed in the order of the email, from the given elem
 
 test("every unfinished link in the templates can be edited", () => {
   for (const { file, html, doc, containers } of emails) {
-    const keys = findUnfinishedLinks(html, NO_EDITS, ORIGINAL);
+    const keys = findUnfinished(html, NO_EDITS, ORIGINAL);
     assert.equal(keys.length, (html.match(/<a\b[^>]*\shref="#"/g) ?? []).length, file);
     for (const key of keys) {
       const { fields } = describeRef(doc, containers, parseKey(key).ref, NO_EDITS);

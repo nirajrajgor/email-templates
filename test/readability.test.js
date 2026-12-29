@@ -235,7 +235,7 @@ test("no template starts with a text that is hard to read", () => {
   templates.forEach((html, file) => {
     // Compared with nothing, every text counts. Logos can't be without their file.
     const { found } = checkReadability({
-      html: applyEdits(html.replaceAll("<img", "<hr"), new Map(), { withIds: true }),
+      doc: parseEmail(applyEdits(html.replaceAll("<img", "<hr"), new Map(), { withIds: true })),
       fileDoc: parseEmail("<body></body>"),
       getPicture: () => undefined,
     });

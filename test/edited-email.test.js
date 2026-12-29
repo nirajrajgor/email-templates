@@ -241,3 +241,42 @@ test("changes to the rows of a removed list are not counted, until an undo", () 
   assert.equal(email.countChanges(), 0);
   assert.equal(email.getHtml(), report);
 });
+
+test("what an email says after any change is what a newly opened one says", () => {
+  const { email, ref, setText, setColor, change } = setUp();
+  const logo = "https://logo.example/long.png";
+  const ask = (other) => [
+    other.getHtml(),
+    other.getHtml({ withIds: true }),
+    other.findLogos(),
+    other.findUnfinishedLinks(),
+    other.checkReadability(() => null),
+    [...other.findOldNames()],
+  ];
+  const reopen = () => {
+    const other = createEditedEmail(previewTemplates["back-in-stock"]);
+    other.load(html, JSON.parse(JSON.stringify(email.getSaved())));
+    return other;
+  };
+  // Each one is asked before the next change, so an answer that is kept too long shows.
+  [
+    () => setText("Almost out?"),
+    () => setColor("#fef9c3"),
+    () => email.setName("Lumen"),
+    () => email.setLogo(logo),
+    () => email.setPictureSize(logo, { width: 700, height: 100 }),
+    () => change("duplicate"),
+    () => setText("Second", `${ref}~1`),
+    () => change("up", `${ref}~1`),
+    () => email.fixColors(email.checkReadability(() => null).found.flatMap(({ fixes }) => fixes)),
+    () => email.resetLogos(),
+    () => change("remove"),
+    () => email.undo(),
+    () => email.reset(),
+  ].forEach((step, index) => {
+    const before = email.getHtml();
+    step();
+    assert.notEqual(email.getHtml(), before, `step ${index}`);
+    assert.deepEqual(ask(email), ask(reopen()), `step ${index}`);
+  });
+});

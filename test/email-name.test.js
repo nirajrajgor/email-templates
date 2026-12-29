@@ -191,13 +191,13 @@ test("the logo and the addresses that keep the old name are found", () => {
   assert.deepEqual(find("product-promotion"), ["logo"]);
 
   const name = { from: "Acme" };
-  const read = (text) => [...findOldNames(`<body><p>${text}</p></body>`, name)];
+  const read = (text) => [...findOldNames(parseEmail(`<body><p>${text}</p></body>`), name)];
   assert.deepEqual(read("Go to portal.example.com/Acme/start"), ["web"]);
   assert.deepEqual(read("Follow https://social.example/@acme"), ["web"]);
   assert.deepEqual(read("Ask Acme-support@example.com"), ["email"]);
   assert.deepEqual(read("Go to https://a.co/<b>Acme</b>/start"), ["web"]);
   assert.deepEqual(read("Go to example.com, Acme fans."), []);
-  assert.deepEqual([...findOldNames('<body><img src="https://a.co/lumen.png"></body>', name)], []);
+  assert.deepEqual([...findOldNames(parseEmail('<body><img src="https://a.co/lumen.png"></body>'), name)], []);
 });
 
 test("typing a name changes edited texts too, but only where they said the old one", () => {

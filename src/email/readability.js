@@ -22,7 +22,6 @@ import {
   getStyle,
   isHidden,
   markColorOf,
-  parseEmail,
   sourceTag,
 } from "./email-edits.js";
 import { isSampleLogo } from "./new-logo.js";
@@ -240,8 +239,9 @@ const readLogos = (doc, fileDoc, refOf) =>
       at: node.id,
     }));
 
-// getPicture returns the pixels of a logo by its link, null when its website doesn't let
-// the browser read them, or undefined as long as that isn't known.
+// doc and fileDoc are the ones that readLogos takes. getPicture returns the pixels of a
+// logo by its link, null when its website doesn't let the browser read them, or undefined
+// as long as that isn't known.
 //
 // Returns the elements that are hard to read, in the order of the email. The first one is
 // the next after the element with the ref after, and those before it come last:
@@ -253,8 +253,7 @@ const readLogos = (doc, fileDoc, refOf) =>
 //
 // unchecked has the new logos that nobody knows this of, with whether their website
 // blocks it.
-export const checkReadability = ({ html, fileDoc, getPicture, after = null }) => {
-  const doc = parseEmail(html);
+export const checkReadability = ({ doc, fileDoc, getPicture, after = null }) => {
   const refOf = (node) => getAttribute(sourceTag(doc, node), "data-edit-id");
   const before = readTexts(fileDoc, fileDoc, (node) => String(node.id));
   const isWorse = ({ key, contrast }) => {
