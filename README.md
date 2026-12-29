@@ -18,7 +18,7 @@ Browse templates for transactional, ecommerce, authentication, newsletter, and m
 
 ## Customize to Your Brand
 
-![A login code email open in the editor, with its company name, brand color and text in the side panel](public/editor-screenshot.jpg)
+![A login code email open in the editor, with its company name, brand color and inbox preview in the side panel](public/editor-screenshot.jpg)
 
 Open a template and click anything in the email to change it. You don't need to write code.
 

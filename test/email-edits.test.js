@@ -8,13 +8,12 @@ import {
   decodeEntities,
   describeElement,
   describeInboxPreview,
-  findMainElement,
   findWrittenLink,
   getMissingScheme,
   parseEmail,
 } from "../email-edits.js";
 import { toText } from "../rich-text.js";
-import { templates } from "./templates.js";
+import { findMainElement, templates } from "./templates.js";
 
 const emails = [...templates];
 const squash = (text) => text.replace(/[\s\u200c]+/g, " ").trim();
@@ -41,19 +40,6 @@ test("every template element maps to the same element in the browser", () => {
       assert.equal(squash(parsed), squash(own), file);
     }
   }
-});
-
-test("each email opens on a heading or its first visible text", () => {
-  const labels = emails.map(([file, html]) => [
-    file,
-    findMainElement(parseEmail(html)),
-  ]);
-  const others = labels.filter(([, { label }]) => label !== "Heading");
-  assert.deepEqual(
-    others.map(([file, { fields }]) => [file, toText(fields[0].value)]),
-    [["reengagement.html", "Come back soon"]],
-  );
-  assert.equal(findMainElement(parseEmail("<body></body>")), null);
 });
 
 // Outlook ignores the normal button and draws the copy, so both must change.
@@ -171,7 +157,7 @@ test("a card and the page around it keep separate colors", () => {
     const hasColor = ({ start, end }) =>
       /bgcolor=|background(?:-color)?:/.test(html.slice(start, end));
     const colored = [];
-    let node = nodes[findMainElement(parseEmail(html)).id];
+    let node = nodes[findMainElement(html).id];
     for (; node.tag !== "body"; node = nodes[node.parent]) {
       if (hasColor(node)) colored.push(node.id);
     }

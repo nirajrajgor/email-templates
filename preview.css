@@ -217,12 +217,47 @@ body {
   padding: 12px 16px 2px;
 }
 
-#element-panel {
-  padding-bottom: 0;
+#element-fields {
+  padding-block: 4px 0;
 }
 
-#email-settings:not([hidden]) + .rail-section {
-  border-top: 1px solid var(--border);
+/* One line, "< Whole email / Button", like the path in the toolbar. */
+.panel-head {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  min-height: 28px;
+  padding: 12px 16px 0;
+}
+
+.panel-head .text-button {
+  align-items: center;
+  display: inline-flex;
+  gap: 4px;
+  margin: 0 -6px 0 -8px;
+}
+
+.panel-head .text-button[hidden] {
+  display: none;
+}
+
+.panel-head .text-button:not([hidden]) + .panel-title::before {
+  color: var(--muted);
+  content: "/";
+  content: "/" / "";
+  font-weight: 400;
+  margin-right: 8px;
+}
+
+.panel-title {
+  font-size: 15px;
+  line-height: 28px;
+  margin: 0;
+}
+
+.panel-title:focus-visible {
+  border-radius: 4px;
+  outline: var(--focus-ring);
 }
 
 .rail-footer {
@@ -245,11 +280,6 @@ body {
   flex: 1 1 auto;
 }
 
-.element-title {
-  font-size: 15px;
-  margin: 4px 0 8px;
-}
-
 .customize-error {
   color: #b42318;
   font-size: 12px;
@@ -260,11 +290,11 @@ body {
   scroll-margin-block: 8px;
 }
 
-.element-hint {
+.email-hint {
   color: #475467;
   font-size: 13px;
   line-height: 1.45;
-  margin: 0 16px 14px;
+  margin: -10px 0 12px;
 }
 
 .field {
@@ -406,7 +436,7 @@ body {
 
 /* What is left to do: links that go nowhere, and what is hard to read. */
 .checks {
-  margin: -4px 0 10px;
+  margin: -4px 0 8px;
 }
 
 .checks:not(:has(.check:not([hidden]))) {
@@ -454,11 +484,17 @@ body {
   scroll-margin-block: 8px;
 }
 
-.link-note[hidden],
-.has-count-above .link-note.is-count,
-.has-count-above .link-note .text-button,
-.has-count-above .offer.is-note .text-button {
+.link-note[hidden] {
   display: none;
+}
+
+/* The count above Download has the same "Show next". */
+@media not all and (max-width: 60rem) {
+  .link-note.is-count,
+  .link-note .text-button,
+  .read-note.is-note .text-button {
+    display: none;
+  }
 }
 
 .link-note .text-button {
@@ -671,19 +707,14 @@ body {
   margin: 6px 0 8px;
 }
 
-/* Only the message about a removed section is left. */
-#element-panel:has(.element-title[hidden]) + .section-controls {
-  border-top: 0;
-  padding-top: 0;
-}
-
 .section-buttons {
   display: grid;
   gap: 8px;
-  grid-template-columns: 1fr 1fr;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  grid-template-columns: 36px 36px;
 }
 
-.section-buttons[hidden],
 .section-buttons .action-button[hidden] {
   display: none;
 }
@@ -694,6 +725,10 @@ body {
   font-weight: 600;
   height: 36px;
   padding: 0 8px;
+}
+
+.section-buttons .icon + span {
+  display: none;
 }
 
 .section-buttons .action-button:focus-visible {
@@ -714,10 +749,6 @@ body {
   font-size: 13px;
   gap: 2px;
   margin: -4px 0 8px;
-}
-
-#saved-note {
-  margin: -2px 0 6px;
 }
 
 .sr-only {
@@ -753,6 +784,15 @@ body {
 
 .change-summary[hidden] {
   display: none;
+}
+
+/* The first change must not push "Show next" away from under the pointer, and put
+   "Reset all" there. */
+@media not all and (max-width: 60rem) {
+  .checks:has(.check:not([hidden])) + .change-summary[hidden] {
+    display: flex;
+    visibility: hidden;
+  }
 }
 
 #copy-menu-button[aria-disabled="true"],
@@ -1011,8 +1051,8 @@ body {
     display: none;
   }
 
-  /* A small screen needs the height for the field. */
-  #saved-note {
+  /* A small screen needs the height for the field, which has its own "Show next". */
+  .customize-rail:is(.has-target, :not(.is-open)) .checks {
     display: none;
   }
 
@@ -1049,10 +1089,6 @@ body {
     display: none;
   }
 
-  #element-panel:has(.element-title[hidden]) + .section-controls {
-    position: static;
-  }
-
   .section-controls .field-label {
     line-height: 17px;
     margin: 0 8px 2px 0;
@@ -1073,6 +1109,14 @@ body {
   .section-buttons .action-button {
     flex: 1 1 auto;
     padding: 0 2px;
+  }
+
+  .section-buttons .icon {
+    display: none;
+  }
+
+  .section-buttons .icon + span {
+    display: inline;
   }
 }
 

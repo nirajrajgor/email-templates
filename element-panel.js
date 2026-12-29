@@ -94,19 +94,19 @@ export const initElementPanel = ({
   const linkCheck = document.getElementById("link-check");
   const linkCount = document.getElementById("link-count");
   const nextLinkButton = document.getElementById("next-link");
-  const checks = document.getElementById("checks");
   const readCheck = document.getElementById("read-check");
   const readCount = document.getElementById("read-count");
   const nextReadButton = document.getElementById("next-read");
   const frame = document.getElementById("template-frame");
-  const panel = document.getElementById("element-panel");
   const scroller = document.getElementById("rail-body");
   const rail = document.getElementById("customize-panel");
   const toggle = document.getElementById("rail-toggle");
   const toggleLabel = document.getElementById("rail-toggle-label");
-  const title = document.getElementById("element-title");
+  const head = document.getElementById("panel-head");
+  const showEmailButton = document.getElementById("show-email");
+  const title = document.getElementById("panel-title");
+  const hint = document.getElementById("email-hint");
   const fieldList = document.getElementById("element-fields");
-  const hint = document.getElementById("element-hint");
   const sectionControls = document.getElementById("section-controls");
   const sectionLabel = document.getElementById("section-label");
   const sectionButtons = document.getElementById("section-buttons");
@@ -230,13 +230,6 @@ export const initElementPanel = ({
 
   const findHard = (ref) => readability.found.find((item) => item.ref === ref);
 
-  // One "Show next" is enough, so the one under a link shows once the count above is
-  // scrolled out of view.
-  new IntersectionObserver(
-    ([{ isIntersecting }]) => panel.classList.toggle("has-count-above", isIntersecting),
-    { root: scroller, threshold: 1 },
-  ).observe(checks);
-
   const syncLinkNote = ({ note, warning }, key, unfinished) => {
     const count = unfinished.length;
     const isUnfinished = unfinished.includes(key);
@@ -354,6 +347,7 @@ export const initElementPanel = ({
     const { key } = findHard(selected.id);
     const count = items.length;
     const all = count === 2 ? "Both" : `All ${count}`;
+    const { height } = controls.get(key).readNote.root.getBoundingClientRect();
     email.fixColors(items.flatMap(({ fixes }) => fixes));
     // Draws the fields with their new colors.
     select(target);
@@ -363,8 +357,11 @@ export const initElementPanel = ({
     };
     syncFields();
     onChange({ name: count > 1 ? "text colors change" : "text color change", target });
+    const { root } = controls.get(key).readNote;
+    // In a smaller box, a second click would hit the section buttons below it.
+    root.style.minHeight = `${height}px`;
     // The button that was pressed is gone, so a keyboard user would lose their place.
-    controls.get(key)?.readNote.root.querySelector("[tabindex]")?.focus();
+    root.querySelector("[tabindex]")?.focus();
   };
 
   const actionButton = (action) =>
@@ -383,23 +380,23 @@ export const initElementPanel = ({
   };
 
   const syncSection = () => {
-    sectionControls.hidden = !section && !sectionMessage;
-    sectionLabel.hidden = !section;
-    sectionButtons.hidden = !section;
-    if (section) {
-      const name = nameSection(section);
-      sectionLabel.textContent = name;
-      sectionButtons.setAttribute("aria-label", name);
-      actionButton("duplicate").hidden = isListBlock(section);
-      // A disabled button would drop the keyboard focus after the last move.
-      Object.keys(SECTION_ACTIONS).forEach((action) =>
-        actionButton(action).setAttribute(
-          "aria-disabled",
-          String(!email.canChangeSection(action, section)),
-        ),
-      );
-    }
-    const note = sectionMessage || (section && explainSection()) || "";
+    sectionControls.hidden = !section;
+    // A removed section leaves nothing selected, so that is said above the whole email.
+    hint.textContent = `${section ? "" : sectionMessage} Click anything in the email to edit it here.`.trim();
+    if (!section) return;
+
+    const name = nameSection(section);
+    sectionLabel.textContent = name;
+    sectionButtons.setAttribute("aria-label", name);
+    actionButton("duplicate").hidden = isListBlock(section);
+    // A disabled button would drop the keyboard focus after the last move.
+    Object.keys(SECTION_ACTIONS).forEach((action) =>
+      actionButton(action).setAttribute(
+        "aria-disabled",
+        String(!email.canChangeSection(action, section)),
+      ),
+    );
+    const note = sectionMessage || explainSection() || "";
     if (sectionNote.textContent !== note) sectionNote.textContent = note;
     sectionNote.hidden = !note;
   };
@@ -599,29 +596,36 @@ export const initElementPanel = ({
     const field = email.describeInboxPreview();
     inboxPreviewKey = field?.key ?? null;
     inboxPreview.replaceChildren(...(field ? [renderField(field)] : []));
-    emailSettings.hidden = false;
+  };
+
+  // The panel is about one thing at a time: the whole email, or what was clicked in it.
+  const showView = () => {
+    const isEmail = target === null;
+    if (emailSettings.hidden === isEmail) scroller.scrollTop = 0;
+    emailSettings.hidden = !isEmail;
+    fieldList.hidden = isEmail;
+    showEmailButton.hidden = isEmail;
+    rail.classList.toggle("has-target", !isEmail);
+    // Writing the same title again would make a screen reader repeat it.
+    const label = isEmail ? "Whole email" : (selected?.label ?? nameSection(section));
+    if (title.textContent !== label) title.textContent = label;
   };
 
   const select = (ref, message = "") => {
     target = ref !== null && email.isPresent(ref) ? ref : null;
     selected = target && email.describe(target);
     section = target && email.findSection(target);
+    // A few elements have nothing to edit.
+    if (!selected && !section) target = null;
     sectionMessage = message;
     shownLink = null;
     fixed = null;
     controls.forEach((_, key) => {
       if (key !== inboxPreviewKey) controls.delete(key);
     });
-    panel.hidden = false;
-    title.hidden = !selected;
-    // Writing the same title again would make a screen reader repeat it.
-    const label = selected?.label ?? "";
-    if (title.textContent !== label) title.textContent = label;
+    showView();
     fieldList.replaceChildren(...(selected?.fields ?? []).map(renderField));
     wantedLogo = null;
-    hint.textContent = selected || section
-      ? "Click anything else in the email to edit it."
-      : "Click anything in the email to edit it.";
     mark("data-edit-section", section?.ref ?? null);
     mark("data-edit-selected", selected?.id ?? null);
     syncFields();
@@ -665,8 +669,13 @@ export const initElementPanel = ({
     hideChecks();
     select(null);
   };
+  showEmailButton.addEventListener("click", () => {
+    deselect();
+    // The button is gone, so a keyboard user would lose their place.
+    title.focus();
+  });
   // Removing a section by keyboard moves the focus to the Undo button.
-  [panel, sectionControls, undoButton].forEach((element) =>
+  [head, fieldList, sectionControls, undoButton].forEach((element) =>
     element.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       setOpen(false);
@@ -687,8 +696,7 @@ export const initElementPanel = ({
         .querySelector("[data-edit-selected]")
         ?.scrollIntoView({ block: "nearest" });
     }
-    // On a short panel the brand colors can push the fields out of view.
-    scroller.scrollTop = panel.offsetTop;
+    scroller.scrollTop = 0;
     if (!isKeyboard) {
       return revealWarning(fieldList.querySelector(".customize-error:not([hidden])"));
     }
@@ -778,8 +786,9 @@ export const initElementPanel = ({
       syncFields();
       hidden.forEach(revealWarning);
     },
-    // Selects what the undone change was made to, unless it had no element.
-    showUndone: (ref) => {
+    // Selects what the undone change was made to. Without an element, it was made to the
+    // whole email.
+    showUndone: (ref = null) => {
       needsReveal = true;
       readCheck.hidden = true;
       refresh(ref);
