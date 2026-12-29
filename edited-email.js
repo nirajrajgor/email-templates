@@ -68,6 +68,9 @@ export const createEditedEmail = ({
   const markedEdits = new Map();
   const edits = new Map();
   let layout = new Map();
+  // The size of each new picture by its link. It says nothing about the email, so an
+  // undo leaves it alone.
+  let pictures = new Map();
   // Copy numbers are never used twice, so a removed duplicate cannot lend its
   // edits to a new one. An undo leaves this number alone.
   let copyCount = 0;
@@ -96,6 +99,13 @@ export const createEditedEmail = ({
     containers = findSections(doc);
     writtenLink = findWrittenLink(doc);
   };
+
+  // A new logo is not of the company in the file, and until people type their own name,
+  // the email doesn't know whose it is.
+  const getLogoName = () => (name.from === name.to ? "Logo" : name.to);
+
+  const listPictures = () =>
+    [...edits].filter(([key]) => parseKey(key).property === "src").map(([, src]) => src);
 
   const isText = (key) => isTextProperty(parseKey(key).property);
   // The same text in the file, for one in a duplicate.
@@ -182,6 +192,7 @@ export const createEditedEmail = ({
     load: (html, saved) => {
       originalState.html = html;
       copyCount = saved?.copyCount ?? 0;
+      pictures = new Map(saved?.pictures);
       restoreState(saved ?? originalState);
       history = createHistory(readState);
     },
@@ -192,9 +203,22 @@ export const createEditedEmail = ({
         isPresent(containers, layout, parseKey(key).ref),
       ),
       copyCount,
+      pictures: [...pictures].filter(([src]) => listPictures().includes(src)),
     }),
     isLoaded: () => originalHtml !== null,
-    getHtml: (options) => buildEmail(themedHtml, edits, layout, options),
+    getHtml: (options) =>
+      buildEmail(themedHtml, edits, layout, { ...options, pictures, logoName: getLogoName() }),
+
+    // The links of the pictures that people put in the email.
+    listPictures,
+    // Call this once the size of one is known, so that a new logo fits. Returns whether
+    // that is news.
+    setPictureSize: (src, { width, height }) => {
+      const known = pictures.get(src);
+      if (known?.width === width && known.height === height) return false;
+      pictures.set(src, { width, height });
+      return true;
+    },
 
     // Each has a label, and the color it went from and to.
     colors,
@@ -240,7 +264,7 @@ export const createEditedEmail = ({
 
     // Elements are named by their ref, such as "12", or "12~1" in a duplicate.
     isPresent: (ref) => isPresent(containers, layout, ref),
-    describe: (ref) => describeRef(doc, containers, ref, edits),
+    describe: (ref) => describeRef(doc, containers, ref, edits, getLogoName()),
     describeInboxPreview: () => describeInboxPreview(doc, edits),
     findMainRef: () => {
       const main = findMainElement(doc);

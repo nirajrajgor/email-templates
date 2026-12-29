@@ -3,7 +3,7 @@
 // section is the row.
 
 import { createColorInput, createFieldHead } from "./customizer.js";
-import { getMissingScheme, isLinkProperty } from "./email-edits.js";
+import { getMissingScheme, isLinkProperty, isLocalFile, isSvgLink } from "./email-edits.js";
 import { isListBlock, isRow, parseKey } from "./email-sections.js";
 import { listMarks } from "./rich-text.js";
 import { createTextBox } from "./text-box.js";
@@ -20,8 +20,9 @@ const HIGHLIGHT_CSS = `
   [data-edit-empty] { outline: 1px dashed #98a2b3; outline-offset: 2px; }
   [data-edit-empty]::after { content: "Empty text"; font: 500 13px/1.4 Arial, sans-serif; opacity: 0.7; }
   [data-edit-section] { outline: 1px dashed #2563eb; outline-offset: -1px; scroll-margin: 16px; }
-  [data-edit-hover] { outline: 1px solid #2563eb; outline-offset: 2px; }
-  [data-edit-selected] { outline: 2px solid #2563eb; outline-offset: 2px; scroll-margin: 16px; }
+  /* Some pictures have a style that turns the outline off. */
+  [data-edit-hover] { outline: 1px solid #2563eb !important; outline-offset: 2px; }
+  [data-edit-selected] { outline: 2px solid #2563eb !important; outline-offset: 2px; scroll-margin: 16px; }
   [data-edit-id]:focus-visible { outline: ${RING_LINE}px solid #2563eb !important; outline-offset: ${RING_GAP}px !important; box-shadow: 0 0 0 ${RING_GAP}px #fff !important; scroll-margin: 16px; }
   [data-edit-inset]:focus-visible { outline-offset: -${RING_LINE}px !important; box-shadow: inset 0 0 0 ${RING_WIDTH}px #fff !important; }
 `;
@@ -77,7 +78,13 @@ const idOf = (key) => `field-${key.replace(":", "-")}`;
 const isOpenKey = ({ key, ctrlKey, metaKey, altKey }) =>
   (key === "Enter" || key === " ") && !ctrlKey && !metaKey && !altKey;
 
-export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
+export const initElementPanel = ({
+  email,
+  onChange,
+  onSelect,
+  onOpenName,
+  hasPictureFailed,
+}) => {
   const emailSettings = document.getElementById("email-settings");
   const inboxPreview = document.getElementById("inbox-preview");
   const linkCheck = document.getElementById("link-check");
@@ -145,8 +152,15 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
     const isLink = isLinkProperty(property) || property === "src";
     const link = isLink ? email.getEdit(key) : undefined;
     if (link?.trim() === "") return "This link is empty.";
+    if (link && property === "src" && isLocalFile(link)) {
+      return "This file is on your computer, so nobody else can see it. Use a web address.";
+    }
     const scheme = link && getMissingScheme(link);
     if (scheme) return `Add ${scheme} so this link works.`;
+    if (link && property === "src") {
+      if (hasPictureFailed(link)) return "This picture didn't load. Check the address.";
+      if (isSvgLink(link)) return "Some versions of Outlook don't show SVG pictures. Use a PNG.";
+    }
     if (!mismatches.has(key)) return "";
     const other = mismatches.get(key);
     if (!isLink && !other) return "The button has no link.";
@@ -200,8 +214,14 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
     syncLinkCheck(unfinished.length);
     // What a bar goes by depends on the text that was just typed.
     const described = target === null ? null : email.describe(target);
-    described?.fields.forEach(({ key, note }) => {
-      const { fieldNote } = controls.get(key) ?? {};
+    described?.fields.forEach((field) => {
+      const { key, kind, note, source } = field;
+      const { root, fieldNote, source: shown } = controls.get(key) ?? {};
+      // A new logo gets another description.
+      if (root && kind === "line" && source !== shown) {
+        root.replaceWith(renderField(field));
+        return;
+      }
       if (fieldNote && fieldNote.textContent !== note) fieldNote.textContent = note;
     });
     controls.forEach((control, key) => {
@@ -427,7 +447,15 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
       note = createLinkNote(field.key);
       wrapper.append(note.root);
     }
-    controls.set(field.key, { root: wrapper, label: text, reset, warning, note, fieldNote });
+    controls.set(field.key, {
+      root: wrapper,
+      label: text,
+      source: field.source,
+      reset,
+      warning,
+      note,
+      fieldNote,
+    });
     return wrapper;
   };
 
@@ -602,6 +630,14 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
   return {
     deselect,
     refresh,
+    // Shows a warning about a link that came up after the link was typed.
+    showNewWarnings: () => {
+      const hidden = [...controls.values()]
+        .map(({ warning }) => warning)
+        .filter((warning) => warning?.hidden);
+      syncFields();
+      hidden.forEach(revealWarning);
+    },
     // Selects what the undone change was made to, unless it had no element.
     showUndone: (ref) => {
       needsReveal = true;

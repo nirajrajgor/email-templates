@@ -2370,3 +2370,133 @@ test("a plain text can get a bold word, and a button only keeps its text", async
   await page.frameLocator("#template-frame").locator("h1").click();
   await expect(buttons).toHaveText(["Link"]);
 });
+
+const LONG_LOGO = `<svg xmlns="http://www.w3.org/2000/svg" width="700" height="100"><rect width="700" height="100" fill="#0f766e"/></svg>`;
+const fulfillLogo = (route) =>
+  route.fulfill({ contentType: "image/svg+xml", body: LONG_LOGO });
+const openLogo = async (page) => {
+  await page.goto("preview.html?template=price-drop");
+  const logo = page.frameLocator("#template-frame").locator("img").first();
+  await logo.click();
+  return { logo, link: page.getByLabel("Image link", { exact: true }) };
+};
+
+test("a new logo fits, in the email, the download and on the next visit", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://logo.example/**", fulfillLogo);
+  const { logo, link } = await openLogo(page);
+  await link.fill("https://logo.example/long.png");
+  await expect(logo).toHaveCSS("width", "97px");
+  await expect(logo).toHaveCSS("height", /^13\.8/);
+  await expect(link).toHaveValue("https://logo.example/long.png");
+  await expect(page.locator("#element-fields .customize-error:visible")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reset all (1)" })).toBeVisible();
+  await expect.poll(() => readDownload(page)).toContain('width="97"');
+
+  await page.reload();
+  await expect(logo).toHaveCSS("width", "97px");
+  await logo.click();
+  await page.getByRole("button", { name: "Reset image link" }).click();
+  await expect(logo).toHaveCSS("width", "56px");
+  await page.getByRole("button", { name: "Undo image link reset" }).click();
+  await expect(logo).toHaveCSS("width", "97px");
+});
+
+test("a new logo never shows in the size of the old one", async ({ page, context }) => {
+  await context.route("https://logo.example/**", fulfillLogo);
+  await page.goto("preview.html?template=abandoned-cart");
+  const logo = page.frameLocator("#template-frame").locator("img").first();
+  await logo.click();
+  // The file turns the outline of this picture off.
+  await expect(logo).toHaveCSS("outline-style", "solid");
+  await page.evaluate(() => {
+    window.widths = [];
+    const watch = () => {
+      const image = document.getElementById("template-frame").contentDocument.images[0];
+      if (image?.src.includes("logo.example") && image.complete) window.widths.push(image.width);
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  await page.getByLabel("Image link", { exact: true }).fill("https://logo.example/long.png");
+  await expect(logo).toHaveCSS("width", "208px");
+  await page.waitForTimeout(700);
+  expect([...new Set(await page.evaluate(() => window.widths))]).toEqual([208]);
+});
+
+test("a download and a copy wait for the size of a new logo", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await context.route("https://logo.example/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await fulfillLogo(route);
+  });
+  const { link } = await openLogo(page);
+  await link.fill("https://logo.example/one.png");
+  const downloading = page.waitForEvent("download");
+  await page.locator("#download-link").click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe("price-drop.html");
+  expect(readFileSync(await download.path(), "utf8")).toContain('width="97"');
+
+  await link.fill("https://logo.example/two.png");
+  await selectOption(page, "#copy-menu-button", "#copy-html-menu-item");
+  await expect(page.locator("#copy-menu-button")).toHaveText("HTML copied");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("two.png");
+  expect(copied).toContain('width="97"');
+});
+
+test("a picture that does not load, or that Outlook leaves out, gets a warning", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://logo.example/**", (route) =>
+    route.request().url().includes("missing") ? route.fulfill({ status: 404 }) : fulfillLogo(route),
+  );
+  const { logo, link } = await openLogo(page);
+  const warning = page.locator("#element-fields .customize-error:visible");
+  await link.fill("https://logo.example/missing.png");
+  await expect(warning).toHaveText("This picture didn't load. Check the address.");
+  await expect(link).toBeFocused();
+
+  await link.fill("https://logo.example/logo.png");
+  await expect(warning).toHaveCount(0);
+  await link.fill("https://logo.example/logo.svg");
+  await expect(warning).toHaveText("Some versions of Outlook don't show SVG pictures. Use a PNG.");
+  await expect(logo).toHaveCSS("width", "97px");
+
+  await link.fill("C:\\logos\\logo.png");
+  await expect(warning).toContainText("This file is on your computer");
+
+  // An email tool fills these in, so there is nothing to load.
+  await link.fill("https://logo.example/{{ missing }}.png");
+  await expect(warning).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  await expect(warning).toHaveCount(0);
+});
+
+test("a new logo changes its description, unless people wrote their own", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://logo.example/**", fulfillLogo);
+  const { logo, link } = await openLogo(page);
+  const description = page.getByLabel("Description", { exact: true });
+  await expect(description).toHaveValue("acme");
+  await link.pressSequentially("x");
+  await expect(description).toHaveValue("Logo");
+  await expect(link).toBeFocused();
+  await link.fill("https://logo.example/long.png");
+  await expect(logo).toHaveAttribute("alt", "Logo");
+
+  await page.getByLabel("Company name", { exact: true }).fill("Nova");
+  await expect(description).toHaveValue("Nova");
+  await expect.poll(() => readDownload(page)).toContain('alt="Nova"');
+  await description.fill("Nova shoes");
+  await link.fill("https://logo.example/other.png");
+  await expect(description).toHaveValue("Nova shoes");
+  await page.getByRole("button", { name: "Reset description" }).click();
+  await expect(description).toHaveValue("Nova");
+});

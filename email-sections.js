@@ -24,6 +24,7 @@ import {
   sourceTag,
   splice,
 } from "./email-edits.js";
+import { addNewLogos, describeNewLogo } from "./new-logo.js";
 import { toText } from "./rich-text.js";
 
 const BLOCK_TAGS = new Set(
@@ -486,12 +487,13 @@ export const copyEdits = (edits, layout, section, newCopy) => {
 };
 
 // Like describeElement, for an element that may be in a duplicate.
-export const describeRef = (doc, containers, ref, edits) => {
+export const describeRef = (doc, containers, ref, edits, logoName) => {
   const { id, copy } = splitRef(ref);
   const item = itemOf(containers, id);
   const view = viewEdits(edits, item, copy);
   const described = describeElement(doc, id, view);
-  const element = described && describeBar(doc, described, view);
+  const element =
+    described && describeNewLogo(doc, describeBar(doc, described, view), view, logoName);
   if (!element || !copy) return element && { ...element, id: String(element.id) };
   const copyOf = (nodeId) => (contains(item, nodeId) ? copy : 0);
   return {
@@ -504,10 +506,18 @@ export const describeRef = (doc, containers, ref, edits) => {
   };
 };
 
-export const buildEmail = (html, edits, layout, { withIds = false } = {}) => {
+// pictures has the size of each new picture by its link, for those that are known, and
+// logoName is the description of a new logo.
+export const buildEmail = (
+  html,
+  edits,
+  layout,
+  { withIds = false, pictures = new Map(), logoName = "" } = {},
+) => {
   const doc = parseEmail(html);
+  const addLogos = (view) => addNewLogos(doc, view, { pictures, logoName });
   if (!layout.size) {
-    return applyEdits(html, addBarSizes(doc, viewEdits(edits, null, 0)), { withIds });
+    return applyEdits(html, addLogos(addBarSizes(doc, viewEdits(edits, null, 0))), { withIds });
   }
   const containers = findSections(doc);
   const [root] = containers;
@@ -516,7 +526,7 @@ export const buildEmail = (html, edits, layout, { withIds = false } = {}) => {
       viewEdits(edits, itemOf(containers, id), copy),
     );
   const viewSized = (item, copy) =>
-    addBarSizes(doc, viewEdits(edits, item, copy), viewCopies);
+    addLogos(addBarSizes(doc, viewEdits(edits, item, copy), viewCopies));
   const changesFor = (item, copy) =>
     getChanges(doc, viewSized(item, copy), withIds ? ({ id }) => joinRef(id, copy) : null);
   const changes = changesFor(null, 0);
