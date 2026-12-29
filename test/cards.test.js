@@ -15,7 +15,7 @@ const metadata = JSON.parse(await readText("scripts/template-metadata.json"));
 const readPage = async (file) =>
   load(renderCards(await readText(file), metadata));
 
-const MAX_FEATURED_PER_SECTION = 4;
+const MAX_FEATURED_PER_SECTION = 8;
 const CATEGORIES = COLLECTIONS.filter(({ key }) =>
   Object.values(metadata).some(({ categories }) => categories?.includes(key)),
 );

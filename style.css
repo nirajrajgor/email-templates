@@ -532,7 +532,7 @@ main.container > section:first-of-type h1 {
   }
 }
 
-/* Four cards a section fill one row here and two rows of two below. */
+/* Eight cards a section fill two rows here and four rows of two below. */
 @media (min-width: 64rem) {
   .template-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -708,10 +708,24 @@ main.container > section:first-of-type h1 {
 }
 
 /* Skip rendering/decoding off-screen cards so only visible cards hold image
-   bitmaps; intrinsic-size reserves layout space to avoid scrollbar jumps. */
+   bitmaps; intrinsic-size reserves layout space to avoid scrollbar jumps.
+   It follows the real card height, a square preview plus the text below it,
+   because the browser's Back button lands off by whatever the guess is off. */
 .template-grid article.wrapper {
   content-visibility: auto;
-  contain-intrinsic-size: auto 540px;
+  contain-intrinsic-size: auto calc(50vw + 80px);
+}
+
+@media (min-width: 48rem) {
+  .template-grid article.wrapper {
+    contain-intrinsic-size: auto calc(50vw + 115px);
+  }
+}
+
+@media (min-width: 64rem) {
+  .template-grid article.wrapper {
+    contain-intrinsic-size: auto min(25vw + 120px, 480px);
+  }
 }
 
 .wrapper div[class*="aspect-"] {
