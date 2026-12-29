@@ -789,8 +789,10 @@ body {
   margin: 6px 0 8px;
 }
 
+/* Another font than Inter can be too wide for one row. */
 .section-buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -817,8 +819,8 @@ body {
   display: none;
 }
 
-/* The narrowest panel has just enough room for "Remove section". */
-@media (min-width: 60rem) and (max-width: 62rem) {
+/* The panel is narrower here, with just enough room for "Remove section". */
+@media (min-width: 60rem) and (max-width: 63.75rem) {
   .section-buttons {
     gap: 6px;
   }
@@ -1211,7 +1213,9 @@ body {
     margin: 0 0 2px;
   }
 
+  /* A second row would leave too little room for the field above. */
   .section-buttons {
+    flex-wrap: nowrap;
     gap: 6px;
     grid-column: 1 / -1;
   }
