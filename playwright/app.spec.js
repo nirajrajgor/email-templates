@@ -34,14 +34,29 @@ test.beforeEach(async ({ context }) => {
 const readFrameState = (page) =>
   page.locator("#template-frame").evaluate((frame) => frame.contentDocument.readyState);
 
+// The email shows before it takes clicks, which it does once it has its Tab stops. A
+// test that clicks sooner fails now and then.
+const waitForEditor = (page) =>
+  page.frameLocator("#template-frame").locator("[tabindex]").first().waitFor({ state: "attached" });
+const openEditor = async (page, template) => {
+  await page.goto(`preview.html?template=${template}`);
+  await waitForEditor(page);
+};
+const reloadEditor = async (page) => {
+  await page.reload();
+  await waitForEditor(page);
+};
+
 const selectOption = async (page, menuButton, option) => {
   await page.locator(menuButton).click();
   await page.locator(option).click();
 };
 
 // The panel is about one thing at a time: what was clicked, or the whole email.
-const openHeading = (page) =>
-  page.frameLocator("#template-frame").locator("h1").first().click();
+const openHeading = async (page) => {
+  await waitForEditor(page);
+  await page.frameLocator("#template-frame").locator("h1").first().click();
+};
 const openWholeEmail = (page) =>
   page.getByRole("button", { name: "Editor" }).click();
 
@@ -126,7 +141,7 @@ test("old homepage filter links open the matching category page", async ({
 });
 
 test("customization updates the preview and downloaded HTML", async ({ page }) => {
-  await page.goto("preview.html?template=gift-decor");
+  await openEditor(page, "gift-decor");
 
   const controls = page.locator("#brand-colors .field");
   await expect(controls).toHaveCount(2);
@@ -185,7 +200,7 @@ test("the email stays where it was scrolled to when its images finish loading", 
 });
 
 test("an edit low in an email with pictures keeps its place", async ({ page }) => {
-  await page.goto("preview.html?template=gift-decor");
+  await openEditor(page, "gift-decor");
   await expect.poll(() => readFrameState(page)).toBe("complete");
   const stage = page.locator("#preview-stage");
   const readScroll = () => stage.evaluate((element) => element.scrollTop);
@@ -207,7 +222,7 @@ test("an edit low in an email with pictures keeps its place", async ({ page }) =
 });
 
 test("dark mode never shows a light email after an edit", async ({ page }) => {
-  await page.goto("preview.html?template=back-in-stock");
+  await openEditor(page, "back-in-stock");
   const frame = page.locator("#template-frame");
   const body = page.frameLocator("#template-frame").locator("body");
   await expect(frame).toHaveCSS("background-color", "rgb(240, 253, 244)");
@@ -236,7 +251,7 @@ test("clicking a button edits it in the email, for Outlook and in the plain text
   context,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("preview.html?template=better-auth-change-email");
+  await openEditor(page, "better-auth-change-email");
   const email = page.frameLocator("#template-frame");
   await email.getByText("Confirm change", { exact: true }).click();
 
@@ -271,7 +286,7 @@ const readTabStops = (email) =>
 test("Tab reaches everything a click can edit, in the order of the email", async ({
   page,
 }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const email = page.frameLocator("#template-frame");
   await expect(email.locator("h1")).toHaveAttribute("tabindex", "0");
 
@@ -322,7 +337,7 @@ test("Tab reaches everything a click can edit, in the order of the email", async
 test("the focus ring stays inside the frame on a full-width element", async ({
   page,
 }) => {
-  await page.goto("preview.html?template=better-auth-verify-email");
+  await openEditor(page, "better-auth-verify-email");
   const table = page.frameLocator("#template-frame").locator("table[tabindex]").first();
   await table.focus();
   await page.keyboard.press("Shift+Tab");
@@ -333,7 +348,7 @@ test("the focus ring stays inside the frame on a full-width element", async ({
 });
 
 test("an element can be edited with the keyboard alone", async ({ page }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const email = page.frameLocator("#template-frame");
   const text = page.getByLabel("Text", { exact: true });
   const topPages = email.locator("[tabindex]", { hasText: /^\s*Top pages\s*$/ }).last();
@@ -363,7 +378,7 @@ test("an element can be edited with the keyboard alone", async ({ page }) => {
 });
 
 test("a held key does not type into the field it opens", async ({ page }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const heading = page.frameLocator("#template-frame").locator("h1[tabindex]");
   const text = page.getByLabel("Text", { exact: true });
 
@@ -382,7 +397,7 @@ test("Escape closes the panel on a phone and returns the focus to the element", 
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 664 });
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const heading = page.frameLocator("#template-frame").locator("h1[tabindex]");
   const text = page.getByLabel("Text", { exact: true });
 
@@ -401,7 +416,7 @@ test("Escape closes the panel on a phone and returns the focus to the element", 
 
 test("opening a long text by keyboard shows the start of it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
-  await page.goto("preview.html?template=music-event-promotion");
+  await openEditor(page, "music-event-promotion");
   await page.frameLocator("#template-frame").getByText(/^\s*Coldplayyy is a British/).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Text", { exact: true })).toBeFocused();
@@ -410,7 +425,7 @@ test("opening a long text by keyboard shows the start of it", async ({ page }) =
 
 test("the field opened by keyboard is in view on a short screen", async ({ page }) => {
   await page.setViewportSize({ width: 812, height: 375 });
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const heading = page.frameLocator("#template-frame").locator("h1[tabindex]");
   const text = page.getByLabel("Text", { exact: true });
   await heading.focus();
@@ -430,7 +445,7 @@ test("the field opened by keyboard is in view on a short screen", async ({ page 
 });
 
 test("Escape returns the focus just before the email is redrawn", async ({ page }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const heading = page.frameLocator("#template-frame").locator("h1[tabindex]");
   const text = page.getByLabel("Text", { exact: true });
   await heading.focus();
@@ -444,7 +459,7 @@ test("Escape returns the focus just before the email is redrawn", async ({ page 
 });
 
 test("a click or key press during a redraw still selects", async ({ page }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const email = page.frameLocator("#template-frame");
   const heading = email.locator("h1");
   const other = email.getByText("Top pages");
@@ -472,7 +487,7 @@ test("a click or key press during a redraw still selects", async ({ page }) => {
 });
 
 test("a redraw keeps the document, so it never misses a click", async ({ page }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const frame = page.locator("#template-frame");
   const text = page.getByLabel("Text", { exact: true });
   // Until the email has loaded, the frame has an empty document that it replaces.
@@ -485,7 +500,7 @@ test("a redraw keeps the document, so it never misses a click", async ({ page })
 });
 
 test("the skip link moves past the email", async ({ page }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const name = page.getByLabel("Company name", { exact: true });
   await expect(name).toBeVisible();
   await page.getByRole("link", { name: "Skip to the editing panel" }).press("Enter");
@@ -494,7 +509,7 @@ test("the skip link moves past the email", async ({ page }) => {
 });
 
 test("a reset can be undone, also after another change", async ({ page }) => {
-  await page.goto("preview.html?template=gift-decor");
+  await openEditor(page, "gift-decor");
   const summary = page.locator("#change-summary");
   const text = page.getByLabel("Text", { exact: true });
   const brand = page.getByLabel("Brand color hex value");
@@ -533,7 +548,7 @@ test("a reset can be undone, also after another change", async ({ page }) => {
 });
 
 test("the panel shows the page color after the card changes", async ({ page }) => {
-  await page.goto("preview.html?template=better-auth-change-email");
+  await openEditor(page, "better-auth-change-email");
   const email = page.frameLocator("#template-frame");
   const background = page.getByLabel("Background hex value");
   const clickPage = () =>
@@ -553,7 +568,7 @@ test("the panel shows the page color after the card changes", async ({ page }) =
 });
 
 test("a deleted text can be clicked and restored", async ({ page }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   await openHeading(page);
   const email = page.frameLocator("#template-frame");
   const text = page.getByLabel("Text", { exact: true });
@@ -570,7 +585,7 @@ test("a deleted text can be clicked and restored", async ({ page }) => {
 });
 
 test("an empty link or one without https:// gets a warning", async ({ page }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   await page.frameLocator("#template-frame").getByText("Open dashboard").click();
   const link = page.getByLabel("Link", { exact: true });
   const warning = page.getByText("Add https:// so this link works.");
@@ -592,7 +607,7 @@ test("an empty link or one without https:// gets a warning", async ({ page }) =>
 test("an edited element keeps its color when the brand color changes", async ({
   page,
 }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const email = page.frameLocator("#template-frame");
   const button = email.getByText("Open dashboard");
   const cell = button.locator("xpath=..");
@@ -627,7 +642,7 @@ test("an edited element keeps its color when the brand color changes", async ({
 test("the page opens on the whole email, and changes can be undone", async ({
   page,
 }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const email = page.frameLocator("#template-frame");
   const text = page.getByLabel("Text", { exact: true });
   const brand = page.getByLabel("Brand color hex value");
@@ -675,7 +690,7 @@ test("the page opens on the whole email, and changes can be undone", async ({
 
 test("sections can be moved, duplicated and removed", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("preview.html?template=order-adjustment");
+  await openEditor(page, "order-adjustment");
   const email = page.frameLocator("#template-frame");
   const summary = page.locator("#change-summary");
   const text = page.getByLabel("Text", { exact: true });
@@ -730,7 +745,7 @@ test("sections can be moved, duplicated and removed", async ({ page, context }) 
 });
 
 test("removing the original of a duplicate leaves nothing to reset", async ({ page }) => {
-  await page.goto("preview.html?template=order-adjustment");
+  await openEditor(page, "order-adjustment");
   const heading = page.frameLocator("#template-frame").getByText("Still on its way");
   const action = (name) => page.getByRole("button", { name, exact: true });
   const reset = page.getByRole("button", { name: /^Reset all/ });
@@ -755,7 +770,7 @@ test("removing the original of a duplicate leaves nothing to reset", async ({ pa
 });
 
 test("a single row of a list can be duplicated, moved and removed", async ({ page }) => {
-  await page.goto("preview.html?template=replenishment-reminder");
+  await openEditor(page, "replenishment-reminder");
   const email = page.frameLocator("#template-frame");
   const text = page.getByLabel("Text", { exact: true });
   const action = (name) =>
@@ -806,7 +821,7 @@ test("a single row of a list can be duplicated, moved and removed", async ({ pag
 });
 
 test("the heading of a list selects the whole block", async ({ page }) => {
-  await page.goto("preview.html?template=webinar-invitation");
+  await openEditor(page, "webinar-invitation");
   const email = page.frameLocator("#template-frame");
   await email.getByText("Speakers").click();
   const section = page.getByRole("group", { name: "Section", exact: true });
@@ -835,7 +850,7 @@ test("the heading of a list selects the whole block", async ({ page }) => {
 test("section buttons work from the keyboard and stop at the ends", async ({
   page,
 }) => {
-  await page.goto("preview.html?template=order-cancelled");
+  await openEditor(page, "order-cancelled");
   const email = page.frameLocator("#template-frame");
   await email.getByText("#6200600").click();
   const up = page.getByRole("button", { name: "Move up" });
@@ -857,7 +872,7 @@ test("section buttons work from the keyboard and stop at the ends", async ({
 test("one undo steps back through every change, whatever is selected", async ({
   page,
 }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const email = page.frameLocator("#template-frame");
   const summary = page.locator("#change-summary");
   const undo = summary.getByRole("button", { name: /^Undo/ });
@@ -917,7 +932,7 @@ test("one undo steps back through every change, whatever is selected", async ({
 });
 
 test("Ctrl+Z undoes from a field and from the email", async ({ page }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   await openHeading(page);
   const email = page.frameLocator("#template-frame");
   const heading = email.locator("h1");
@@ -940,7 +955,7 @@ test("Ctrl+Z undoes from a field and from the email", async ({ page }) => {
 });
 
 test("Ctrl+Z in a cleared color field puts back only the color", async ({ page }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   await openHeading(page);
   const text = page.getByLabel("Text", { exact: true });
   const heading = page.frameLocator("#template-frame").locator("h1");
@@ -966,7 +981,7 @@ test("pressing Enter again after the last Undo downloads nothing", async ({ page
   page.on("download", () => {
     downloads += 1;
   });
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   await openHeading(page);
   await page.getByLabel("Text", { exact: true }).fill("Hello");
   await page.getByRole("button", { name: "Undo text change" }).press("Enter");
@@ -987,7 +1002,7 @@ test("picking from a menu by keyboard returns the focus to its button", async ({
   await page.addInitScript(() => {
     navigator.clipboard.writeText = async () => {};
   });
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   for (const [menuButton, option, label] of [
     ["#copy-menu-button", "#copy-html-menu-item", "HTML copied"],
     ["#copy-menu-button", "#copy-text-menu-item", "Text copied"],
@@ -1012,7 +1027,7 @@ test("the Copy button ignores a press while it says that it copied", async ({ pa
   await page.addInitScript(() => {
     navigator.clipboard.writeText = async () => {};
   });
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const button = page.locator("#copy-menu-button");
   await selectOption(page, "#copy-menu-button", "#copy-html-menu-item");
   await expect(button).toHaveText("HTML copied");
@@ -1026,7 +1041,7 @@ test("the Copy button ignores a press while it says that it copied", async ({ pa
 test("removing sections one after another by keyboard keeps the place", async ({
   page,
 }) => {
-  await page.goto("preview.html?template=reengagement");
+  await openEditor(page, "reengagement");
   const email = page.frameLocator("#template-frame");
   const focused = email.locator("[tabindex]:focus");
   await email.locator("p[tabindex]", { hasText: "We miss you" }).focus();
@@ -1041,7 +1056,7 @@ test("removing sections one after another by keyboard keeps the place", async ({
 });
 
 test("Escape after a removal shows where the focus is, also after a click", async ({ page }) => {
-  await page.goto("preview.html?template=order-cancelled");
+  await openEditor(page, "order-cancelled");
   const email = page.frameLocator("#template-frame");
   await email.locator("h1").click();
   await page.getByRole("button", { name: "Remove", exact: true }).press("Enter");
@@ -1058,7 +1073,7 @@ test("Escape after a removal shows where the focus is, also after a click", asyn
 });
 
 test("a held key presses a section button once", async ({ page }) => {
-  await page.goto("preview.html?template=order-cancelled");
+  await openEditor(page, "order-cancelled");
   const headings = page.frameLocator("#template-frame").locator("h1");
   await headings.click();
   await page.getByRole("button", { name: "Remove", exact: true }).focus();
@@ -1071,7 +1086,7 @@ test("a held key presses a section button once", async ({ page }) => {
 test("a key released on an element opens it only when it was pressed there", async ({
   page,
 }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const heading = page.frameLocator("#template-frame").locator("h1[tabindex]");
   await heading.focus();
   const text = page.getByLabel("Text", { exact: true });
@@ -1092,7 +1107,7 @@ test("a key released on an element opens it only when it was pressed there", asy
 });
 
 test("Tab follows the order of the page, also through a duplicate", async ({ page }) => {
-  await page.goto("preview.html?template=order-cancelled");
+  await openEditor(page, "order-cancelled");
   const email = page.frameLocator("#template-frame");
   await email.getByRole("heading", { name: "Order cancelled" }).click();
   await page.getByRole("button", { name: "Duplicate" }).click();
@@ -1125,7 +1140,7 @@ test("Tab follows the order of the page, also through a duplicate", async ({ pag
 
 test("Escape returns to the email after a duplicate or a removal", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
-  await page.goto("preview.html?template=order-cancelled");
+  await openEditor(page, "order-cancelled");
   const email = page.frameLocator("#template-frame");
   const heading = email.locator("h1[tabindex]");
   const toggle = page.getByRole("button", { name: "Edit this email" });
@@ -1160,7 +1175,7 @@ test("Escape returns to the email after a duplicate or a removal", async ({ page
 });
 
 test("a section keeps its place when the brand color changes", async ({ page }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const email = page.frameLocator("#template-frame");
   await email.getByText("Open dashboard").click();
   await page.getByRole("button", { name: "Duplicate" }).click();
@@ -1175,7 +1190,7 @@ test("a section keeps its place when the brand color changes", async ({ page }) 
 });
 
 test("the line above a duplicated section can be edited on its own", async ({ page }) => {
-  await page.goto("preview.html?template=reengagement");
+  await openEditor(page, "reengagement");
   const email = page.frameLocator("#template-frame");
   const color = page.getByLabel("Background hex value");
   const line = email.locator("[data-edit-id='31']");
@@ -1193,7 +1208,7 @@ test("the line above a duplicated section can be edited on its own", async ({ pa
 });
 
 test("the inbox preview keeps its text while something else is selected", async ({ page }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const field = page.getByLabel("Inbox preview", { exact: true });
   await expect(field).toHaveValue(/^312 signups, .* need a look\.$/);
   await field.fill("450 signups\nthis week");
@@ -1216,7 +1231,7 @@ test("the inbox preview keeps its text while something else is selected", async 
 test("a new company name changes the whole email, and clearing it brings back the old one", async ({
   page,
 }) => {
-  await page.goto("preview.html?template=referral");
+  await openEditor(page, "referral");
   const email = page.frameLocator("#template-frame");
   const name = page.getByLabel("Company name", { exact: true });
   const reset = page.getByRole("button", { name: "Reset company name" });
@@ -1234,7 +1249,7 @@ test("a new company name changes the whole email, and clearing it brings back th
   await expect(page.locator("#last-change")).toHaveText("Last: company name");
   await expect.poll(() => readDownload(page)).toContain("using%20Lumen%20and");
 
-  await page.reload();
+  await reloadEditor(page);
   await expect(name).toHaveValue("Lumen");
   await expect(email.getByText("© 2026 Lumen Inc.")).toBeVisible();
 
@@ -1267,7 +1282,7 @@ test("a name with a hyphen works, and a save that has one opens with its edits",
   const name = page.getByLabel("Company name", { exact: true });
   const text = page.getByLabel("Text", { exact: true });
   const html = readFileSync(new URL("../templates/year-in-review.html", import.meta.url), "utf8");
-  await page.goto("preview.html?template=year-in-review");
+  await openEditor(page, "year-in-review");
   await expect(name).toHaveValue("Milepost");
   await openHeading(page);
   await text.fill("A good year");
@@ -1277,7 +1292,7 @@ test("a name with a hyphen works, and a save that has one opens with its edits",
     saved.name = { from: "Milepost", to: "T-Mobile" };
     localStorage.setItem(key, JSON.stringify({ ...saved, html: file }));
   }, html);
-  await page.reload();
+  await reloadEditor(page);
   await expect(name).toHaveValue("T-Mobile");
   await expect(email.getByRole("heading", { name: "A good year" })).toBeVisible();
   await expect(email.getByText("T-Mobile, 240 Harbor Way")).toBeVisible();
@@ -1296,7 +1311,7 @@ test("a name with a hyphen works, and a save that has one opens with its edits",
 });
 
 test("a header renamed by hand follows the company name after that", async ({ page }) => {
-  await page.goto("preview.html?template=year-in-review");
+  await openEditor(page, "year-in-review");
   const email = page.frameLocator("#template-frame");
   const name = page.getByLabel("Company name", { exact: true });
   await email.getByText("Milepost", { exact: true }).click();
@@ -1313,7 +1328,7 @@ test("a header renamed by hand follows the company name after that", async ({ pa
 });
 
 test("a heading with the new name follows it, and a link with the name stays", async ({ page }) => {
-  await page.goto("preview.html?template=account-billing-update");
+  await openEditor(page, "account-billing-update");
   const email = page.frameLocator("#template-frame");
   const name = page.getByLabel("Company name", { exact: true });
   const text = page.getByLabel("Text", { exact: true });
@@ -1330,7 +1345,7 @@ test("a heading with the new name follows it, and a link with the name stays", a
 });
 
 test("Ctrl+Z in a cleared company name puts back only the name", async ({ page }) => {
-  await page.goto("preview.html?template=year-in-review");
+  await openEditor(page, "year-in-review");
   const text = page.getByLabel("Text", { exact: true });
   await openHeading(page);
   await text.fill("A good year");
@@ -1349,7 +1364,7 @@ test("clicking the name in the email leads to the field that changes it everywhe
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("preview.html?template=year-in-review");
+  await openEditor(page, "year-in-review");
   const email = page.frameLocator("#template-frame");
   const name = page.getByLabel("Company name", { exact: true });
   const note = page.locator(".name-note");
@@ -1370,7 +1385,7 @@ test("clicking the name in the email leads to the field that changes it everywhe
 });
 
 test("the note says when no company name is left to change", async ({ page }) => {
-  await page.goto("preview.html?template=better-auth-magic-link");
+  await openEditor(page, "better-auth-magic-link");
   const name = page.getByLabel("Company name", { exact: true });
   const note = page.locator("#company-name-note");
   await expect(note).toHaveText("Used in 1 place in this email.");
@@ -1385,14 +1400,14 @@ test("the note says when no company name is left to change", async ({ page }) =>
 });
 
 test("an email without a company name has no field for it", async ({ page }) => {
-  await page.goto("preview.html?template=abandoned-cart");
+  await openEditor(page, "abandoned-cart");
   await expect(page.getByLabel("Inbox preview", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Company name", { exact: true })).toBeHidden();
 });
 
 test("download and copy stay in reach on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("preview.html?template=better-auth-change-email");
+  await openEditor(page, "better-auth-change-email");
   await page
     .frameLocator("#template-frame")
     .getByText("Confirm change", { exact: true })
@@ -1406,7 +1421,7 @@ test("download and copy stay in reach on a phone", async ({ page }) => {
 
 test("the section buttons stay in view on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   await page.frameLocator("#template-frame").locator("h1").click();
   const buttons = page.locator("#section-buttons");
   const text = page.getByLabel("Text", { exact: true });
@@ -1429,7 +1444,7 @@ test("on a phone the panel stays closed until something is edited", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 664 });
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const brand = page.getByLabel("Brand color hex value");
   await expect(brand).toBeHidden();
   await expect(page.locator("#download-link")).toBeInViewport({ ratio: 1 });
@@ -1460,7 +1475,7 @@ test("on a phone the panel stays closed until something is edited", async ({
 });
 
 test("a bar follows its number while someone types, and after an undo", async ({ page }) => {
-  await page.goto("preview.html?template=year-in-review");
+  await openEditor(page, "year-in-review");
   const email = page.frameLocator("#template-frame");
   const bars = email.locator('td[height="30"][bgcolor]');
   const text = page.getByLabel("Text", { exact: true });
@@ -1494,7 +1509,7 @@ test("a bar follows its number while someone types, and after an undo", async ({
 });
 
 test("a bar without a visible number has it as its description", async ({ page }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const email = page.frameLocator("#template-frame");
   const bar = email.getByRole("img", { name: /^last week/ }).first();
   await bar.click();
@@ -1512,7 +1527,7 @@ test("the count of unfinished links leads to each one until all have an address"
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("preview.html?template=year-in-review");
+  await openEditor(page, "year-in-review");
   const count = page.locator("#link-check");
   const next = count.getByRole("button", { name: "Show next" });
   const selected = page.frameLocator("#template-frame").locator("[data-edit-selected]");
@@ -1561,7 +1576,7 @@ test("the count of unfinished links leads to each one until all have an address"
 
 test("the first change leaves Show next under the pointer", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("preview.html?template=year-in-review");
+  await openEditor(page, "year-in-review");
   const next = page.locator("#next-link");
   // It has no place until the email has loaded.
   await expect(next).toBeVisible();
@@ -1581,7 +1596,7 @@ test("the first change leaves Show next under the pointer", async ({ page }) => 
 
 test("the last change says for a moment that the edits are saved", async ({ page }) => {
   await page.clock.install();
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const last = page.locator("#last-change");
   await page.getByLabel("Brand color hex value").fill("#123456");
   await expect(last).toHaveText("Saved in this browser");
@@ -1593,7 +1608,7 @@ test("the last change says for a moment that the edits are saved", async ({ page
 
 test("a small phone keeps the first field in view after a change", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
-  await page.goto("preview.html?template=price-drop");
+  await openEditor(page, "price-drop");
   await page.getByRole("button", { name: "Edit this email" }).click();
   await expect(page.locator("#checks")).toBeVisible();
   await page.frameLocator("#template-frame").getByText("Shop now").click();
@@ -1608,7 +1623,7 @@ test("a small phone keeps the first field in view after a change", async ({ page
 
 test("a link leads to the next unfinished one when the count is out of view", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
-  await page.goto("preview.html?template=year-in-review");
+  await openEditor(page, "year-in-review");
   const email = page.frameLocator("#template-frame");
   const link = page.getByLabel("Link", { exact: true });
   const noteOf = (field) => page.locator(".field", { has: field }).locator(".link-note");
@@ -1632,7 +1647,7 @@ test("a link leads to the next unfinished one when the count is out of view", as
 
 test("the section buttons stay in place after the last link is done", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("preview.html?template=year-in-review");
+  await openEditor(page, "year-in-review");
   const count = page.locator("#link-check");
   for (let links = 0; links < 3; links += 1) {
     await count.getByRole("button", { name: "Show next" }).click();
@@ -1662,7 +1677,7 @@ test("the section buttons stay in place after the last link is done", async ({ p
 
 test("a link with a warning still leads to the next one on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
-  await page.goto("preview.html?template=year-in-review");
+  await openEditor(page, "year-in-review");
   const email = page.frameLocator("#template-frame");
   const link = page.getByLabel("Link", { exact: true });
   const note = page.locator(".link-note");
@@ -1695,7 +1710,7 @@ test("links on the same words can be told apart", async ({ page }) => {
 test("unfinished links in removed and duplicated sections are counted as the email shows them", async ({
   page,
 }) => {
-  await page.goto("preview.html?template=waitlist-confirmation");
+  await openEditor(page, "waitlist-confirmation");
   const email = page.frameLocator("#template-frame");
   const count = page.locator("#link-count");
   await expect(count).toHaveText("6 links need an address");
@@ -1707,7 +1722,7 @@ test("unfinished links in removed and duplicated sections are counted as the ema
   await page.getByRole("button", { name: "Remove" }).click();
   await expect(count).toHaveText("6 links need an address");
 
-  await page.goto("preview.html?template=supabase-confirm-signup");
+  await openEditor(page, "supabase-confirm-signup");
   await expect(page.getByLabel("Inbox preview", { exact: true })).toBeVisible();
   await expect(count).toBeHidden();
 });
@@ -1716,7 +1731,7 @@ test("changing a button's link points to the text with the old link", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 664 });
-  await page.goto("preview.html?template=supabase-confirm-signup");
+  await openEditor(page, "supabase-confirm-signup");
   const email = page.frameLocator("#template-frame");
   const button = email.getByRole("link", { name: "Confirm email" });
   await button.click();
@@ -1736,7 +1751,7 @@ test("changing a button's link points to the text with the old link", async ({
 });
 
 test("a duplicated button is compared with the link written below it", async ({ page }) => {
-  await page.goto("preview.html?template=account-billing-update");
+  await openEditor(page, "account-billing-update");
   const buttons = page
     .frameLocator("#template-frame")
     .getByRole("link", { name: "Review billing details" });
@@ -1761,7 +1776,7 @@ test("a duplicated button is compared with the link written below it", async ({ 
 
 test("typing in the inbox preview keeps it in place", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
-  await page.goto("preview.html?template=supabase-confirm-signup");
+  await openEditor(page, "supabase-confirm-signup");
   const email = page.frameLocator("#template-frame");
   await email.getByRole("link", { name: "Confirm email" }).click();
   await page.getByLabel("Link", { exact: true }).fill("https://new.example/");
@@ -1792,7 +1807,7 @@ test("edits are still there on the next visit, for each template on its own", as
     return dialog.accept();
   });
 
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   await brand.fill("#123456");
   await rows.click();
   await page.getByRole("button", { name: "Duplicate" }).click();
@@ -1803,11 +1818,11 @@ test("edits are still there on the next visit, for each template on its own", as
   await page.locator("#download-link").click();
   const edited = readFileSync(await (await download).path(), "utf8");
 
-  await page.goto("preview.html?template=gift-decor");
+  await openEditor(page, "gift-decor");
   await expect(email.getByText("Popular pages")).toHaveCount(0);
   await expect(page.locator("#change-summary")).toBeHidden();
 
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   await expect(email.getByText("Popular pages")).toBeVisible();
   await expect(rows).toHaveCount(2);
   await expect(brand).toHaveValue("#123456");
@@ -1820,14 +1835,14 @@ test("edits are still there on the next visit, for each template on its own", as
 
 // Sets the name and the brand color in one email, and opens another.
 const openWithBrand = async (page, template) => {
-  await page.goto("preview.html?template=better-auth-verify-email");
+  await openEditor(page, "better-auth-verify-email");
   await page.getByLabel("Company name", { exact: true }).fill("Lumen");
   await page.getByLabel("Brand color hex value").fill("#6d28d9");
-  await page.goto(`preview.html?template=${template}`);
+  await openEditor(page, template);
 };
 
 test("the next email offers the brand, and one undo takes it back", async ({ page }) => {
-  await page.goto("preview.html?template=referral");
+  await openEditor(page, "referral");
   const offer = page.locator("#brand-offer");
   const name = page.getByLabel("Company name", { exact: true });
   const color = page.getByLabel("Brand color hex value");
@@ -1860,7 +1875,7 @@ test("the next email offers the brand, and one undo takes it back", async ({ pag
   await page.getByRole("button", { name: "Use my brand" }).click();
   await email.getByText("Know someone who'd like Lumen?").click();
   await expect(offer).toBeHidden();
-  await page.reload();
+  await reloadEditor(page);
   await expect(name).toHaveValue("Lumen");
   await expect(offer).toBeHidden();
 });
@@ -1873,17 +1888,17 @@ test("the brand can be turned down for one email, and forgotten for all", async 
   await expect(offer).toContainText("This email keeps Acme and its own color.");
   await expect(page.locator("#brand-note")).toBeFocused();
   await expect(page.locator("#change-summary")).toBeHidden();
-  await page.reload();
+  await reloadEditor(page);
   await expect(color).toHaveValue("#d9431c");
   await expect(offer).toBeHidden();
 
-  await page.goto("preview.html?template=supabase-magic-link");
+  await openEditor(page, "supabase-magic-link");
   await expect(offer).toContainText("Use your brand color here too?");
   await expect(offer).not.toContainText("Lumen");
   await page.getByRole("button", { name: "No thanks" }).click();
   await page.getByRole("button", { name: "Forget Lumen" }).click();
   await expect(offer).toContainText("Lumen is forgotten");
-  await page.goto("preview.html?template=price-drop");
+  await openEditor(page, "price-drop");
   await expect(color).toHaveValue("#9f1239");
   await expect(offer).toBeHidden();
 });
@@ -1906,7 +1921,7 @@ test("the brand offer stays while someone types a name, and then goes", async ({
   await name.fill("Nova");
   await page.getByRole("textbox", { name: "Inbox preview" }).click();
   await expect(offer).toBeHidden();
-  await page.goto("preview.html?template=price-drop");
+  await openEditor(page, "price-drop");
   await expect(offer).toContainText("Use your company name here too?");
   await expect(offer).toContainText("Nova");
 
@@ -1919,22 +1934,22 @@ test("the brand offer stays while someone types a name, and then goes", async ({
 
 test("a reset deletes the saved edits, and undoing it saves them again", async ({ page }) => {
   const text = page.getByLabel("Text", { exact: true });
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   await openHeading(page);
   const original = await text.textContent();
   await text.fill("A good week");
-  await page.reload();
+  await reloadEditor(page);
   await openHeading(page);
   await expect(text).toHaveText("A good week");
 
   await page.locator("#reset-all").click();
   await page.locator("#undo").click();
-  await page.reload();
+  await reloadEditor(page);
   await openHeading(page);
   await expect(text).toHaveText("A good week");
 
   await page.locator("#reset-all").click();
-  await page.reload();
+  await reloadEditor(page);
   await openHeading(page);
   await expect(text).toHaveText(original);
   await expect(page.locator("#change-summary")).toBeHidden();
@@ -1942,7 +1957,7 @@ test("a reset deletes the saved edits, and undoing it saves them again", async (
 
 test("edits stay on the template they were made on, until a reset", async ({ page }) => {
   const email = page.frameLocator("#template-frame");
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   await openHeading(page);
   await page.getByLabel("Text", { exact: true }).fill("A good week");
 
@@ -1951,7 +1966,7 @@ test("edits stay on the template they were made on, until a reset", async ({ pag
     const body = (await response.text()).replace(/<body[^>]*>/, "$&<p>New template</p>");
     await route.fulfill({ response, body });
   });
-  await page.reload();
+  await reloadEditor(page);
   await expect(email.getByRole("heading", { name: "A good week" })).toBeVisible();
   await expect(email.getByText("New template")).toHaveCount(0);
 
@@ -1970,7 +1985,7 @@ test("an export before the email has loaded has the saved edits", async ({ page,
       window.copied = text;
     };
   });
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   await openHeading(page);
   await page.getByLabel("Text", { exact: true }).fill("A good week");
 
@@ -2003,7 +2018,7 @@ test("leaving asks first when the browser can't save the edits", async ({ page }
     dialogs += 1;
     return dialog.dismiss();
   });
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   await openHeading(page);
   await page.getByLabel("Text", { exact: true }).fill("A good week");
   await expect(page.locator("#reset-all")).toHaveText("Reset all (1)");
@@ -2016,7 +2031,7 @@ test("leaving asks first when the browser can't save the edits", async ({ page }
 test("a tab takes over the edits that another one saved", async ({ page, context }) => {
   const other = await context.newPage();
   for (const tab of [page, other]) {
-    await tab.goto("preview.html?template=weekly-report");
+    await openEditor(tab, "weekly-report");
     await openHeading(tab);
   }
   const heading = (tab) => tab.getByLabel("Text", { exact: true });
@@ -2030,7 +2045,7 @@ test("a tab takes over the edits that another one saved", async ({ page, context
   await openWholeEmail(other);
   await other.getByLabel("Brand color hex value").fill("#123456");
   await expect(page.locator("#reset-all")).toHaveText("Reset all (2)");
-  await page.reload();
+  await reloadEditor(page);
   await openHeading(page);
   await expect(heading(page)).toHaveText("From the first tab");
   await openWholeEmail(page);
@@ -2052,9 +2067,9 @@ test("typing goes on in the same place after another tab made a change", async (
   page,
   context,
 }) => {
-  await page.goto("preview.html?template=policy-update");
+  await openEditor(page, "policy-update");
   const other = await context.newPage();
-  await other.goto("preview.html?template=policy-update");
+  await openEditor(other, "policy-update");
   const brand = other.getByLabel("Brand color hex value");
 
   await openHeading(page);
@@ -2079,7 +2094,7 @@ test("typing goes on in the same place after another tab made a change", async (
 });
 
 test("a page that the Back button brings back shows later edits", async ({ page }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   await openHeading(page);
   const text = page.getByLabel("Text", { exact: true });
   await text.fill("Before");
@@ -2115,7 +2130,7 @@ test("a picture that loads late leaves what another tab saved", async ({ page, c
   await loaded;
   await expect.poll(() => readDownload(page)).toContain('width="97"');
   for (const tab of [page, other]) {
-    await tab.reload();
+    await reloadEditor(tab);
     await expect(
       tab.frameLocator("#template-frame").getByRole("heading", { name: "From the other tab" }),
     ).toBeVisible();
@@ -2129,7 +2144,7 @@ test("saved edits that can't be read leave the original email", async ({ page })
     localStorage.setItem("email-templates:edits:gift-decor", "{");
   });
   for (const template of ["weekly-report", "gift-decor"]) {
-    await page.goto(`preview.html?template=${template}`);
+    await openEditor(page, template);
     await expect(page.locator("#panel-title")).toHaveText("Editor");
     await expect(page.locator("#change-summary")).toBeHidden();
   }
@@ -2169,7 +2184,7 @@ test("a template that failed to load once is exported only without saved edits",
   await selectOption(page, "#copy-menu-button", "#copy-html-menu-item");
   await expect(button).toHaveText("HTML copied");
 
-  await page.reload();
+  await reloadEditor(page);
   await openHeading(page);
   await heading.fill("A good week");
   await page.evaluate(() => {
@@ -2194,7 +2209,7 @@ test("a template that failed to load once is exported only without saved edits",
   }
   expect(await page.evaluate(() => window.copied)).toBeUndefined();
 
-  await page.reload();
+  await reloadEditor(page);
   await openHeading(page);
   await expect(heading).toHaveText("A good week");
   await expect(warning).toBeHidden();
@@ -2205,7 +2220,7 @@ test("mobile, stripped-CSS, and dark preview modes remain usable", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto("preview.html?template=product-promotion");
+  await openEditor(page, "product-promotion");
   await expect(page.locator("#template-frame")).toBeVisible();
   await expect(page.locator("#dark-menu-label")).toHaveText("Light");
 
@@ -2269,7 +2284,7 @@ test("mobile, stripped-CSS, and dark preview modes remain usable", async ({
 
 test("product promotion changes layout without overflow", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("preview.html?template=product-promotion");
+  await openEditor(page, "product-promotion");
   await expect(page.locator("#template-frame")).toHaveCSS("width", "624px");
 
   for (const [width, display] of [
@@ -2336,7 +2351,7 @@ test("a card says Continue editing while its template has saved edits", async ({
 
   // Another tab resets the email while this page stays open.
   const other = await page.context().newPage();
-  await other.goto("preview.html?template=supabase-reauthentication");
+  await openEditor(other, "supabase-reauthentication");
   await other.locator("#reset-all").click();
   await expect(card.getByText("Customize")).toBeVisible();
 
@@ -2351,7 +2366,7 @@ test("the Templates link goes back to the page that the template was opened from
   await page.goto("ecommerce-email-templates.html");
   await page.getByRole("link", { name: "Browse Abandonment", exact: true }).click();
   await expect(back).toHaveAccessibleName("Back to Ecommerce templates");
-  await page.reload();
+  await reloadEditor(page);
   await back.click();
   await expect(page).toHaveURL(/ecommerce-email-templates\.html$/);
 
@@ -2368,9 +2383,9 @@ test("a template opened from a shared link goes back to its own collection or ho
   page,
 }) => {
   const back = page.locator("#back-link");
-  await page.goto("preview.html?template=browse-abandonment");
+  await openEditor(page, "browse-abandonment");
   await expect(back).toHaveAttribute("href", "./index.html");
-  await page.goto("preview.html?template=supabase-magic-link");
+  await openEditor(page, "supabase-magic-link");
   await expect(back).toHaveAttribute("href", "./supabase.html");
   await page.goto("preview.html?template=browse-abandonment", {
     referer: "https://www.google.com/",
@@ -2465,7 +2480,7 @@ test("header search opens from a button on a phone", async ({ page }) => {
 });
 
 const openSentence = async (page, template = "policy-update", words = "Using Acme after") => {
-  await page.goto(`preview.html?template=${template}`);
+  await openEditor(page, template);
   await page.frameLocator("#template-frame").getByText(words).last().click();
   return page.getByLabel("Text", { exact: true });
 };
@@ -2749,7 +2764,7 @@ const LONG_LOGO = `<svg xmlns="http://www.w3.org/2000/svg" width="700" height="1
 const fulfillLogo = (route) =>
   route.fulfill({ contentType: "image/svg+xml", body: LONG_LOGO });
 const openLogo = async (page) => {
-  await page.goto("preview.html?template=price-drop");
+  await openEditor(page, "price-drop");
   const logo = page.frameLocator("#template-frame").locator("img").first();
   await logo.click();
   return { logo, link: page.getByLabel("Image link", { exact: true }) };
@@ -2784,8 +2799,7 @@ const findLetter = (page, words, at = 0) =>
   );
 
 const clickLetter = async (page, words, { at = 0, clickCount = 1 } = {}) => {
-  // The email takes clicks once it has its Tab stops.
-  await page.frameLocator("#template-frame").locator("[tabindex]").first().waitFor({ state: "attached" });
+  await waitForEditor(page);
   const { x, y } = await findLetter(page, words, at);
   await page.mouse.click(x, y, { clickCount });
 };
@@ -2804,7 +2818,7 @@ const readCaret = (box) =>
 
 test("a click on a word puts the caret there, so typing works right away", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("preview.html?template=policy-update");
+  await openEditor(page, "policy-update");
   const box = page.getByLabel("Text", { exact: true });
   const email = page.frameLocator("#template-frame");
 
@@ -2858,7 +2872,7 @@ test("a click on a word puts the caret there, so typing works right away", async
 
 test("a double-click and a drag select words in a link and a button too", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("preview.html?template=policy-update");
+  await openEditor(page, "policy-update");
   const box = page.getByLabel("Text", { exact: true });
 
   // A browser selects nothing there by itself.
@@ -2904,7 +2918,7 @@ test("a click finds its place after a line break and spaces that someone typed",
 test("a button and a heading take the caret too, and a picture leaves the focus alone", async ({
   page,
 }) => {
-  await page.goto("preview.html?template=weekly-report");
+  await openEditor(page, "weekly-report");
   const box = page.getByLabel("Text", { exact: true });
   const email = page.frameLocator("#template-frame");
 
@@ -2926,7 +2940,7 @@ test("a button and a heading take the caret too, and a picture leaves the focus 
 });
 
 test("a click far down a long text shows the caret in the box", async ({ page }) => {
-  await page.goto("preview.html?template=music-event-promotion");
+  await openEditor(page, "music-event-promotion");
   const box = page.getByLabel("Text", { exact: true });
   const words = await page
     .frameLocator("#template-frame")
@@ -2947,7 +2961,7 @@ test.describe("on a touch screen", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 664 } });
 
   test("a tap opens the text without the keyboard", async ({ page }) => {
-    await page.goto("preview.html?template=weekly-report");
+    await openEditor(page, "weekly-report");
     await expect.poll(() => readFrameState(page)).toBe("complete");
     const text = page.frameLocator("#template-frame").getByText("Top pages");
     await text.scrollIntoViewIfNeeded();
@@ -2972,7 +2986,7 @@ test("a new logo fits, in the email, the download and on the next visit", async 
   await expect(page.getByRole("button", { name: "Reset all (1)" })).toBeVisible();
   await expect.poll(() => readDownload(page)).toContain('width="97"');
 
-  await page.reload();
+  await reloadEditor(page);
   await expect(logo).toHaveCSS("width", "97px");
   await logo.click();
   await page.getByRole("button", { name: "Reset image link" }).click();
@@ -2983,7 +2997,7 @@ test("a new logo fits, in the email, the download and on the next visit", async 
 
 test("a new logo never shows in the size of the old one", async ({ page, context }) => {
   await context.route("https://logo.example/**", fulfillLogo);
-  await page.goto("preview.html?template=abandoned-cart");
+  await openEditor(page, "abandoned-cart");
   const logo = page.frameLocator("#template-frame").locator("img").first();
   await logo.click();
   // The file turns the outline of this picture off.
@@ -3084,7 +3098,7 @@ const openLogos = async (page, context, template) => {
   await context.route("https://logo.example/**", (route) =>
     route.request().url().includes("missing") ? route.fulfill({ status: 404 }) : fulfillLogo(route),
   );
-  await page.goto(`preview.html?template=${template}`);
+  await openEditor(page, template);
   const logos = page
     .frameLocator("#template-frame")
     .locator('img[src*="/acme"], img[src*="logo.example"]');
@@ -3161,7 +3175,7 @@ test("a logo on another background asks for another version", async ({ page, con
 
 test("the menu goes under the logo in a shipping email on a phone", async ({ page, context }) => {
   await context.route("https://logo.example/**", fulfillLogo);
-  await page.goto("preview.html?template=shipping-confirmation");
+  await openEditor(page, "shipping-confirmation");
   const email = page.frameLocator("#template-frame");
   const logo = email.locator("img").first();
   const menu = email.getByText("Store", { exact: true });
@@ -3194,7 +3208,7 @@ const serveLogos = async (context) => {
 };
 
 test("a brand color says which texts it makes hard to read, and fixes them", async ({ page }) => {
-  await page.goto("preview.html?template=shopping-deals");
+  await openEditor(page, "shopping-deals");
   const check = page.locator("#read-check");
   const note = page.locator("#element-fields .read-note:visible");
   const color = page.getByLabel("Brand color hex value");
@@ -3230,7 +3244,7 @@ test("a brand color says which texts it makes hard to read, and fixes them", asy
 test("the color of a text that is all bold can be fixed, and later edits are kept", async ({
   page,
 }) => {
-  await page.goto("preview.html?template=policy-update");
+  await openEditor(page, "policy-update");
   const email = page.frameLocator("#template-frame");
   const text = page.getByRole("textbox", { name: "Text", exact: true });
   const color = page.getByLabel("Text color hex value");
@@ -3246,7 +3260,7 @@ test("the color of a text that is all bold can be fixed, and later edits are kep
   await text.fill("Our new terms");
   await expect.poll(() => readDownload(page)).toContain("Our new terms");
 
-  await page.reload();
+  await reloadEditor(page);
   await expect(email.getByRole("heading", { name: "Our new terms" })).toBeVisible();
   await email.getByText("Effective Dec 15, 2026").click();
   await expect(color).toHaveValue("#1f1f1f");
@@ -3254,7 +3268,7 @@ test("the color of a text that is all bold can be fixed, and later edits are kep
 
 test("a second click after a fix does not reach the section buttons", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
-  await page.goto("preview.html?template=price-drop");
+  await openEditor(page, "price-drop");
   await page.getByLabel("Brand color hex value").fill("#ffe14d");
   await page.frameLocator("#template-frame").getByText("Shop now").click();
   const buttons = page.locator("#section-buttons");
@@ -3265,11 +3279,11 @@ test("a second click after a fix does not reach the section buttons", async ({ p
 });
 
 test("what is hard to read is still there on the next visit", async ({ page }) => {
-  await page.goto("preview.html?template=supabase-confirm-signup");
+  await openEditor(page, "supabase-confirm-signup");
   const check = page.locator("#read-check");
   await page.getByLabel("Brand color hex value").fill("#facc15");
   await expect(check).toContainText("1 text is hard to read");
-  await page.reload();
+  await reloadEditor(page);
   await expect(check).toContainText("1 text is hard to read");
   await check.getByRole("button", { name: "Show next" }).click();
   const note = page.locator("#element-fields .read-note:visible");
@@ -3321,7 +3335,7 @@ test("a dark logo that is put on a dark background too is counted there", async 
 
 const openLogoSetting = async (page, context, template) => {
   await serveLogos(context);
-  await page.goto(`preview.html?template=${template}`);
+  await openEditor(page, template);
   const setting = page.locator("#email-logo");
   return {
     setting,
@@ -3372,7 +3386,7 @@ test("the logo can be changed, cleared, undone and reset in the editor", async (
   await page.getByRole("button", { name: "Undo logo reset" }).click();
   await expect(link).toHaveValue("https://open.example/dark.png");
 
-  await page.reload();
+  await reloadEditor(page);
   await expect(link).toHaveValue("https://open.example/dark.png");
   await expect(thumb).toHaveAttribute("src", "https://open.example/dark.png");
 });
@@ -3405,7 +3419,7 @@ test("the logo setting changes all logos of the company, and asks for another ve
   await expect(logos.last()).toHaveAttribute("src", "https://open.example/light.png");
   await expect(logos.nth(1)).toHaveAttribute("src", /acme/);
 
-  await page.goto("preview.html?template=gift-card");
+  await openEditor(page, "gift-card");
   await page.getByRole("button", { name: "No thanks" }).click();
   await link.fill("https://open.example/dark.png");
   const offer = setting.locator(".logo-offer");
@@ -3459,7 +3473,7 @@ test("the next email offers the logo with the brand", async ({ page, context }) 
   await link.fill("https://open.example/dark.png");
   await expect(thumb).toHaveAttribute("src", /dark/);
   await expect(logos.first()).toHaveAttribute("src", /dark/);
-  await page.goto("preview.html?template=referral");
+  await openEditor(page, "referral");
   await expect(offer).toContainText("Use your logo here too?");
   await page.getByRole("button", { name: "Use my logo" }).click();
   await expect(offer).toHaveText("Your logo is in this email now.");
@@ -3468,11 +3482,11 @@ test("the next email offers the logo with the brand", async ({ page, context }) 
   await expect(offer).toHaveText("Your logo is in this email now.");
 
   await page.getByLabel("Company name", { exact: true }).fill("Lumen");
-  await page.goto("preview.html?template=birthday");
+  await openEditor(page, "birthday");
   await expect(offer).toContainText("Use your brand here too?");
   await page.getByRole("button", { name: "No thanks" }).click();
   await expect(offer).toContainText("This email keeps Acme and its own logo.");
-  await page.goto("preview.html?template=back-in-stock");
+  await openEditor(page, "back-in-stock");
   await page.getByRole("button", { name: "Use my brand" }).click();
   await expect(offer).toHaveText("Your name and logo are in this email now.");
   await page.getByRole("button", { name: "Undo your brand" }).click();
@@ -3481,7 +3495,7 @@ test("the next email offers the logo with the brand", async ({ page, context }) 
 
   // A logo that was taken off its website is not offered.
   await context.route("https://open.example/**", (route) => route.fulfill({ status: 404 }));
-  await page.goto("preview.html?template=webinar-invitation");
+  await openEditor(page, "webinar-invitation");
   await expect(offer).toContainText("Use your company name here too?");
   await expect(offer.locator("img")).toHaveCount(0);
 });
@@ -3502,7 +3516,7 @@ test("what is said about the logo stays right while a brand color is typed, and 
   await page.getByRole("textbox", { name: "Inbox preview" }).click();
   await expect.poll(async () => (await color.boundingBox()).y).toBeLessThan(before.y);
 
-  await page.goto("preview.html?template=gift-card");
+  await openEditor(page, "gift-card");
   await link.fill("https://open.example/dark.png");
   await setting.getByRole("button", { name: "Use this one" }).click();
   await expect(setting.locator(".logo-offer")).toContainText("Both logos are yours now.");
@@ -3519,7 +3533,7 @@ test("the brand offer goes once a logo is put in, and comes back when that is un
   const offer = page.locator("#brand-offer");
   await link.fill("https://open.example/dark.png");
   await expect(logos.first()).toHaveAttribute("src", /dark/);
-  await page.goto("preview.html?template=birthday");
+  await openEditor(page, "birthday");
   await expect(offer).toContainText("Use your logo here too?");
   await link.fill("https://open.example/dark-2.png");
   await expect(offer).toBeHidden();
