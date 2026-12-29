@@ -347,6 +347,7 @@ export const initElementPanel = ({
     const { key } = findHard(selected.id);
     const count = items.length;
     const all = count === 2 ? "Both" : `All ${count}`;
+    const { height } = controls.get(key).readNote.root.getBoundingClientRect();
     email.fixColors(items.flatMap(({ fixes }) => fixes));
     // Draws the fields with their new colors.
     select(target);
@@ -356,8 +357,11 @@ export const initElementPanel = ({
     };
     syncFields();
     onChange({ name: count > 1 ? "text colors change" : "text color change", target });
+    const { root } = controls.get(key).readNote;
+    // In a smaller box, a second click would hit the section buttons below it.
+    root.style.minHeight = `${height}px`;
     // The button that was pressed is gone, so a keyboard user would lose their place.
-    controls.get(key)?.readNote.root.querySelector("[tabindex]")?.focus();
+    root.querySelector("[tabindex]")?.focus();
   };
 
   const actionButton = (action) =>
@@ -378,7 +382,7 @@ export const initElementPanel = ({
   const syncSection = () => {
     sectionControls.hidden = !section;
     // A removed section leaves nothing selected, so that is said above the whole email.
-    hint.textContent = `${section ? "" : sectionMessage} Click anything in the email to edit it.`.trim();
+    hint.textContent = `${section ? "" : sectionMessage} Click anything in the email to edit it here.`.trim();
     if (!section) return;
 
     const name = nameSection(section);

@@ -636,7 +636,7 @@ test("the page opens on the whole email, and changes can be undone", async ({
 
   const settings = page.locator("#email-settings");
   await expect(page.locator("#panel-title")).toHaveText("Whole email");
-  await expect(page.getByText("Click anything in the email to edit it.")).toBeInViewport();
+  await expect(page.getByText("Click anything in the email to edit it here.")).toBeInViewport();
   await expect(brand).toBeVisible();
   await expect(email.locator("[data-edit-selected]")).toHaveCount(0);
 
@@ -670,7 +670,7 @@ test("the page opens on the whole email, and changes can be undone", async ({
   // A click beside the email clears the outline for a clean look.
   await page.locator("#preview-stage").click({ position: { x: 4, y: 200 } });
   await expect(email.locator("[data-edit-selected]")).toHaveCount(0);
-  await expect(page.getByText("Click anything in the email to edit it.")).toBeVisible();
+  await expect(page.getByText("Click anything in the email to edit it here.")).toBeVisible();
 });
 
 test("sections can be moved, duplicated and removed", async ({ page, context }) => {
@@ -2911,6 +2911,18 @@ test("a brand color says which texts it makes hard to read, and fixes them", asy
   await expect(check).toContainText("4 texts are hard to read");
   await page.getByRole("button", { name: "Reset all" }).click();
   await expect(check).toBeHidden();
+});
+
+test("a second click after a fix does not reach the section buttons", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto("preview.html?template=price-drop");
+  await page.getByLabel("Brand color hex value").fill("#ffe14d");
+  await page.frameLocator("#template-frame").getByText("Shop now").click();
+  const buttons = page.locator("#section-buttons");
+  const before = await buttons.boundingBox();
+  await page.getByRole("button", { name: "Fix this one" }).click();
+  await expect(page.getByText("This text is easy to read now.")).toBeVisible();
+  expect(await buttons.boundingBox()).toEqual(before);
 });
 
 test("what is hard to read is still there on the next visit", async ({ page }) => {
