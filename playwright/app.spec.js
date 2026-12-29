@@ -2013,6 +2013,115 @@ test("leaving asks first when the browser can't save the edits", async ({ page }
   await expect(page).toHaveURL(/preview\.html/);
 });
 
+test("a tab takes over the edits that another one saved", async ({ page, context }) => {
+  const other = await context.newPage();
+  for (const tab of [page, other]) {
+    await tab.goto("preview.html?template=weekly-report");
+    await openHeading(tab);
+  }
+  const heading = (tab) => tab.getByLabel("Text", { exact: true });
+  await heading(page).fill("From the first tab");
+  await expect(heading(other)).toHaveText("From the first tab");
+  await expect(other.locator("#last-change")).toHaveText("Updated from your other tab");
+  await expect(other.locator("#undo")).toBeHidden();
+  await expect(other.locator("#reset-all")).toHaveText("Reset all (1)");
+  await expect.poll(() => readDownload(other)).toContain("From the first tab");
+
+  await openWholeEmail(other);
+  await other.getByLabel("Brand color hex value").fill("#123456");
+  await expect(page.locator("#reset-all")).toHaveText("Reset all (2)");
+  await page.reload();
+  await openHeading(page);
+  await expect(heading(page)).toHaveText("From the first tab");
+  await openWholeEmail(page);
+  await expect(page.getByLabel("Brand color hex value")).toHaveValue("#123456");
+
+  await page.locator("#reset-all").click();
+  await expect(other.getByLabel("Brand color hex value")).not.toHaveValue("#123456");
+  await expect(other.locator("#last-change")).toHaveText("Updated from your other tab");
+  await expect(other.locator("#reset-all")).toBeHidden();
+
+  await page.locator("#undo").click();
+  await expect(other.getByLabel("Brand color hex value")).toHaveValue("#123456");
+  await other.getByLabel("Brand color hex value").fill("#654321");
+  await other.locator("#undo").click();
+  await expect(other.locator("#last-change")).toHaveText("Your edits are back");
+});
+
+test("typing goes on in the same place after another tab made a change", async ({
+  page,
+  context,
+}) => {
+  await page.goto("preview.html?template=policy-update");
+  const other = await context.newPage();
+  await other.goto("preview.html?template=policy-update");
+  const brand = other.getByLabel("Brand color hex value");
+
+  await openHeading(page);
+  const text = page.getByRole("textbox", { name: "Text", exact: true });
+  await text.fill("New terms");
+  await page.keyboard.press("Home");
+  await page.keyboard.type("Our ");
+  await brand.fill("#123456");
+  await expect(page.locator("#last-change")).toHaveText("Updated from your other tab");
+  await page.keyboard.type("own ");
+  await expect(text).toHaveText("Our own New terms");
+
+  await openWholeEmail(page);
+  const preview = page.getByRole("textbox", { name: "Inbox preview" });
+  await preview.fill("Terms change");
+  await page.keyboard.press("Home");
+  await brand.fill("#654321");
+  await expect(page.locator("#last-change")).toHaveText("Updated from your other tab");
+  await page.keyboard.type("Our ");
+  await expect(preview).toHaveValue("Our Terms change");
+  await expect(other.locator("#reset-all")).toHaveText("Reset all (3)");
+});
+
+test("a page that the Back button brings back shows later edits", async ({ page }) => {
+  await page.goto("preview.html?template=weekly-report");
+  await openHeading(page);
+  const text = page.getByLabel("Text", { exact: true });
+  await text.fill("Before");
+  // The browser keeps no pages for Back during a test, so this does what it would do.
+  await page.evaluate(() => {
+    const key = "email-templates:edits:weekly-report";
+    localStorage.setItem(key, localStorage.getItem(key).replaceAll("Before", "After"));
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+  await expect(text).toHaveText("After");
+  await expect(page.locator("#last-change")).toHaveText("Your edits are back");
+});
+
+test("a picture that loads late leaves what another tab saved", async ({ page, context }) => {
+  let load;
+  const isLoading = new Promise((resolve) => {
+    load = resolve;
+  });
+  const { link } = await openLogo(page);
+  await page.route("https://logo.example/**", async (route) => {
+    await isLoading;
+    await fulfillLogo(route);
+  });
+  await link.fill("https://logo.example/long.png");
+
+  const other = await context.newPage();
+  await other.goto("preview.html?template=price-drop", { waitUntil: "commit" });
+  await openHeading(other);
+  await other.getByLabel("Text", { exact: true }).fill("From the other tab");
+  await expect(page.locator("#last-change")).toHaveText("Updated from your other tab");
+  const loaded = page.waitForResponse("https://logo.example/**");
+  load();
+  await loaded;
+  await expect.poll(() => readDownload(page)).toContain('width="97"');
+  for (const tab of [page, other]) {
+    await tab.reload();
+    await expect(
+      tab.frameLocator("#template-frame").getByRole("heading", { name: "From the other tab" }),
+    ).toBeVisible();
+  }
+});
+
 test("saved edits that can't be read leave the original email", async ({ page }) => {
   await page.addInitScript(() => {
     const saved = { edits: [["99999:text0", "Lost"]], layout: [], colors: [], html: "", copyCount: 0 };
@@ -3116,6 +3225,31 @@ test("a brand color says which texts it makes hard to read, and fixes them", asy
   await expect(check).toContainText("4 texts are hard to read");
   await page.getByRole("button", { name: "Reset all" }).click();
   await expect(check).toBeHidden();
+});
+
+test("the color of a text that is all bold can be fixed, and later edits are kept", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=policy-update");
+  const email = page.frameLocator("#template-frame");
+  const text = page.getByRole("textbox", { name: "Text", exact: true });
+  const color = page.getByLabel("Text color hex value");
+  await email.getByText("Effective Dec 15, 2026").click();
+  await text.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.getByRole("button", { name: "Bold" }).click();
+  await color.fill("#ffffff");
+  await openHeading(page);
+  await color.fill("#ffffff");
+  await page.getByRole("button", { name: "Fix both texts" }).click();
+  await expect(page.getByText("Both texts are easy to read now.")).toBeVisible();
+  await text.fill("Our new terms");
+  await expect.poll(() => readDownload(page)).toContain("Our new terms");
+
+  await page.reload();
+  await expect(email.getByRole("heading", { name: "Our new terms" })).toBeVisible();
+  await email.getByText("Effective Dec 15, 2026").click();
+  await expect(color).toHaveValue("#1f1f1f");
 });
 
 test("a second click after a fix does not reach the section buttons", async ({ page }) => {

@@ -124,18 +124,28 @@ const readContrast = (color, backdrops) =>
 const isShown = (doc, node) =>
   node.isBody && ancestorsOf(doc, node).every((item) => !isHidden(doc, item));
 
-// Every text by the key of its color, with the one that is the hardest to read.
-const readTexts = (doc, refOf) => {
+// Every text by the key of its color, with the one that is the hardest to read. A text
+// is the one that the file has: when all of its words are bold or a link now, the
+// innermost element around them can be one that people added.
+const readTexts = (doc, fileDoc, refOf) => {
+  const findRoot = (node) => {
+    const ancestors = ancestorsOf(doc, node);
+    const ref = ancestors.map(refOf).find((value) => value !== null);
+    const id = parseInt(ref, 10);
+    const fileRoot = findTexts(fileDoc).get(fileDoc.nodes[id]);
+    const rootRef = ref.replace(/^\d+/, fileRoot?.id ?? id);
+    // A link that was added has the ref of its text too.
+    return { ref: rootRef, root: ancestors.findLast((item) => refOf(item) === rootRef) };
+  };
   const texts = new Map();
   doc.nodes
     .filter((node) => node.texts.length && isShown(doc, node))
     .forEach((node) => {
-      const root = findTexts(doc).get(node) ?? node;
+      const { ref, root } = findRoot(node);
       const { owner, color } = readColor(doc, node);
       const backdrops = findBackdrops(doc, node);
       if (!backdrops.length) return;
       const isOwnColor = owner && owner.id > root.id;
-      const ref = refOf(root);
       const key = `${ref}:${isOwnColor ? markColorOf(doc, owner) : "color"}`;
       const contrast = readContrast(color, backdrops);
       if (texts.get(key)?.contrast <= contrast) return;
@@ -246,7 +256,7 @@ const readLogos = (doc, fileDoc, refOf) =>
 export const checkReadability = ({ html, fileDoc, getPicture, after = null }) => {
   const doc = parseEmail(html);
   const refOf = (node) => getAttribute(sourceTag(doc, node), "data-edit-id");
-  const before = readTexts(fileDoc, (node) => String(node.id));
+  const before = readTexts(fileDoc, fileDoc, (node) => String(node.id));
   const isWorse = ({ key, contrast }) => {
     const [ref, property] = key.split(":");
     const id = parseInt(ref, 10);
@@ -257,7 +267,7 @@ export const checkReadability = ({ html, fileDoc, getPicture, after = null }) =>
   };
 
   const texts = new Map();
-  readTexts(doc, refOf).forEach((text) => {
+  readTexts(doc, fileDoc, refOf).forEach((text) => {
     if (text.contrast >= MIN_CONTRAST || !isWorse(text)) return;
     const { ref, key, at } = text;
     if (!texts.has(ref)) texts.set(ref, { kind: "text", ref, key, at, fixes: [] });

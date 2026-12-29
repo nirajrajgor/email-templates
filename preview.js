@@ -391,13 +391,23 @@ let downloadBlobUrl = null;
 
 const saveKey = editsKey(id);
 let isSaved = true;
+// What the browser has saved as far as this tab knows, and whether this tab saved it.
+let savedText = null;
+let isOwnSave = false;
+const readSaved = () => {
+  try {
+    return localStorage.getItem(saveKey);
+  } catch {
+    return null;
+  }
+};
 const saveEdits = () => {
   try {
-    if (email.countChanges()) {
-      localStorage.setItem(saveKey, JSON.stringify(email.getSaved()));
-    } else {
-      localStorage.removeItem(saveKey);
-    }
+    const text = email.countChanges() ? JSON.stringify(email.getSaved()) : null;
+    if (text === null) localStorage.removeItem(saveKey);
+    else localStorage.setItem(saveKey, text);
+    savedText = text;
+    isOwnSave = true;
     isSaved = true;
   } catch {
     // The storage can be full, or turned off in the browser's settings.
@@ -406,8 +416,10 @@ const saveEdits = () => {
 };
 
 const loadEmail = (html) => {
+  savedText = readSaved();
+  isOwnSave = false;
   try {
-    email.load(html, JSON.parse(localStorage.getItem(saveKey)));
+    email.load(html, JSON.parse(savedText));
     email.getHtml({ withIds: true });
   } catch {
     // Saved edits that can't be read must not keep the template from opening.
@@ -439,6 +451,8 @@ const SAVED_NOTE_TIME = 4000;
 // undefined until the first save, and null once the note is over.
 let savedTimer;
 let lastText = "";
+// Until something is changed here, the row says where the email's last change came from.
+let isFromOtherTab = false;
 
 const showLastChange = () => {
   const text = savedTimer ? SAVED_NOTE : lastText;
@@ -457,9 +471,10 @@ const syncChangeSummary = () => {
   const count = email.countChanges();
   const step = email.lastStep();
   // Moving a section and moving it back leaves no change, but two steps.
-  changeSummary.hidden = !count && !step;
+  changeSummary.hidden = !count && !step && !isFromOtherTab;
   // Changes without a step are from an earlier visit.
-  const restored = count ? "Your edits are back" : "";
+  const back = count ? "Your edits are back" : "";
+  const restored = isFromOtherTab ? "Updated from your other tab" : back;
   lastText = step ? `Last: ${step.name}` : restored;
   const isKept = count > 0 && isSaved;
   const isFirstSave = Boolean(step) && isKept && savedTimer === undefined;
@@ -499,6 +514,7 @@ const restartUpdateTimer = (delay = 150) => {
 const updateSoon = () => {
   // The release after a right click can go missing, and an edit means it is over.
   isHeld = false;
+  isFromOtherTab = false;
   saveEdits();
   syncChangeSummary();
   companyName.sync();
@@ -526,7 +542,8 @@ const pictureCheck = createPictureCheck({
   getLinks: email.listPictures,
   onSize: (src, size) => {
     if (!email.setPictureSize(src, size)) return;
-    saveEdits();
+    // Nobody changed anything here, so this must not replace what another tab saved.
+    if (isOwnSave && readSaved() === savedText) saveEdits();
     restartUpdateTimer(0);
   },
   onResult: () => elementPanel.showPictureResult(),
@@ -563,6 +580,29 @@ const refreshBrand = () => {
   companyName.refresh();
   customizer.refresh();
   syncBackground();
+};
+
+// Another tab can have the same template open, and each save has the whole email. So this
+// one takes over what the other one saved, or its next save would delete that. The steps
+// to undo go, because they would too.
+const takeNewerEdits = (html, { isOtherTab = false } = {}) => {
+  // Edits that could not be saved are only here.
+  if (!isSaved || readSaved() === savedText) return;
+  loadEmail(html);
+  isFromOtherTab = isOtherTab;
+  const focused = document.activeElement;
+  const { selectionStart, selectionEnd } = focused;
+  refreshBrand();
+  elementPanel.refresh();
+  // The fields were drawn again, and people go on typing where they were.
+  const field = !focused.isConnected && document.getElementById(focused.id);
+  if (field) {
+    field.focus({ preventScroll: true });
+    if (typeof selectionStart === "number") field.setSelectionRange(selectionStart, selectionEnd);
+  }
+  syncChangeSummary();
+  brandOffer.sync();
+  restartUpdateTimer();
 };
 
 const undo = () => {
@@ -701,6 +741,14 @@ const init = async () => {
       elementPanel.refresh();
       recordChange({ name: "your brand" });
     },
+  });
+
+  window.addEventListener("storage", ({ key }) => {
+    if (key === saveKey) takeNewerEdits(html, { isOtherTab: true });
+  });
+  // The browser's Back button can show this page as it was before later edits.
+  window.addEventListener("pageshow", ({ persisted }) => {
+    if (persisted) takeNewerEdits(html);
   });
 };
 

@@ -102,6 +102,40 @@ test("a color or a background that people set themselves counts too", () => {
   assert.deepEqual(find(email), []);
 });
 
+test("a text that is all bold or all a link now is still found, and its fix works", () => {
+  const wholes = [["bold"], ["link1"], ["link1", "bold"]];
+  let count = 0;
+  ids.forEach((id) => {
+    wholes.forEach((marks) => {
+      const email = open(id);
+      const refs = Object.keys(parseEmail(templates.get(`${id}.html`)).nodes).filter(
+        (ref) => email.describe(ref)?.id === ref,
+      );
+      refs.forEach((ref) => {
+        const { fields } = email.describe(ref);
+        const text = fields.find(({ kind }) => kind === "rich");
+        if (!text || (marks.includes("link1") ? !text.canLink : !text.canBold)) return;
+        email.setEdit(text, [[text.value.map(([characters]) => characters).join(""), ...marks]]);
+      });
+      // Bold words in a link have the color of the link.
+      const isColor = marks.length > 1 ? /:(?:color|linkColor)$/ : /:(?:color|boldColor|linkColor)$/;
+      const colors = refs
+        .flatMap((ref) => email.describe(ref).fields)
+        .filter(({ key }) => isColor.test(key));
+      colors.forEach((field) => email.setEdit(field, "#ffffff"));
+      const found = find(email);
+      found.forEach(({ ref, fixes }) => {
+        const keys = email.describe(ref).fields.map(({ key }) => key);
+        assert.ok(fixes.every(({ key }) => keys.includes(key)), `${id} ${ref} ${marks}`);
+      });
+      email.fixColors(found.flatMap(({ fixes }) => fixes));
+      assert.deepEqual(find(email), [], `${id} ${marks}`);
+      count += found.length;
+    });
+  });
+  assert.ok(count > 100);
+});
+
 test("the list goes on after the selected element, also in a duplicate", () => {
   const email = open("shopping-deals");
   email.setColor(email.colors[0], PURPLE);
