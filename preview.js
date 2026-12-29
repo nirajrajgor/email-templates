@@ -7,6 +7,7 @@ import { createEditedEmail } from "./edited-email.js";
 import { emailToText } from "./email-to-text.js";
 import { createPictureCheck } from "./picture-check.js";
 import { previewTemplates } from "./preview-templates.js";
+import { editsKey, hasSavedEdits } from "./saved-edits.js";
 
 const params = new URLSearchParams(window.location.search);
 const requestedId = params.get("template") || "purchase-confirmation";
@@ -380,9 +381,7 @@ const copyToClipboard = async (getContent, message) => {
 
 let downloadBlobUrl = null;
 
-// Edits are kept in this browser, for each template on its own. Every site on
-// nirajrajgor.github.io shares the storage, so the key starts with this one's name.
-const saveKey = `email-templates:edits:${id}`;
+const saveKey = editsKey(id);
 let isSaved = true;
 const saveEdits = () => {
   try {
@@ -395,14 +394,6 @@ const saveEdits = () => {
   } catch {
     // The storage can be full, or turned off in the browser's settings.
     isSaved = false;
-  }
-};
-
-const hasSavedEdits = () => {
-  try {
-    return localStorage.getItem(saveKey) !== null;
-  } catch {
-    return false;
   }
 };
 
@@ -608,7 +599,7 @@ const readEmail = async () => {
     return email.getHtml();
   }
   // The file alone would leave out the edits without a word.
-  if (hasSavedEdits()) throw new Error("Unable to load the saved edits");
+  if (hasSavedEdits(id)) throw new Error("Unable to load the saved edits");
   return getFileContent(template.file);
 };
 
@@ -628,7 +619,7 @@ const init = async () => {
     html = await getFileContent(template.file);
   } catch (error) {
     frame.src = template.file;
-    if (hasSavedEdits()) editsWarning.hidden = false;
+    if (hasSavedEdits(id)) editsWarning.hidden = false;
     else downloadLink.href = template.file;
     return;
   }

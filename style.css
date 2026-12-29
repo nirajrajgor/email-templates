@@ -632,7 +632,7 @@ main.container > section:first-of-type h1 {
   white-space: nowrap;
 }
 
-.catalog-card-download {
+.catalog-card-edit {
   align-items: center;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -652,17 +652,27 @@ main.container > section:first-of-type h1 {
     border-color 180ms ease;
 }
 
-.catalog-card-download svg {
+.catalog-card-edit svg {
   height: 0.9375rem;
   width: 0.9375rem;
 }
 
-.catalog-card-download:hover {
+.catalog-card-edit:hover {
   background: #f9fafb;
   border-color: #d0d5dd;
 }
 
-.catalog-card-download:focus-visible {
+.catalog-card-edit.is-edited {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+.catalog-card-edit.is-edited:hover {
+  background: #dbeafe;
+}
+
+.catalog-card-edit:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 2px;
 }
@@ -827,11 +837,11 @@ footer {
     gap: 0.5rem;
   }
 
-  .catalog-card-download {
+  .catalog-card-edit {
     padding: 0 0.5rem;
   }
 
-  .catalog-card-download-label {
+  .catalog-card-edit-label {
     clip-path: inset(50%);
     height: 1px;
     overflow: hidden;

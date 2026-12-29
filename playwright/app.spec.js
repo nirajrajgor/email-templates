@@ -2090,7 +2090,7 @@ test("the Supabase collection opens a working template preview", async ({
 
   await expect(page).toHaveURL(/supabase\.html$/);
 
-  await expect(page.getByRole("link", { name: "Download Reauthentication" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Customize Reauthentication" })).toBeVisible();
   await page.getByRole("link", { name: "Reauthentication", exact: true }).click();
 
   await expect(
@@ -2100,6 +2100,32 @@ test("the Supabase collection opens a working template preview", async ({
   ).toBeVisible();
   await page.locator("#copy-menu-button").click();
   await expect(page.getByText("Copy Supabase HTML")).toBeVisible();
+});
+
+test("a card says Continue editing while its template has saved edits", async ({
+  page,
+}) => {
+  await page.goto("supabase.html");
+  const cards = page.locator("article.wrapper");
+  const card = cards.filter({ hasText: "Reauthentication" });
+  await card.getByRole("link", { name: "Customize Reauthentication" }).click();
+
+  const heading = page.locator("#element-fields [role=textbox], #element-fields textarea");
+  await heading.first().fill("Your code");
+  await expect(page.locator("#saved-note")).toBeVisible();
+  await page.goBack();
+  await expect(card.getByText("Continue editing")).toBeVisible();
+  // Only that card changes.
+  await expect(cards.getByText("Continue editing")).toHaveCount(1);
+
+  // Another tab resets the email while this page stays open.
+  const other = await page.context().newPage();
+  await other.goto("preview.html?template=supabase-reauthentication");
+  await other.locator("#reset-all").click();
+  await expect(card.getByText("Customize")).toBeVisible();
+
+  await card.getByRole("link", { name: "Customize Reauthentication" }).click();
+  await expect(page).toHaveURL(/preview\.html\?template=supabase-reauthentication$/);
 });
 
 test("the Better Auth collection opens a working template preview", async ({
@@ -2127,7 +2153,7 @@ test("header search opens a template the homepage does not show", async ({
   page,
 }) => {
   await page.goto("index.html");
-  await expect(page.locator('article.wrapper a[download="gift-decor.html"]')).toHaveCount(0);
+  await expect(page.locator('article.wrapper a[href$="template=gift-decor"]')).toHaveCount(0);
 
   const search = page.getByRole("combobox", { name: "Search templates" });
   await search.fill("gift");
