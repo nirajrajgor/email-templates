@@ -2079,27 +2079,98 @@ test("the next email offers the brand, and one undo takes it back", async ({ pag
   await expect(offer).toBeHidden();
 });
 
-test("the brand can be turned down for one email, and forgotten for all", async ({ page }) => {
+test("an email that turned the brand down can still use it later", async ({ page }) => {
   await openWithBrand(page, "referral");
   const offer = page.locator("#brand-offer");
+  const name = page.getByLabel("Company name", { exact: true });
   const color = page.getByLabel("Brand color hex value");
-  await page.getByRole("button", { name: "No thanks" }).press("Enter");
-  await expect(offer).toContainText("This email keeps Acme and its own color.");
-  await expect(page.locator("#brand-note")).toBeFocused();
+  const notNow = page.getByRole("button", { name: "Not now" });
+  const expectLine = async () => {
+    await expect(offer).toHaveText("LumenUse my brand");
+    await expect(notNow).toBeHidden();
+    await expect(name).toHaveValue("Acme");
+    await expect(color).toHaveValue("#d9431c");
+  };
+  // Enter pressed twice must not use the brand after all.
+  await notNow.press("Enter");
+  await expect(offer).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expectLine();
   await expect(page.locator("#change-summary")).toBeHidden();
-  await reloadEditor(page);
-  await expect(color).toHaveValue("#d9431c");
-  await expect(offer).toBeHidden();
 
-  await openEditor(page, "supabase-magic-link");
+  await page.frameLocator("#template-frame").getByRole("heading").first().click();
+  await openWholeEmail(page);
+  await expectLine();
+  await reloadEditor(page);
+  await expectLine();
+
+  await page.getByRole("button", { name: "Use my brand" }).click();
+  await expect(offer).toHaveText("Your name and color are in this email now.");
+  await expect(name).toHaveValue("Lumen");
+  await expect(color).toHaveValue("#6d28d9");
+  await page.getByRole("button", { name: "Undo your brand" }).click();
+  await expectLine();
+
+  // Someone who types another name has made their choice, until they reset it.
+  await name.fill("Nova");
+  await name.press("Tab");
+  await expect(offer).toBeHidden();
+  await page.getByRole("button", { name: "Reset company name" }).click();
+  await expectLine();
+});
+
+test("an email with its own color can still take over the name", async ({ page }) => {
+  await openWithBrand(page, "referral");
+  const offer = page.locator("#brand-offer");
+  const name = page.getByLabel("Company name", { exact: true });
+  const color = page.getByLabel("Brand color hex value");
+  await page.getByRole("button", { name: "Not now" }).click();
+  await color.fill("#0f766e");
+  await color.press("Tab");
+  // The color here is the brand's now, so only the name is left.
+  await expect(offer).toHaveText("LumenUse this name");
+  await reloadEditor(page);
+  await expect(offer).toHaveText("LumenUse this name");
+
+  await page.getByRole("button", { name: "Use this name" }).click();
+  await expect(name).toHaveValue("Lumen");
+  await expect(color).toHaveValue("#0f766e");
+  await page.getByRole("button", { name: "Undo your brand" }).click();
+  await expect(offer).toHaveText("LumenUse this name");
+  await page.getByRole("button", { name: "Reset brand color" }).click();
+  await expect(offer).toHaveText("LumenUse my brand");
+
+  // Without an answer, a color of their own is one too.
+  await openEditor(page, "price-drop");
+  await expect(offer).toContainText("Use your brand here too?");
+  await color.fill("#1d4ed8");
+  await color.press("Tab");
+  await expect(offer).toHaveText("LumenUse this name");
+});
+
+test("the line shows what of the brand an email can use", async ({ page }) => {
+  await openWithBrand(page, "supabase-magic-link");
+  const offer = page.locator("#brand-offer");
   await expect(offer).toContainText("Use your brand color here too?");
   await expect(offer).not.toContainText("Lumen");
-  await page.getByRole("button", { name: "No thanks" }).click();
-  await page.getByRole("button", { name: "Forget Lumen" }).click();
-  await expect(offer).toContainText("Lumen is forgotten");
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(offer).toHaveText("#6d28d9Use my color");
+
+  // Another email asks again, and so does this one after the brand has changed.
+  await openEditor(page, "referral");
+  await expect(offer).toContainText("Use your brand here too?");
+  await page.getByLabel("Company name", { exact: true }).fill("Northwind Outdoor Supply Company");
+  await page.getByLabel("Brand color hex value").fill("#0f766e");
+  await openEditor(page, "supabase-magic-link");
+  await expect(offer).toContainText("Use your brand color here too?");
+
+  // A long name is cut short, and the button stays on the line.
   await openEditor(page, "price-drop");
-  await expect(color).toHaveValue("#9f1239");
-  await expect(offer).toBeHidden();
+  await page.getByRole("button", { name: "Not now" }).click();
+  const button = await page.getByRole("button", { name: "Use my brand" }).boundingBox();
+  const box = await offer.boundingBox();
+  expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width);
+  expect(box.height).toBeLessThan(45);
 });
 
 test("the brand offer stays while someone types a name, and then goes", async ({ page }) => {
@@ -2107,7 +2178,7 @@ test("the brand offer stays while someone types a name, and then goes", async ({
   const offer = page.locator("#brand-offer");
   const name = page.getByLabel("Company name", { exact: true });
   await name.press("Shift+Tab");
-  await expect(page.getByRole("button", { name: "No thanks" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Not now" })).toBeFocused();
   await name.fill("Nova");
   await expect(page.locator("#company-name-note")).toContainText("Changed in");
   await expect(offer).toBeVisible();
@@ -2124,9 +2195,9 @@ test("the brand offer stays while someone types a name, and then goes", async ({
   await expect(offer).toContainText("Use your company name here too?");
   await expect(offer).toContainText("Nova");
 
-  // After another name is typed, "No thanks" only closes the box.
+  // After another name is typed, "Not now" only closes the box.
   await name.fill("Zed");
-  await page.getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Not now" }).click();
   await expect(offer).toBeHidden();
   await expect(name).toHaveValue("Zed");
 });
@@ -3732,7 +3803,7 @@ test("the logo setting changes all logos of the company, and asks for another ve
   await expect(logos.nth(1)).toHaveAttribute("src", /acme/);
 
   await openEditor(page, "gift-card");
-  await page.getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Not now" }).click();
   await link.fill("https://open.example/dark.png");
   const offer = setting.locator(".logo-offer");
   await expect(offer).toContainText("so a light version of yours shows best");
@@ -3796,8 +3867,12 @@ test("the next email offers the logo with the brand", async ({ page, context }) 
   await page.getByLabel("Company name", { exact: true }).fill("Lumen");
   await openEditor(page, "birthday");
   await expect(offer).toContainText("Use your brand here too?");
-  await page.getByRole("button", { name: "No thanks" }).click();
-  await expect(offer).toContainText("This email keeps Acme and its own logo.");
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(offer).toHaveText("LumenUse my brand");
+  // The logo is not in the line, but it comes along and fits right away.
+  await page.getByRole("button", { name: "Use my brand" }).click();
+  await expect(offer).toHaveText("Your name and logo are in this email now.");
+  await expect(logos.first()).toHaveAttribute("src", /dark/);
   await openEditor(page, "back-in-stock");
   await page.getByRole("button", { name: "Use my brand" }).click();
   await expect(offer).toHaveText("Your name and logo are in this email now.");
