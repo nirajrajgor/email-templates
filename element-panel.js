@@ -290,7 +290,24 @@ export const initElementPanel = ({
     if (count.textContent !== text) count.textContent = text;
   };
 
-  const syncFields = () => {
+  // What is said about the logo is above the colors, so those would jump while someone picks
+  // one. It keeps its height until the colors are left, and hides when it needs more.
+  const holdLogoNotes = (isHeld) => {
+    const notes = controls.get(logoKey)?.notes;
+    if (!notes) return;
+    if (!isHeld) notes.style.height = "";
+    else if (!notes.style.height) {
+      notes.style.height = `${notes.getBoundingClientRect().height}px`;
+    }
+  };
+  const syncLogoNotes = () => {
+    const { notes } = controls.get(logoKey);
+    const isCut = notes.style.height && notes.scrollHeight > notes.clientHeight + 1;
+    notes.style.visibility = isCut ? "hidden" : "";
+  };
+
+  const syncFields = ({ isUndo = false } = {}) => {
+    holdLogoNotes(!isUndo && brandColors.contains(document.activeElement));
     const mismatches = email.findLinkMismatches();
     const unfinished = email.findUnfinishedLinks(target);
     readability = email.checkReadability(getLogoPicture, target);
@@ -311,12 +328,8 @@ export const initElementPanel = ({
     controls.forEach((control, key) => {
       const { reset, warning, note, offer } = control;
       reset.hidden = !email.isEdited(key);
-      // The boxes of the logo are above the colors, so those would jump while someone picks
-      // one. They wait until the colors are left.
-      if (key !== logoKey || !brandColors.contains(document.activeElement)) {
-        offer?.sync();
-        if (control.readNote) syncReadNote(control, key);
-      }
+      offer?.sync();
+      if (control.readNote) syncReadNote(control, key);
       if (!warning) return;
       const message = getWarning(key, mismatches);
       // Writing the same text again would make a screen reader repeat it.
@@ -324,7 +337,9 @@ export const initElementPanel = ({
       warning.hidden = !message;
       if (note) syncLinkNote(control, key, unfinished);
     });
-    if (logoKey) syncLogo();
+    if (!logoKey) return;
+    syncLogo();
+    syncLogoNotes();
   };
   brandColors.addEventListener("focusout", ({ relatedTarget }) => {
     if (!brandColors.contains(relatedTarget)) setTimeout(syncFields);
@@ -374,6 +389,9 @@ export const initElementPanel = ({
       isUsable: isPictureUsable,
       isHeld: () => Boolean(findHard(ref)) || getLogoPicture(email.getEdit(`${ref}:src`)) === undefined,
       findHard,
+      isUnchecked: (other) =>
+        readability.unchecked.some(({ key, isBlocked, isOnDark }) =>
+          key === `${other}:src` && isBlocked && isOnDark),
       pastLinks: pastLogos.get(ref),
       wanted: wantedLogo?.ref === ref ? wantedLogo.version : null,
       onReplace: (others) => {
@@ -670,7 +688,7 @@ export const initElementPanel = ({
     const field = { key, kind: "url", label: "Logo", source: "", value: logo.link ?? "" };
     emailLogo.append(renderField(field));
     const control = controls.get(key);
-    const { input, offer, readNote } = control;
+    const { root, input, offer, readNote } = control;
     input.placeholder = "Paste your logo's link";
     const row = document.createElement("div");
     row.className = "logo-row";
@@ -679,7 +697,10 @@ export const initElementPanel = ({
     row.append(control.thumb.root, input);
     control.count = document.createElement("p");
     control.count.className = "field-note";
-    readNote.root.before(control.count);
+    control.notes = document.createElement("div");
+    control.notes.className = "logo-notes";
+    control.notes.append(control.count, readNote.root, offer.root);
+    root.append(control.notes);
   };
 
   // The panel is about one thing at a time: the whole email, or what was clicked in it.
@@ -891,6 +912,7 @@ export const initElementPanel = ({
       needsReveal = true;
       readCheck.hidden = true;
       refresh(ref);
+      syncFields({ isUndo: true });
       if (focusedRef !== null && !email.isPresent(focusedRef)) {
         focusedRef = target;
       }

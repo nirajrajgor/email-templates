@@ -511,14 +511,14 @@ const restartUpdateTimer = (delay = 150) => {
     updateDownload();
   }, delay);
 };
-const updateSoon = () => {
+const updateSoon = ({ isUndo } = {}) => {
   // The release after a right click can go missing, and an edit means it is over.
   isHeld = false;
   isFromOtherTab = false;
   saveEdits();
   syncChangeSummary();
   companyName.sync();
-  brandOffer.sync();
+  brandOffer.sync({ isUndo });
   restartUpdateTimer();
 };
 
@@ -614,7 +614,7 @@ const undo = () => {
   const focused = document.activeElement;
   refreshBrand();
   elementPanel.showUndone(step.target);
-  updateSoon();
+  updateSoon({ isUndo: true });
 
   // The fields were drawn again, and the button hides after the last step. Pressing
   // Enter once more must not start a download, so the focus goes beside it.

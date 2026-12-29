@@ -679,6 +679,12 @@ body {
   padding: 4px;
 }
 
+/* Its height can be held, which must not let a box show below it. */
+.logo-notes {
+  display: flow-root;
+  overflow: hidden;
+}
+
 .logo-thumb img {
   display: block;
   max-height: 100%;

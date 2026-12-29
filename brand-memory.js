@@ -10,9 +10,7 @@ const isSet = (part) => Boolean(part) && part.from !== part.to;
 const isValid = (brand) =>
   typeof brand?.id === "string" &&
   ["string", "undefined"].includes(typeof brand.name) &&
-  [brand.color, brand.background].every(
-    (color) => color === undefined || /^#[0-9a-f]{6}$/i.test(color),
-  ) &&
+  (brand.color === undefined || /^#[0-9a-f]{6}$/.test(brand.color)) &&
   (brand.logo === undefined || /^https?:\/\//i.test(brand.logo));
 
 // A brand without a logo has the key that it had before there were any.
@@ -63,13 +61,7 @@ export const createBrandMemory = ({ id, getParts, getStorage = () => localStorag
         // Another name is another brand, and the color and the logo don't belong to that.
         const isOther = before?.name && name !== before.name;
         const pickRest = (key) => (isOther && !isSet(parts[key]) ? undefined : pickPart(key));
-        const logo = pickRest("logo");
-        // The color behind the logo, in the email that it comes from.
-        const source = isSet(parts.logo)
-          ? parts.logo
-          : [own, before].find((brand) => brand?.logo === logo);
-        const background = (logo && source?.background) || undefined;
-        brands.push({ id, name, color: pickRest("color"), logo, background });
+        brands.push({ id, name, color: pickRest("color"), logo: pickRest("logo") });
       }
       write({ ...state, brands });
     },
@@ -96,8 +88,6 @@ export const createBrandMemory = ({ id, getParts, getStorage = () => localStorag
     },
     // The name of the brand, which this email may have no place for.
     getName: () => read().brands.at(-1)?.name,
-    // The color to show its logo on, because a white one needs a dark one.
-    getLogoBackground: () => read().brands.at(-1)?.background,
     forget: () => write({ brands: [], declined: {} }),
   };
 };

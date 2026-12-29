@@ -5,12 +5,12 @@ import { createBrandMemory } from "./brand-memory.js";
 import { createLogoThumb } from "./logo-thumb.js";
 import { createButton, createElement } from "./offer-box.js";
 
-const FIELDS = "#company-name input, #email-logo input, #brand-colors input";
+const FIELDS = "#company-name input, #brand-colors input";
 
 const listWords = (words) => words.join(", ").replace(/, ([^,]*)$/, " and $1");
 const isWhole = (parts) => Object.values(parts).filter(Boolean).length > 1;
 const PARTS = { name: "company name", logo: "logo", color: "color" };
-const nameOnly = (parts) => PARTS[Object.keys(PARTS).find((key) => parts[key])];
+const describeOnly = (parts) => PARTS[Object.keys(PARTS).find((key) => parts[key])];
 
 export const initBrandOffer = ({ id, email, onUse }) => {
   const container = document.getElementById("brand-offer");
@@ -49,7 +49,7 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     showNote(
       isWhole(offer)
         ? `Your ${listWords(parts)} are in this email now.`
-        : `Your ${nameOnly(offer)} is in this email now.`,
+        : `Your ${describeOnly(offer)} is in this email now.`,
     );
   };
 
@@ -66,7 +66,7 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     memory.decline();
     const own = listWords(["logo", "color"].filter((key) => offer[key]));
     const kept = [offer.name && from, own && `its own ${own}`].filter(Boolean).join(" and ");
-    const what = isWhole(offer) ? "brand" : nameOnly(offer);
+    const what = isWhole(offer) ? "brand" : describeOnly(offer);
     showNote(
       `This email keeps ${kept}. Other emails will still ask.`,
       createButton("text-button", `Forget ${name ?? `this ${what}`}`, () => forget(name, what)),
@@ -79,7 +79,8 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     const brand = createElement("p", "brand-offer-brand");
     if (offer.logo) {
       const thumb = createLogoThumb();
-      thumb.sync({ src: offer.logo, background: memory.getLogoBackground() });
+      // On the background that it would get here.
+      thumb.sync({ src: offer.logo, background: email.findLogos().logos[0].background });
       thumb.image.addEventListener("error", () => {
         brokenLogos.add(offer.logo);
         sync();
@@ -98,9 +99,9 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     }
     if (offer.color) brand.append(createElement("span", "brand-offer-color", offer.color));
 
-    const only = offer.color ? "brand color" : nameOnly(offer);
+    const only = offer.color ? "brand color" : describeOnly(offer);
     const what = isWhole(offer) ? "brand" : only;
-    const useOnly = offer.name ? "Use this name" : `Use my ${nameOnly(offer)}`;
+    const useOnly = offer.name ? "Use this name" : `Use my ${describeOnly(offer)}`;
     const buttons = createElement("div", "offer-buttons");
     buttons.append(
       createButton(
@@ -123,10 +124,10 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     return Object.keys(rest).length ? rest : null;
   };
 
-  const sync = () => {
+  const sync = ({ isUndo = false } = {}) => {
     memory.sync();
     // The box is above these fields, so they would jump while someone types in them.
-    if (document.activeElement?.matches(FIELDS)) return;
+    if (!isUndo && document.activeElement?.matches(FIELDS)) return;
     const parts = readParts();
     if (note && note.parts !== parts) note = null;
     const offer = note ? null : findOffer();
@@ -154,7 +155,7 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     if (event.target.matches(FIELDS)) setTimeout(syncAfterPress);
   });
   // Another tab can have a new brand.
-  window.addEventListener("storage", sync);
+  window.addEventListener("storage", () => sync());
   sync();
 
   return {

@@ -171,6 +171,6 @@ test("a logo is part of the brand once it has loaded", () => {
   email.setLogo(LINK);
   assert.equal(email.getBrandParts().logo.to, "");
   email.setPictureSize(LINK, { width: 200, height: 50 });
-  assert.deepEqual(email.getBrandParts().logo, { from: "", to: LINK, background: "#ffffff" });
+  assert.deepEqual(email.getBrandParts().logo, { from: "", to: LINK });
   assert.equal(open("better-auth-magic-link").getBrandParts().logo, undefined);
 });

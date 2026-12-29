@@ -3485,3 +3485,65 @@ test("the next email offers the logo with the brand", async ({ page, context }) 
   await expect(offer).toContainText("Use your company name here too?");
   await expect(offer.locator("img")).toHaveCount(0);
 });
+
+test("what is said about the logo stays right while a brand color is typed, and after an undo", async ({
+  page,
+  context,
+}) => {
+  const { setting, link } = await openLogoSetting(page, context, "login-alert");
+  const color = page.getByLabel("Brand color hex value");
+  const warning = setting.locator(".read-note");
+  await link.fill("https://open.example/dark.png");
+  await expect(warning).toBeVisible();
+  const before = await color.boundingBox();
+  await color.fill("#fde68a");
+  await expect(warning).toBeHidden();
+  expect(await color.boundingBox()).toEqual(before);
+  await page.getByRole("textbox", { name: "Inbox preview" }).click();
+  await expect.poll(async () => (await color.boundingBox()).y).toBeLessThan(before.y);
+
+  await page.goto("preview.html?template=gift-card");
+  await link.fill("https://open.example/dark.png");
+  await setting.getByRole("button", { name: "Use this one" }).click();
+  await expect(setting.locator(".logo-offer")).toContainText("Both logos are yours now.");
+  await color.press("ControlOrMeta+z");
+  await expect(color).toBeFocused();
+  await expect(setting.getByRole("button", { name: "Use this one" })).toBeVisible();
+});
+
+test("the brand offer goes once a logo is put in, and comes back when that is undone", async ({
+  page,
+  context,
+}) => {
+  const { link, logos } = await openLogoSetting(page, context, "price-drop");
+  const offer = page.locator("#brand-offer");
+  await link.fill("https://open.example/dark.png");
+  await expect(logos.first()).toHaveAttribute("src", /dark/);
+  await page.goto("preview.html?template=birthday");
+  await expect(offer).toContainText("Use your logo here too?");
+  await link.fill("https://open.example/dark-2.png");
+  await expect(offer).toBeHidden();
+  await expect(link).toBeFocused();
+  await link.press("ControlOrMeta+z");
+  await expect(offer).toContainText("Use your logo here too?");
+  await page.getByRole("button", { name: "Use my logo" }).click();
+  await page.getByLabel("Company name", { exact: true }).press("ControlOrMeta+z");
+  await expect(offer).toContainText("Use your logo here too?");
+});
+
+test("a second logo that can't be checked, or is still the old one, is mentioned", async ({
+  page,
+  context,
+}) => {
+  const { setting, link } = await openLogoSetting(page, context, "gift-card");
+  await page.getByLabel("Company name", { exact: true }).fill("Lumen");
+  const nameNote = page.locator("#company-name-note");
+  await expect(nameNote).toContainText("The logo still says Acme.");
+  await link.fill("https://closed.example/dark.png");
+  await expect(nameNote).toContainText("One of the logos still says Acme.");
+  await setting.getByRole("button", { name: "Use this one" }).click();
+  await expect(setting.locator(".logo-offer")).toHaveText(
+    "Both logos are yours now. We can't check the other one from here. Its background is dark, so a light version works best.",
+  );
+  await expect(nameNote).not.toContainText("Acme");
+});

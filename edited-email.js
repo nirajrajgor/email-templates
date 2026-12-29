@@ -310,7 +310,7 @@ export const createEditedEmail = ({
       fillEdits();
     },
     // The name, the brand color and the logo, each with from and to, for an email that has
-    // them. The logo also has the color behind it. It counts once it has loaded, so not while its link is half typed.
+    // them. A logo counts once it has loaded, so not while its link is half typed.
     getBrandParts: () => {
       const [logo] = getLogos().logos;
       return {
@@ -318,13 +318,7 @@ export const createEditedEmail = ({
         ...(colors.length && {
           color: { from: colors[0].from.toLowerCase(), to: colors[0].to.toLowerCase() },
         }),
-        ...(logo && {
-          logo: {
-            from: "",
-            to: pictures.has(logo.link) ? logo.link : "",
-            background: logo.background,
-          },
-        }),
+        ...(logo && { logo: { from: "", to: pictures.has(logo.link) ? logo.link : "" } }),
       };
     },
     // Call this when someone leaves the field.
