@@ -15,10 +15,11 @@ const COLOR = "#111111";
 
 // Opens an email, which starts with the name Acme and the color #111111.
 const setUp = (storage = createStorage()) => {
-  const open = (id, { name = "Acme", color = COLOR } = {}) => {
+  const open = (id, { name = "Acme", color = COLOR, hasLogo } = {}) => {
     const parts = {
       ...(name && { name: { from: name, to: name } }),
       ...(color && { color: { from: color, to: color } }),
+      ...(hasLogo && { logo: { from: "", to: "" } }),
     };
     const memory = createBrandMemory({ id, getParts: () => parts, getStorage: () => storage });
     const set = (values) => {
@@ -143,4 +144,32 @@ test("storage that is off or can't be read offers nothing", () => {
     openNext("a").set({ name: "Lumen" });
     assert.deepEqual(openNext("b").findOffer(), { name: "Lumen" });
   });
+});
+
+test("a logo is offered to emails that have one", () => {
+  const { open } = setUp();
+  const logo = "https://lumen.example/white.png";
+  open("a", { hasLogo: true }).set({ name: "Lumen", logo });
+  const other = open("b", { hasLogo: true });
+  assert.deepEqual(other.findOffer(), { name: "Lumen", logo });
+  assert.deepEqual(open("c").findOffer(), { name: "Lumen" });
+
+  // An email without a logo leaves it as it was.
+  open("c").set({ name: "Lumen", color: "#222222" });
+  assert.deepEqual(other.findOffer(), { name: "Lumen", color: "#222222", logo });
+
+  // The logo of the first brand doesn't belong to the second one.
+  open("d").set({ name: "Nova" });
+  assert.deepEqual(other.findOffer(), { name: "Nova" });
+});
+
+test("a brand that was declined before there were logos stays declined", () => {
+  const { storage, open } = setUp();
+  const brands = [{ id: "a", name: "Lumen", color: "#222222" }];
+  const declined = { b: '["Lumen","#222222"]' };
+  storage.setItem("email-templates:brand", JSON.stringify({ brands, declined }));
+  const email = open("b", { hasLogo: true });
+  assert.equal(email.findOffer(), null);
+  open("a", { hasLogo: true }).set({ logo: "https://lumen.example/logo.png" });
+  assert.equal(email.findOffer().logo, "https://lumen.example/logo.png");
 });

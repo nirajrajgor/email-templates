@@ -4,10 +4,15 @@ import { createFieldHead } from "./customizer.js";
 
 const PLACES = { logo: "the logo", code: "the promo code", web: "web addresses", email: "email addresses" };
 
-const listOldNames = (found, name) => {
-  const places = Object.keys(PLACES).filter((key) => found.has(key));
+// logos are those of the company, which can have new pictures already.
+const listOldNames = (found, name, logos) => {
+  const left = logos.filter(({ link }) => link === undefined).length;
+  const names = { ...PLACES, ...(left < logos.length && { logo: "one of the logos" }) };
+  const places = Object.keys(PLACES).filter(
+    (key) => found.has(key) && (key !== "logo" || !logos.length || left),
+  );
   if (!places.length) return "";
-  const list = places.map((key) => PLACES[key]).join(", ").replace(/, ([^,]*)$/, " and $1");
+  const list = places.map((key) => names[key]).join(", ").replace(/, ([^,]*)$/, " and $1");
   const verb = places.length === 1 && PLACES[places[0]].startsWith("the") ? "says" : "say";
   return ` ${list[0].toUpperCase()}${list.slice(1)} still ${verb} ${name}.`;
 };
@@ -52,7 +57,7 @@ export const initCompanyName = ({ email, onChange }) => {
     if (!input.value.trim()) return `While this is empty, the email says ${from}.`;
     const places = `${count} ${count === 1 ? "place" : "places"}`;
     if (from === to) return `Used in ${places} in this email.`;
-    return `Changed in ${places}.${listOldNames(email.findOldNames(), from)}`;
+    return `Changed in ${places}.${listOldNames(email.findOldNames(), from, email.findLogos().logos)}`;
   };
 
   // Sections and texts with the name in them can change too.

@@ -511,14 +511,14 @@ const restartUpdateTimer = (delay = 150) => {
     updateDownload();
   }, delay);
 };
-const updateSoon = () => {
+const updateSoon = ({ isUndo } = {}) => {
   // The release after a right click can go missing, and an edit means it is over.
   isHeld = false;
   isFromOtherTab = false;
   saveEdits();
   syncChangeSummary();
   companyName.sync();
-  brandOffer.sync();
+  brandOffer.sync({ isUndo });
   restartUpdateTimer();
 };
 
@@ -544,6 +544,8 @@ const pictureCheck = createPictureCheck({
     if (!email.setPictureSize(src, size)) return;
     // Nobody changed anything here, so this must not replace what another tab saved.
     if (isOwnSave && readSaved() === savedText) saveEdits();
+    // The next email can have a logo once it has loaded.
+    brandOffer?.sync();
     restartUpdateTimer(0);
   },
   onResult: () => elementPanel.showPictureResult(),
@@ -568,6 +570,7 @@ const elementPanel = initElementPanel({
     companyName.focus();
   },
   hasPictureFailed: pictureCheck.hasFailed,
+  hasPictureLoaded: pictureCheck.hasLoaded,
   isPictureUsable: pictureCheck.isUsable,
   getLogoPicture,
 });
@@ -611,7 +614,7 @@ const undo = () => {
   const focused = document.activeElement;
   refreshBrand();
   elementPanel.showUndone(step.target);
-  updateSoon();
+  updateSoon({ isUndo: true });
 
   // The fields were drawn again, and the button hides after the last step. Pressing
   // Enter once more must not start a download, so the focus goes beside it.
@@ -731,12 +734,16 @@ const init = async () => {
   brandOffer = initBrandOffer({
     id,
     email,
-    onUse: ({ name, color }) => {
+    onUse: ({ name, color, logo, logoSize }) => {
       if (name) {
         email.setName(name);
         email.settleName();
       }
       if (color) email.setColor(email.colors[0], color);
+      if (logo) {
+        if (logoSize) email.setPictureSize(logo, logoSize);
+        email.setLogo(logo);
+      }
       refreshBrand();
       elementPanel.refresh();
       recordChange({ name: "your brand" });

@@ -7,6 +7,7 @@ import { createColorInput, createFieldHead } from "./customizer.js";
 import { getMissingScheme, isLinkProperty, isLocalFile, isSvgLink } from "./email-edits.js";
 import { isListBlock, isRow, parseKey } from "./email-sections.js";
 import { createLogoOffer } from "./logo-offer.js";
+import { createLogoThumb } from "./logo-thumb.js";
 import { countHardToRead, createReadNote } from "./read-note.js";
 import { listMarks, toText } from "./rich-text.js";
 import { createTextBox } from "./text-box.js";
@@ -37,9 +38,11 @@ const HINT = "Click anything in the email to edit it here.";
 const TYPE_HINT = "Click any text in the email and type. Click anything else to edit it here.";
 const canType = window.matchMedia("(pointer: fine)");
 
+// An embedded image is thousands of characters that nobody can edit.
+const showLink = (link) => (link.startsWith("data:") ? "" : link);
+
 const createLineInput = ({ source, value, kind, onInput }) => {
   const isText = kind === "text";
-  // An embedded image is thousands of characters that nobody can edit.
   const isEmbedded = source.startsWith("data:");
   const input = document.createElement(isText ? "textarea" : "input");
   if (isText) input.rows = 1;
@@ -48,7 +51,7 @@ const createLineInput = ({ source, value, kind, onInput }) => {
   if (isEmbedded) {
     input.placeholder = "Paste a link to replace it";
   }
-  input.value = value.startsWith("data:") ? "" : value;
+  input.value = showLink(value);
   input.addEventListener("input", () =>
     onInput(isEmbedded && !input.value ? source : input.value),
   );
@@ -94,10 +97,13 @@ export const initElementPanel = ({
   onSelect,
   onOpenName,
   hasPictureFailed,
+  hasPictureLoaded,
   isPictureUsable,
   getLogoPicture,
 }) => {
   const emailSettings = document.getElementById("email-settings");
+  const emailLogo = document.getElementById("email-logo");
+  const brandColors = document.getElementById("brand-colors");
   const inboxPreview = document.getElementById("inbox-preview");
   const linkCheck = document.getElementById("link-check");
   const linkCount = document.getElementById("link-count");
@@ -137,6 +143,9 @@ export const initElementPanel = ({
   // Where Enter or Space went down in the email. A release alone opens nothing.
   let pressed = null;
   let inboxPreviewKey = null;
+  // The key of the logo in the email settings, while those show. It is also the key of the
+  // field that a click on that logo opens, and there is only one of the two at a time.
+  let logoKey = null;
   // The link that "Show next" goes on from, when that is not the selected element.
   let shownLink = null;
   // What checkReadability found.
@@ -259,7 +268,46 @@ export const initElementPanel = ({
     note.button.hidden = !hasNext || isBelow;
   };
 
-  const syncFields = () => {
+  // The logo in the email settings stands for all logos of the company.
+  const syncLogo = () => {
+    const { logos, brandCount } = email.findLogos();
+    const { reset, warning, thumb, count, offer } = controls.get(logoKey);
+    const [{ src, link, background }] = logos;
+    reset.hidden = link === undefined;
+    const isShown = link === undefined || hasPictureLoaded(link);
+    thumb.sync({ src: isShown ? src : null, background: background ?? email.getBackground() });
+    const changed = logos.filter((logo) => logo.link !== undefined).length;
+    const all = `${logos.length} places`;
+    let text = "";
+    if (link === undefined) text = `Used in ${all} in this email.`;
+    else {
+      text = `Changed in ${changed === logos.length ? all : `${changed} of ${all}`}.`;
+      if (brandCount) {
+        text += ` The ${brandCount} Acme logos left are placeholders for other brands.`;
+      }
+    }
+    count.hidden = logos.length === 1 || !offer.root.hidden || !warning.hidden;
+    if (count.textContent !== text) count.textContent = text;
+  };
+
+  // What is said about the logo is above the colors, so those would jump while someone picks
+  // one. It keeps its height until the colors are left, and hides when it needs more.
+  const holdLogoNotes = (isHeld) => {
+    const notes = controls.get(logoKey)?.notes;
+    if (!notes) return;
+    if (!isHeld) notes.style.height = "";
+    else if (!notes.style.height) {
+      notes.style.height = `${notes.getBoundingClientRect().height}px`;
+    }
+  };
+  const syncLogoNotes = () => {
+    const { notes } = controls.get(logoKey);
+    const isCut = notes.style.height && notes.scrollHeight > notes.clientHeight + 1;
+    notes.style.visibility = isCut ? "hidden" : "";
+  };
+
+  const syncFields = ({ isUndo = false } = {}) => {
+    holdLogoNotes(!isUndo && brandColors.contains(document.activeElement));
     const mismatches = email.findLinkMismatches();
     const unfinished = email.findUnfinishedLinks(target);
     readability = email.checkReadability(getLogoPicture, target);
@@ -289,11 +337,21 @@ export const initElementPanel = ({
       warning.hidden = !message;
       if (note) syncLinkNote(control, key, unfinished);
     });
+    if (!logoKey) return;
+    syncLogo();
+    syncLogoNotes();
   };
+  brandColors.addEventListener("focusout", ({ relatedTarget }) => {
+    if (!brandColors.contains(relatedTarget)) setTimeout(syncFields);
+  });
 
   // On a phone a warning can be below the part of the panel that shows.
   const revealWarning = (warning) => {
-    if (warning && !warning.hidden) warning.scrollIntoView({ block: "nearest" });
+    if (!warning || warning.hidden) return;
+    warning.scrollIntoView({ block: "nearest" });
+    // The logo has fields above and below it, so its link could scroll out of view.
+    const input = controls.get(logoKey)?.input;
+    if (input && input === document.activeElement) input.scrollIntoView({ block: "nearest" });
   };
 
   const createLinkNote = (key) => {
@@ -331,6 +389,9 @@ export const initElementPanel = ({
       isUsable: isPictureUsable,
       isHeld: () => Boolean(findHard(ref)) || getLogoPicture(email.getEdit(`${ref}:src`)) === undefined,
       findHard,
+      isUnchecked: (other) =>
+        readability.unchecked.some(({ key, isBlocked, isOnDark }) =>
+          key === `${other}:src` && isBlocked && isOnDark),
       pastLinks: pastLogos.get(ref),
       wanted: wantedLogo?.ref === ref ? wantedLogo.version : null,
       onReplace: (others) => {
@@ -459,7 +520,8 @@ export const initElementPanel = ({
     });
 
   const setEdit = (field, value, { name: done, burst = "" } = {}) => {
-    email.setEdit(field, value);
+    if (field.key === logoKey) email.setLogo(value);
+    else email.setEdit(field, value);
     // A link that is typed over can come back with its address. One that a button took
     // off can't, because the next link can be on other words.
     if (field.kind === "rich" && done) {
@@ -487,7 +549,8 @@ export const initElementPanel = ({
       tag: isRich ? "span" : "label",
       label: field.label,
       onReset: ({ isKeyboard }) => {
-        email.resetEdit(field.key);
+        if (field.key === logoKey) email.resetLogos();
+        else email.resetEdit(field.key);
         reportEdit(field, { name: "reset" });
         refresh();
         revealWarning(controls.get(field.key)?.warning);
@@ -569,6 +632,7 @@ export const initElementPanel = ({
     controls.set(field.key, {
       root: wrapper,
       label: text,
+      input,
       box,
       source: field.source,
       reset,
@@ -608,6 +672,37 @@ export const initElementPanel = ({
     inboxPreview.replaceChildren(...(field ? [renderField(field)] : []));
   };
 
+  // Keeps the field that is there, because a brand color draws the settings again with
+  // each letter.
+  const renderLogo = () => {
+    const [logo] = target === null ? email.findLogos().logos : [];
+    const key = logo ? `${logo.ref}:src` : null;
+    if (key && key === logoKey) {
+      controls.get(key).input.value = showLink(logo.link ?? "");
+      return;
+    }
+    controls.delete(logoKey);
+    logoKey = key;
+    emailLogo.replaceChildren();
+    if (!key) return;
+    const field = { key, kind: "url", label: "Logo", source: "", value: logo.link ?? "" };
+    emailLogo.append(renderField(field));
+    const control = controls.get(key);
+    const { root, input, offer, readNote } = control;
+    input.placeholder = "Paste your logo's link";
+    const row = document.createElement("div");
+    row.className = "logo-row";
+    control.thumb = createLogoThumb();
+    input.before(row);
+    row.append(control.thumb.root, input);
+    control.count = document.createElement("p");
+    control.count.className = "field-note";
+    control.notes = document.createElement("div");
+    control.notes.className = "logo-notes";
+    control.notes.append(control.count, readNote.root, offer.root);
+    root.append(control.notes);
+  };
+
   // The panel is about one thing at a time: the whole email, or what was clicked in it.
   const showView = () => {
     const isEmail = target === null;
@@ -631,9 +726,10 @@ export const initElementPanel = ({
     shownLink = null;
     fixed = null;
     controls.forEach((_, key) => {
-      if (key !== inboxPreviewKey) controls.delete(key);
+      if (key !== inboxPreviewKey && key !== logoKey) controls.delete(key);
     });
     showView();
+    renderLogo();
     fieldList.replaceChildren(...(selected?.fields ?? []).map(renderField));
     wantedLogo = null;
     mark("data-edit-section", section?.ref ?? null);
@@ -816,6 +912,7 @@ export const initElementPanel = ({
       needsReveal = true;
       readCheck.hidden = true;
       refresh(ref);
+      syncFields({ isUndo: true });
       if (focusedRef !== null && !email.isPresent(focusedRef)) {
         focusedRef = target;
       }

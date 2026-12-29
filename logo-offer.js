@@ -17,7 +17,7 @@ const describe = ({ refs, isOld, place, version }) => {
   };
 };
 
-const describeDone = ({ count, brandCount }, hard) => {
+const describeDone = ({ count, brandCount }, hard, isUnchecked) => {
   const all = `${count === 2 ? "Both" : `All ${count}`} logos are yours now.`;
   const [first] = hard;
   const background = first?.isOnDark ? "dark" : "light";
@@ -26,7 +26,8 @@ const describeDone = ({ count, brandCount }, hard) => {
     hard.length > 1
       ? `${hard.length} of them are hard to read.`
       : `${one} is hard to read on its ${background} background.`;
-  const done = first ? `${all} ${problem}` : all;
+  const doubt = `We can't check ${one.toLowerCase()} from here. Its background is dark, so a light version works best.`;
+  const done = [all, first ? problem : isUnchecked && doubt].filter(Boolean).join(" ");
   if (!brandCount) return done;
   return brandCount === 1
     ? `${done} The Acme logo left is a placeholder for another brand.`
@@ -35,13 +36,15 @@ const describeDone = ({ count, brandCount }, hard) => {
 
 // pastLinks collects the pictures that this logo had. wanted is "light" or "dark" when
 // people came here to put in that version. isHeld is true while this logo is hard to read
-// itself, or nobody knows yet, and findHard returns what is wrong with another one.
+// itself, or nobody knows yet, findHard returns what is wrong with another one,
+// and isUnchecked says whether one on a dark background can't be checked.
 export const createLogoOffer = ({
   ref,
   email,
   isUsable,
   isHeld,
   findHard,
+  isUnchecked,
   pastLinks,
   wanted,
   onReplace,
@@ -108,7 +111,11 @@ export const createLogoOffer = ({
     const offer = isReady ? email.findOtherLogos(ref, pastLinks) : null;
     let note = "";
     if (!offer && link !== undefined && link === copied) {
-      note = describeDone(done, done.refs.map(findHard).filter(Boolean));
+      note = describeDone(
+        done,
+        done.refs.map(findHard).filter(Boolean),
+        done.refs.some(isUnchecked),
+      );
     } else if (wanted && link === undefined) {
       note = `Paste the address of a ${wanted} version of your logo here.`;
     }

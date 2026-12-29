@@ -659,10 +659,40 @@ body {
   border-color: #f97066;
 }
 
+.logo-row,
 .color-row {
   align-items: center;
   display: flex;
   gap: 8px;
+}
+
+.logo-thumb {
+  align-items: center;
+  background: #f9fafb;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  display: flex;
+  flex: 0 0 72px;
+  height: 36px;
+  justify-content: center;
+  overflow: hidden;
+  padding: 4px;
+}
+
+/* Its height can be held, which must not let a box show below it. */
+.logo-notes {
+  display: flow-root;
+  overflow: hidden;
+}
+
+.logo-thumb img {
+  display: block;
+  max-height: 100%;
+  max-width: 100%;
+}
+
+.logo-thumb img[hidden] {
+  display: none;
 }
 
 .color-row input[type="color"] {
