@@ -2119,6 +2119,35 @@ test("an email that turned the brand down can still use it later", async ({ page
   await expectLine();
 });
 
+test("an email with its own color can still take over the name", async ({ page }) => {
+  await openWithBrand(page, "referral");
+  const offer = page.locator("#brand-offer");
+  const name = page.getByLabel("Company name", { exact: true });
+  const color = page.getByLabel("Brand color hex value");
+  await page.getByRole("button", { name: "Not now" }).click();
+  await color.fill("#0f766e");
+  await color.press("Tab");
+  // The color here is the brand's now, so only the name is left.
+  await expect(offer).toHaveText("LumenUse this name");
+  await reloadEditor(page);
+  await expect(offer).toHaveText("LumenUse this name");
+
+  await page.getByRole("button", { name: "Use this name" }).click();
+  await expect(name).toHaveValue("Lumen");
+  await expect(color).toHaveValue("#0f766e");
+  await page.getByRole("button", { name: "Undo your brand" }).click();
+  await expect(offer).toHaveText("LumenUse this name");
+  await page.getByRole("button", { name: "Reset brand color" }).click();
+  await expect(offer).toHaveText("LumenUse my brand");
+
+  // Without an answer, a color of their own is one too.
+  await openEditor(page, "price-drop");
+  await expect(offer).toContainText("Use your brand here too?");
+  await color.fill("#1d4ed8");
+  await color.press("Tab");
+  await expect(offer).toHaveText("LumenUse this name");
+});
+
 test("the line shows what of the brand an email can use", async ({ page }) => {
   await openWithBrand(page, "supabase-magic-link");
   const offer = page.locator("#brand-offer");

@@ -1,5 +1,6 @@
 // The box at the top of the panel that offers the name, the logo and the color from
-// another email. After "Not now" it is one line, for someone who changes their mind.
+// another email. After "Not now", or with another color, it is one line, for someone who
+// changes their mind.
 
 import { afterPress } from "./after-press.js";
 import { createBrandMemory } from "./brand-memory.js";
@@ -56,8 +57,7 @@ export const initBrandOffer = ({ id, email, onUse }) => {
 
   const decline = (parts) => {
     // Someone who has typed another name or color since then needs no answer.
-    if (parts !== readParts()) return sync();
-    memory.decline();
+    if (parts === readParts()) memory.decline();
     sync();
     // The button that was pressed is gone. The one in the line must not get the focus, or
     // pressing Enter twice would use the brand.
@@ -75,13 +75,13 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     return thumb;
   };
 
-  const renderOffer = (offer, isDeclined) => {
+  const renderOffer = (offer, isAnswered) => {
     const parts = readParts();
-    container.className = isDeclined ? "offer is-line" : "offer";
+    container.className = isAnswered ? "offer is-line" : "offer";
     const thumb = offer.logo ? createThumb(offer.logo) : null;
     logoImage = thumb?.image ?? null;
     const brand = createElement("p", "brand-offer-brand");
-    if (thumb && !(isDeclined && offer.name)) brand.append(thumb.root);
+    if (thumb && !(isAnswered && offer.name)) brand.append(thumb.root);
     if (offer.color) {
       const swatch = createElement("span", "brand-offer-swatch");
       swatch.style.background = offer.color;
@@ -92,17 +92,17 @@ export const initBrandOffer = ({ id, email, onUse }) => {
       name.title = offer.name;
       brand.append(name);
     }
-    if (offer.color && !(isDeclined && offer.name)) {
+    if (offer.color && !(isAnswered && offer.name)) {
       brand.append(createElement("span", "brand-offer-color", offer.color));
     }
 
     const useOnly = offer.name ? "Use this name" : `Use my ${describeOnly(offer)}`;
     const useButton = createButton(
-      isDeclined ? "text-button" : "action-button primary",
+      isAnswered ? "text-button" : "action-button primary",
       isWhole(offer) ? "Use my brand" : useOnly,
       () => use(offer),
     );
-    if (isDeclined) return container.replaceChildren(brand, useButton);
+    if (isAnswered) return container.replaceChildren(brand, useButton);
 
     const only = offer.color ? "brand color" : describeOnly(offer);
     const what = isWhole(offer) ? "brand" : only;
@@ -131,14 +131,14 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     const parts = readParts();
     if (note && note.parts !== parts) note = null;
     const offer = note ? null : findOffer();
-    const isDeclined = memory.isDeclined();
+    const isAnswered = memory.isAnswered();
     // Drawing the same box again would drop the focus of what is in it.
-    const next = JSON.stringify([note?.text, offer, isDeclined, parts]);
+    const next = JSON.stringify([note?.text, offer, isAnswered, parts]);
     if (next === shown) return;
     shown = next;
     container.hidden = !note && !offer;
     if (note) renderNote();
-    else if (offer) renderOffer(offer, isDeclined);
+    else if (offer) renderOffer(offer, isAnswered);
     else container.replaceChildren();
   };
 
