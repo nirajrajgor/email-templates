@@ -7,6 +7,7 @@
 
 import {
   addMark,
+  findCaretAfter,
   findMarked,
   findTyped,
   findTypingMarks,
@@ -23,8 +24,12 @@ const ICONS = {
 };
 const KEYS = { b: "bold", k: "link" };
 
-// Where the caret was, for a box that is drawn anew by an undo.
-let lastCaret = { id: null, at: 0 };
+// Where the caret was, and in which text, for a box that is drawn anew by an undo.
+let lastCaret = { id: null, at: 0, text: "" };
+
+// Counts how often the caret was moved. Typing in another place is another step for an
+// undo, also in a box that was drawn anew for the same text.
+let burst = 0;
 
 const readBox = (node) =>
   [...node.childNodes]
@@ -100,9 +105,6 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
   let replaced = null;
   // Typing goes on with these marks, for as long as the caret stays there.
   let typing = null;
-  // Counts how often the caret was moved. Typing in another place is another step for
-  // an undo.
-  let burst = 0;
 
   const root = document.createElement("div");
   root.className = "text-box";
@@ -232,7 +234,7 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
     // Words that were all deleted take their link or bold along.
     const used = listMarks(runs);
     typing = { at, marks: marks.filter((mark) => used.includes(mark)) };
-    lastCaret = { id, at };
+    lastCaret = { id, at, text: toText(runs) };
     return { start: at, end: at };
   };
 
@@ -295,7 +297,13 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
   });
   let isNew = true;
   box.addEventListener("focus", () => {
-    if (isNew && lastCaret.id === id) select(box, { start: lastCaret.at, end: lastCaret.at });
+    if (isNew && lastCaret.id === id) {
+      // An undo leaves the caret where it took words away, or behind those it brought back.
+      const text = toText(runs);
+      const at = findCaretAfter(lastCaret.text, lastCaret.at, text);
+      lastCaret = { id, at, text };
+      select(box, { start: at, end: at });
+    }
     isNew = false;
     // Words can still be selected from before, which is no new selection to report.
     syncSelection();
@@ -303,5 +311,20 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
   });
   syncButtons();
 
-  return { root, input: box };
+  return {
+    root,
+    input: box,
+    // Puts the caret in a place of the text, or selects the words from start to end.
+    select: (place) => {
+      box.focus({ preventScroll: true });
+      select(box, place);
+      syncSelection();
+      syncButtons();
+      // A long text scrolls inside the box, and the place can be further down.
+      const [rect] = document.getSelection().getRangeAt(0).getClientRects();
+      const { top, bottom } = box.getBoundingClientRect();
+      if (rect && rect.bottom > bottom) box.scrollTop += rect.bottom - bottom + 8;
+      if (rect && rect.top < top) box.scrollTop -= top - rect.top + 8;
+    },
+  };
 };
