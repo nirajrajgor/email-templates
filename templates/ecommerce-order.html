@@ -84,17 +84,34 @@
           margin-top: 24px !important;
           text-align: center !important;
         }
+        .email-gutter {
+          padding: 0 !important;
+        }
+        .email-card {
+          border-left: 0 !important;
+          border-right: 0 !important;
+          border-radius: 0 !important;
+        }
+        .content-cell {
+          padding-left: 20px !important;
+          padding-right: 20px !important;
+        }
       }
     </style>
   </head>
-  <body style="margin: 0; padding: 32px 16px; background-color: #fff5f0">
+  <body style="margin: 0; padding: 0; background-color: #fff5f0">
     <!-- Preheader (hidden) -->
     <div style="display: none; font-size: 1px; color: #fff5f0; line-height: 1px; max-height: 0; max-width: 0; opacity: 0; overflow: hidden; mso-hide: all;">
       Your order is confirmed. Review delivery status, order details, and next steps.
     </div>
 
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #fff5f0">
+      <tr>
+        <td class="email-gutter" align="center" style="padding: 32px 16px">
+
     <!-- Main Container -->
     <table
+      class="email-card"
       role="presentation"
       align="center"
       cellpadding="0"
@@ -195,7 +212,7 @@
 
       <!-- Main Content -->
       <tr>
-        <td style="padding: 48px 32px">
+        <td class="content-cell" style="padding: 48px 32px">
           <table
             role="presentation"
             width="100%"
@@ -613,7 +630,7 @@
 
       <!-- Contact Options -->
       <tr>
-        <td style="padding: 48px 32px; background-color: #f8f8f8; font-size: 0; text-align: center">
+        <td class="content-cell" style="padding: 48px 32px; background-color: #f8f8f8; font-size: 0; text-align: center">
           <!--[if mso]><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td width="33%" valign="top"><![endif]-->
           <div
             class="contact-option"
@@ -655,7 +672,7 @@
 
       <!-- Bag Size Section -->
       <tr>
-        <td style="padding: 48px 32px; background-color: #ffd6c4">
+        <td class="content-cell" style="padding: 48px 32px; background-color: #ffd6c4">
           <h2
             style="
               font-size: 24px;
@@ -716,7 +733,7 @@
 
       <!-- Free Shipping Section -->
       <tr>
-        <td style="padding: 48px 32px; text-align: center">
+        <td class="content-cell" style="padding: 48px 32px; text-align: center">
           <h2
             style="
               font-size: 24px;
@@ -758,6 +775,7 @@
       <!-- Footer -->
       <tr>
         <td
+          class="email-card content-cell"
           style="
             padding: 48px 32px;
             text-align: center;
@@ -842,6 +860,9 @@
               </td>
             </tr>
           </table>
+        </td>
+      </tr>
+    </table>
         </td>
       </tr>
     </table>

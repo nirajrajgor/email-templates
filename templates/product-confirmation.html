@@ -33,6 +33,21 @@
           padding: 30px !important;
         }
       }
+
+      @media screen and (max-width: 479px) {
+        .email-gutter {
+          padding: 0 !important;
+        }
+        .email-card {
+          border-left: 0 !important;
+          border-right: 0 !important;
+          border-radius: 0 !important;
+        }
+        .content-cell {
+          padding-left: 20px !important;
+          padding-right: 20px !important;
+        }
+      }
     </style>
     <!--[if mso]>
       <style type="text/css">
@@ -59,9 +74,9 @@
       style="background-color: #f4f4f4"
     >
       <tr>
-        <td align="center" style="padding: 20px 0">
+        <td class="email-gutter" align="center" style="padding: 20px 0">
           <table
-            class="confirmation-card"
+            class="confirmation-card email-card"
             role="presentation"
             align="center"
             cellspacing="0"
@@ -76,7 +91,7 @@
             "
           >
             <tr>
-              <td class="confirmation-content" style="padding: 32px">
+              <td class="confirmation-content content-cell" style="padding: 32px">
                 <table
                   role="presentation"
                   cellspacing="0"
