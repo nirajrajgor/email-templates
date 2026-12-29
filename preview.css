@@ -414,6 +414,16 @@ body {
   padding-bottom: 10px;
 }
 
+/* What is left of an offer after "Not now", or after another color was chosen. */
+.offer.is-line:not([hidden]) {
+  align-items: center;
+  background: #f9fafb;
+  border-color: var(--border);
+  display: flex;
+  gap: 8px;
+  padding: 5px 12px;
+}
+
 .offer.is-warning {
   background: #fffaeb;
   border-color: #fedf89;
@@ -434,6 +444,17 @@ body {
   display: flex;
   gap: 8px;
   margin: 8px 0 10px;
+}
+
+.offer.is-line .brand-offer-brand {
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+}
+
+.offer.is-line .text-button {
+  flex: none;
+  margin: 0 -6px 0 0;
 }
 
 .offer .read-advice {
@@ -487,6 +508,14 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+#brand-offer:focus {
+  outline: none;
+}
+
+#brand-offer:focus-visible {
+  outline: var(--focus-ring);
 }
 
 .offer p:focus-visible {
