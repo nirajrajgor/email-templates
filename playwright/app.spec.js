@@ -43,7 +43,7 @@ const selectOption = async (page, menuButton, option) => {
 const openHeading = (page) =>
   page.frameLocator("#template-frame").locator("h1").first().click();
 const openWholeEmail = (page) =>
-  page.getByRole("button", { name: "Whole email" }).click();
+  page.getByRole("button", { name: "Email settings" }).click();
 
 // The link has an address once the email has loaded.
 const readDownload = (page) =>
@@ -635,8 +635,8 @@ test("the page opens on the whole email, and changes can be undone", async ({
   const original = await readDownload(page);
 
   const settings = page.locator("#email-settings");
-  await expect(page.locator("#panel-title")).toHaveText("Whole email");
-  await expect(page.getByText("Click anything in the email to edit it here.")).toBeInViewport();
+  await expect(page.locator("#panel-title")).toHaveText("Email settings");
+  await expect(page.getByText("Click any text in the email and type. Click anything else to edit it here.")).toBeInViewport();
   await expect(brand).toBeVisible();
   await expect(email.locator("[data-edit-selected]")).toHaveCount(0);
 
@@ -664,13 +664,13 @@ test("the page opens on the whole email, and changes can be undone", async ({
   await page.getByRole("button", { name: /^Reset all/ }).click();
   await expect(summary).toContainText("No changes");
   await expect(brand).toHaveValue("#0f6b4f");
-  await expect(page.locator("#panel-title")).toHaveText("Whole email");
+  await expect(page.locator("#panel-title")).toHaveText("Email settings");
   await expect.poll(() => readDownload(page)).toBe(original);
 
   // A click beside the email clears the outline for a clean look.
   await page.locator("#preview-stage").click({ position: { x: 4, y: 200 } });
   await expect(email.locator("[data-edit-selected]")).toHaveCount(0);
-  await expect(page.getByText("Click anything in the email to edit it here.")).toBeVisible();
+  await expect(page.getByText("Click any text in the email and type. Click anything else to edit it here.")).toBeVisible();
 });
 
 test("sections can be moved, duplicated and removed", async ({ page, context }) => {
@@ -908,7 +908,7 @@ test("one undo steps back through every change, whatever is selected", async ({
     await undo.click();
     // The panel shows what was undone, so a brand color opens the whole email.
     await expect(page.locator("#panel-title")).toHaveText(
-      name === "brand color change" ? "Whole email" : "Text",
+      name === "brand color change" ? "Email settings" : "Text",
     );
     await expect.poll(() => readDownload(page)).toBe(states.at(-1));
   }
@@ -1655,7 +1655,7 @@ test("the section buttons stay in place after the last link is done", async ({ p
   const stage = page.locator("#preview-stage");
   for (let clicks = 0; clicks < 2; clicks += 1) {
     await stage.click({ position: { x: 5, y: 200 } });
-    await expect(page.locator("#panel-title")).toHaveText("Whole email");
+    await expect(page.locator("#panel-title")).toHaveText("Email settings");
     await expect(count).toContainText("3 links need an address");
   }
 });
@@ -2021,7 +2021,7 @@ test("saved edits that can't be read leave the original email", async ({ page })
   });
   for (const template of ["weekly-report", "gift-decor"]) {
     await page.goto(`preview.html?template=${template}`);
-    await expect(page.locator("#panel-title")).toHaveText("Whole email");
+    await expect(page.locator("#panel-title")).toHaveText("Email settings");
     await expect(page.locator("#change-summary")).toBeHidden();
   }
 });
@@ -2645,6 +2645,209 @@ const openLogo = async (page) => {
   await logo.click();
   return { logo, link: page.getByLabel("Image link", { exact: true }) };
 };
+
+// Where to click in the email for a place in some words: between two letters, or before
+// the first one.
+const findLetter = (page, words, at = 0) =>
+  page.locator("#template-frame").evaluate(
+    (frame, [text, offset]) => {
+      const doc = frame.contentDocument;
+      const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const index = node.data.indexOf(text);
+        if (index < 0) continue;
+        node.parentElement.scrollIntoView({ block: "center" });
+        const range = doc.createRange();
+        range.setStart(node, index + offset);
+        range.setEnd(node, index + offset + 1);
+        const letter = range.getBoundingClientRect();
+        const box = frame.getBoundingClientRect();
+        const scale = box.width / frame.offsetWidth;
+        return {
+          x: box.left + (letter.left + 1) * scale,
+          y: box.top + (letter.top + letter.height / 2) * scale,
+        };
+      }
+      throw new Error(`"${text}" is not in one piece`);
+    },
+    [words, at],
+  );
+
+const clickLetter = async (page, words, { at = 0, clickCount = 1 } = {}) => {
+  // The email takes clicks once it has its Tab stops.
+  await page.frameLocator("#template-frame").locator("[tabindex]").first().waitFor({ state: "attached" });
+  const { x, y } = await findLetter(page, words, at);
+  await page.mouse.click(x, y, { clickCount });
+};
+
+// The text before the caret in the box, and the words that are selected.
+const readCaret = (box) =>
+  box.evaluate((element) => {
+    const selection = document.getSelection();
+    if (document.activeElement !== element || !selection.rangeCount) return null;
+    const range = selection.getRangeAt(0);
+    const before = document.createRange();
+    before.selectNodeContents(element);
+    before.setEnd(range.startContainer, range.startOffset);
+    return [before.toString(), selection.toString()];
+  });
+
+test("a click on a word puts the caret there, so typing works right away", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("preview.html?template=policy-update");
+  const box = page.getByLabel("Text", { exact: true });
+  const email = page.frameLocator("#template-frame");
+
+  await clickLetter(page, "Using Acme after", { at: 11 });
+  await expect(box).toBeFocused();
+  expect(await readCaret(box)).toEqual(["No action needed. Using Acme ", ""]);
+  await page.keyboard.type("long ");
+  await expect(email.getByText("Using Acme long after")).toBeVisible();
+
+  // In a link, also in the email that was drawn again, and typing goes on in the link.
+  await clickLetter(page, "Privacy settings", { at: 11 });
+  expect((await readCaret(box))[0]).toMatch(/Privacy set$/);
+  await page.keyboard.type("X");
+  await expect(box.locator(".is-link")).toHaveText("Privacy setXtings");
+
+  // A double-click selects the word, which the next key replaces.
+  await clickLetter(page, "needed", { at: 3, clickCount: 2 });
+  expect(await readCaret(box)).toEqual(["No action ", "needed"]);
+  await page.keyboard.type("required");
+  await expect.poll(() => readSentence(page)).toMatch(
+    /^<strong>No action required\.<\/strong> Using Acme long after .* <a href="#">Privacy setXtings<\/a>$/,
+  );
+
+  // The word is still selected in the email, where a click on a link selects nothing new.
+  await clickLetter(page, "required", { at: 3, clickCount: 2 });
+  await clickLetter(page, "Privacy setXtings", { at: 3 });
+  expect(await readCaret(box)).toEqual([expect.stringMatching(/ Pri$/), ""]);
+  await clickLetter(page, "required", { at: 3, clickCount: 3 });
+  expect(await readCaret(box)).toEqual(["", await box.textContent()]);
+  // A drag from selected words would move them, so first a click that selects nothing.
+  await clickLetter(page, "terms");
+  const [from, to] = [await findLetter(page, "Using Acme"), await findLetter(page, "Acme long", 4)];
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+  expect(await readCaret(box)).toEqual(["No action required. ", "Using Acme"]);
+
+  // One undo for each place, from the box that the click left the caret in. The caret
+  // is behind the word that came back, or where the typed words were.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(box).toHaveText(/^No action needed\./);
+  await expect(box).toBeFocused();
+  expect(await readCaret(box)).toEqual(["No action needed", ""]);
+  await clickLetter(page, "Using Acme");
+  await page.keyboard.type("While ");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(box).not.toHaveText(/While/);
+  expect(await readCaret(box)).toEqual(["No action needed. ", ""]);
+});
+
+test("a double-click and a drag select words in a link and a button too", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("preview.html?template=policy-update");
+  const box = page.getByLabel("Text", { exact: true });
+
+  // A browser selects nothing there by itself.
+  await clickLetter(page, "Privacy settings", { at: 6, clickCount: 2 });
+  expect(await readCaret(box)).toEqual([expect.stringMatching(/terms\. $/), "Privacy"]);
+  await clickLetter(page, "Review the changes", { at: 8, clickCount: 2 });
+  await expect(page.getByRole("heading", { name: "Button" })).toBeVisible();
+  expect(await readCaret(box)).toEqual(["Review ", "the"]);
+  await clickLetter(page, "Review the changes", { at: 8, clickCount: 3 });
+  expect(await readCaret(box)).toEqual(["", "Review the changes"]);
+
+  await clickLetter(page, "Review the changes");
+  const [from, to] = [
+    await findLetter(page, "Review the changes", 11),
+    await findLetter(page, "Review the changes", 7),
+  ];
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+  expect(await readCaret(box)).toEqual(["Review ", "the "]);
+  await page.keyboard.type("our ");
+  await expect(page.frameLocator("#template-frame").getByText("Review our changes")).toBeVisible();
+});
+
+test("a click finds its place after a line break and spaces that someone typed", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const box = await openSentence(page);
+  await selectWords(box, "Using");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("So:   ");
+  await expect.poll(() => readDownload(page)).toMatch(/<br \/>So: {3}Using/);
+
+  await clickLetter(page, "Acme after", { at: 5 });
+  expect((await readCaret(box))[0]).toMatch(/needed\. \nSo: {3}Using Acme $/);
+  await clickLetter(page, "No action");
+  expect(await readCaret(box)).toEqual(["", ""]);
+});
+
+test("a button and a heading take the caret too, and a picture leaves the focus alone", async ({
+  page,
+}) => {
+  await page.goto("preview.html?template=weekly-report");
+  const box = page.getByLabel("Text", { exact: true });
+  const email = page.frameLocator("#template-frame");
+
+  await clickLetter(page, "Open dashboard", { at: 5 });
+  await expect(page.getByRole("heading", { name: "Button" })).toBeVisible();
+  expect(await readCaret(box)).toEqual(["Open ", ""]);
+  await page.keyboard.type("your ");
+  await expect(email.getByText("Open your dashboard")).toBeVisible();
+
+  // Beside the words, but still on the button.
+  const button = await email.getByText("Open your dashboard").boundingBox();
+  await page.mouse.click(button.x + button.width - 3, button.y + button.height / 2);
+  expect(await readCaret(box)).toEqual(["Open your dashboard", ""]);
+
+  await email.locator("img").first().click();
+  await expect(page.getByRole("heading", { name: "Image" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Image link" })).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement.closest("#customize-panel"))).toBeNull();
+});
+
+test("a click far down a long text shows the caret in the box", async ({ page }) => {
+  await page.goto("preview.html?template=music-event-promotion");
+  const box = page.getByLabel("Text", { exact: true });
+  const words = await page
+    .frameLocator("#template-frame")
+    .getByText(/^\s*Coldplayyy is a British/)
+    .evaluate((element) => element.textContent.trim().split(/\s+/).slice(-3).join(" "));
+  await clickLetter(page, words);
+  await expect(box).toBeFocused();
+  const [caret, frame] = await box.evaluate((element) => {
+    const [rect] = document.getSelection().getRangeAt(0).getClientRects();
+    const { top, bottom } = element.getBoundingClientRect();
+    return [[rect.top, rect.bottom], [top, bottom]];
+  });
+  expect(caret[0]).toBeGreaterThanOrEqual(frame[0]);
+  expect(caret[1]).toBeLessThanOrEqual(frame[1]);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 664 } });
+
+  test("a tap opens the text without the keyboard", async ({ page }) => {
+    await page.goto("preview.html?template=weekly-report");
+    await expect.poll(() => readFrameState(page)).toBe("complete");
+    const text = page.frameLocator("#template-frame").getByText("Top pages");
+    await text.scrollIntoViewIfNeeded();
+    await text.tap();
+    const box = page.getByLabel("Text", { exact: true });
+    await expect(box).toHaveText("Top pages");
+    await expect(box).not.toBeFocused();
+  });
+});
 
 test("a new logo fits, in the email, the download and on the next visit", async ({
   page,

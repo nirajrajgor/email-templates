@@ -221,7 +221,7 @@ body {
   padding-block: 4px 0;
 }
 
-/* One line, "< Whole email / Button", like the path in the toolbar. */
+/* One line, "< Email settings / Button", like the path in the toolbar. */
 .panel-head {
   align-items: center;
   display: flex;
