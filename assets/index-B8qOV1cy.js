@@ -1,1 +1,0 @@
-import{C as n}from"./saved-edits-CX5zbd8j.js";import"./search-B_B-gcR6.js";const c=new URLSearchParams(window.location.search).get("category");var a;const o=(a=n.find(({key:e})=>e===c))==null?void 0:a.page;o&&window.location.replace(new URL(o,window.location.href));

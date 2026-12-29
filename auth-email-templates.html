@@ -1,11 +1,11 @@
 <!DOCTYPE html><html lang="en"><head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Free Authentication HTML Email Templates | Verify, Reset Password</title>
-    <meta name="description" content="Free responsive authentication email templates in HTML for account verification and password reset, each with a fallback link for when the button fails.">
+    <title>Free Authentication HTML Email Templates | Verify, Reset, OTP</title>
+    <meta name="description" content="Free responsive authentication email templates in HTML for account verification, password reset, and one-time login codes. Edit them in your browser, then copy the HTML.">
     <meta property="og:type" content="website">
     <meta property="og:title" content="Authentication Email Templates">
-    <meta property="og:description" content="Free responsive HTML emails for account verification and password reset.">
+    <meta property="og:description" content="Free responsive HTML emails for account verification, password reset, and login codes.">
     <meta property="og:image" content="https://nirajrajgor.github.io/email-templates/homepage-og.jpg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -13,12 +13,12 @@
     <link rel="icon" type="image/svg+xml" href="./logo.svg">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
     <script type="module" crossorigin="" src="/email-templates/assets/saved-edits-CX5zbd8j.js"></script>
-    <script type="module" crossorigin="" src="/email-templates/assets/search-B_B-gcR6.js"></script>
-    <link rel="stylesheet" crossorigin="" href="/email-templates/assets/search-BQnmjt8p.css">
-    <link rel="stylesheet" crossorigin="" href="/email-templates/assets/collection-MAavOb2W.css">
+    <script type="module" crossorigin="" src="/email-templates/assets/search-BwzNR1cv.js"></script>
+    <link rel="stylesheet" crossorigin="" href="/email-templates/assets/search-CryQenyZ.css">
+    <link rel="stylesheet" crossorigin="" href="/email-templates/assets/collection-CR_0FXcq.css">
   
     <link rel="canonical" href="https://nirajrajgor.github.io/email-templates/auth-email-templates.html">
-    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"CollectionPage","@id":"https://nirajrajgor.github.io/email-templates/auth-email-templates.html#collection","url":"https://nirajrajgor.github.io/email-templates/auth-email-templates.html","name":"Authentication Email Templates","description":"Free responsive authentication email templates in HTML for account verification and password reset, each with a fallback link for when the button fails.","isAccessibleForFree":true,"inLanguage":"en","breadcrumb":{"@id":"https://nirajrajgor.github.io/email-templates/auth-email-templates.html#breadcrumb"}},{"@type":"BreadcrumbList","@id":"https://nirajrajgor.github.io/email-templates/auth-email-templates.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Templates","item":"https://nirajrajgor.github.io/email-templates/"},{"@type":"ListItem","position":2,"name":"Auth","item":"https://nirajrajgor.github.io/email-templates/auth-email-templates.html"}]}]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"CollectionPage","@id":"https://nirajrajgor.github.io/email-templates/auth-email-templates.html#collection","url":"https://nirajrajgor.github.io/email-templates/auth-email-templates.html","name":"Authentication Email Templates","description":"Free responsive authentication email templates in HTML for account verification, password reset, and one-time login codes. Edit them in your browser, then copy the HTML.","isAccessibleForFree":true,"inLanguage":"en","breadcrumb":{"@id":"https://nirajrajgor.github.io/email-templates/auth-email-templates.html#breadcrumb"}},{"@type":"BreadcrumbList","@id":"https://nirajrajgor.github.io/email-templates/auth-email-templates.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Templates","item":"https://nirajrajgor.github.io/email-templates/"},{"@type":"ListItem","position":2,"name":"Auth","item":"https://nirajrajgor.github.io/email-templates/auth-email-templates.html"}]}]}</script>
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is an account verification email?","acceptedAnswer":{"@type":"Answer","text":"An account verification email asks a new user to confirm they own the address they signed up with. It carries a one-time link or code that expires, so nobody can create an account with someone else's email."}},{"@type":"Question","name":"How long should a password reset link stay valid?","acceptedAnswer":{"@type":"Answer","text":"Keep it short and single use. Many products expire the link within an hour, and it should stop working as soon as the password is changed."}},{"@type":"Question","name":"Are there templates for Supabase or Better Auth?","acceptedAnswer":{"@type":"Answer","text":"Yes. The Supabase collection and the Better Auth collection are built for those providers and keep their template variables intact."}},{"@type":"Question","name":"Do these templates work with Resend, SendGrid, or Postmark?","acceptedAnswer":{"@type":"Answer","text":"Yes. Each template is plain HTML with inline CSS, so any email provider that accepts HTML can send it. Replace the sample names and links with your own variables."}},{"@type":"Question","name":"Are the templates free for commercial use?","acceptedAnswer":{"@type":"Answer","text":"Yes. Every template is free for personal and commercial projects, and no attribution is required."}}]}</script>
     <meta name="twitter:card" content="summary_large_image"></head>
   <body>
@@ -48,9 +48,38 @@
       </nav>
 
       <h1>Authentication Email Templates</h1>
+      <p class="collection-intro">
+        3 free HTML emails for verifying an account, resetting a
+        password and logging in with a code. They work with any email provider
+        that accepts HTML. If you use Supabase or Better Auth, the <a href="./supabase.html">Supabase templates</a> and
+        <a href="./better-auth.html">Better Auth templates</a> already have the
+        right variables in place.
+      </p>
 
       <section class="collection-templates" aria-label="Auth email templates">
         <div class="template-grid">
+          <article class="wrapper catalog-card">
+            <a class="catalog-card-preview" href="./preview.html?template=login-code" tabindex="-1" aria-hidden="true">
+              <div class="catalog-card-frame aspect-square overflow-hidden">
+                <img src="./login-code-preview.webp" alt="Login Code (OTP) email template preview" loading="lazy" class="rounded-md w-full h-full object-cover object-top">
+              </div>
+            </a>
+            <div class="catalog-card-heading">
+              <h2 class="catalog-card-title">
+                <a href="./preview.html?template=login-code">Login Code (OTP)</a>
+              </h2>
+              <span class="catalog-card-new">New</span>
+            </div>
+            <p class="catalog-card-copy">
+              Send a one-time password to log in with, its expiry time, and a safety note.
+            </p>
+            <div class="catalog-card-footer">
+              <p class="catalog-card-tags">Account</p>
+              <a class="catalog-card-edit" href="./preview.html?template=login-code"><svg aria-hidden="true" viewBox="0 0 24 24">
+                  <use href="./icons.svg#icon-pencil"></use></svg><span class="catalog-card-edit-label">Customize</span><span class="sr-only"> Login Code (OTP)</span></a>
+            </div>
+          </article>
+
           <article class="wrapper catalog-card">
             <a class="catalog-card-preview" href="./preview.html?template=account-verification" tabindex="-1" aria-hidden="true">
               <div class="catalog-card-frame aspect-square overflow-hidden">
