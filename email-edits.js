@@ -397,7 +397,10 @@ const hasHref = (doc, node) =>
 const readHref = (doc, node) =>
   decodeEntities(getAttribute(sourceTag(doc, node), "href"));
 
-export const isLinkProperty = (property) => /^(?:href|link\d+)$/.test(property);
+// The address of a link that someone added to a text.
+export const isAddedLink = (property) => /^link\d+$/.test(property);
+
+export const isLinkProperty = (property) => property === "href" || isAddedLink(property);
 
 // Every mark is a link, bold, or another style that the template gave some words.
 const kindOf = (doc, mark) => {
@@ -481,16 +484,15 @@ export const joinTextEdits = (doc, edits, markText) => {
   return joined;
 };
 
-// Whether the edit is to a link or other words that were since taken out of a text.
+// Whether the edit is to a link or other words that are not in the text now.
 export const isDropped = (doc, edits, key) => {
   const [id, property] = key.split(":");
   const root = findTexts(doc).get(doc.nodes[id]);
-  const runs = root && edits.get(`${root.id}:rich`);
-  if (!runs) return false;
-  const marks = listMarks(runs);
+  if (!root) return false;
+  const marks = listMarks(edits.get(`${root.id}:rich`) ?? readRich(doc, root).runs);
   const kind = Object.keys(MARK_COLORS).find((name) => MARK_COLORS[name][0] === property);
   if (kind) return !marks.some((mark) => kindOf(doc, mark) === kind);
-  const mark = /^link\d/.test(property) ? property : Number(id);
+  const mark = isAddedLink(property) ? property : Number(id);
   return mark !== root.id && !marks.includes(mark);
 };
 

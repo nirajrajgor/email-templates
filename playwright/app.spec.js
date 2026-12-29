@@ -2198,6 +2198,75 @@ test("a retyped sentence gets its link and bold words back", async ({ page }) =>
   await expect(box).toHaveText(/^No action needed/);
 });
 
+test("a link that was taken off or reset leaves no address for other words", async ({ page }) => {
+  const box = await openSentence(page);
+  const link = page.getByRole("button", { name: "Link", exact: true });
+  const summary = page.locator("#change-summary");
+  const addLink = async (words) => {
+    await selectWords(box, words);
+    await link.click();
+    await expect(linkOn(page, words)).toBeFocused();
+  };
+  await addLink("new terms");
+  await page.keyboard.type("https://acme.com/a");
+  await page.getByRole("button", { name: "Reset text" }).click();
+  await expect(summary).toContainText("No changes");
+  await addLink("Dec 15");
+  await expect(linkOn(page, "Dec 15")).toHaveValue("#");
+
+  await page.keyboard.type("https://acme.com/b");
+  await selectWords(box, "Dec 15");
+  await link.click();
+  await expect(linkOn(page, "Dec 15")).toHaveCount(0);
+  await expect(summary).toContainText("No changes");
+  await addLink("new terms");
+  await expect(linkOn(page, "new terms")).toHaveValue("#");
+  await page.getByRole("button", { name: "Undo link change" }).click();
+  await page.getByRole("button", { name: "Undo link change" }).click();
+  await expect(linkOn(page, "Dec 15")).toHaveValue("https://acme.com/b");
+
+  // The links of the template follow the same rule.
+  await page.getByRole("button", { name: "Reset text" }).click();
+  await linkOn(page, "Privacy settings").fill("https://acme.com/c");
+  await selectWords(box, "Privacy settings");
+  await link.click();
+  await addLink("Dec 15");
+  await expect(linkOn(page, "Dec 15")).toHaveValue("#");
+});
+
+test("a shortcut right after a selection covers all of it", async ({ page }) => {
+  const box = await openSentence(page);
+  await selectWords(box, "new");
+  await expect(page.getByRole("button", { name: "Link", exact: true })).toHaveAttribute(
+    "aria-disabled",
+    "false",
+  );
+  // In one go, so the browser has not reported the selection yet.
+  await box.evaluate((element) => {
+    document.getSelection().modify("extend", "forward", "word");
+    element.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true }),
+    );
+  });
+  await expect(linkOn(page, "new terms")).toBeFocused();
+});
+
+test("words that are still selected can be made bold after Tab leaves the box", async ({ page }) => {
+  const box = await openSentence(page);
+  const bold = page.getByRole("button", { name: "Bold", exact: true });
+  await selectWords(box, "new terms");
+  await expect(bold).toHaveAttribute("aria-disabled", "false");
+  await page.keyboard.press("Shift+Tab");
+  await expect(bold).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Tab");
+  await expect(box).toBeFocused();
+  await expect(bold).toHaveAttribute("aria-disabled", "false");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  await expect(box.locator(".is-bold").last()).toHaveText("new terms");
+});
+
 test("line breaks, pasting and Ctrl+Z work in the box", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.setViewportSize({ width: 1280, height: 900 });
