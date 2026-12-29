@@ -9,7 +9,9 @@ import { isListBlock, isRow, parseKey } from "../email/email-sections.js";
 import { isOpenKey } from "./email-view.js";
 import { createLogoOffer } from "./logo-offer.js";
 import { createLogoThumb } from "./logo-thumb.js";
+import { createLostNote } from "./lost-note.js";
 import { countHardToRead, createReadNote } from "./read-note.js";
+import { findLostPlaceholder } from "../email/placeholders.js";
 import { listMarks, toText } from "../email/rich-text.js";
 import { createTextBox } from "./text-box.js";
 
@@ -39,6 +41,9 @@ const createLineInput = ({ source, value, kind, onInput }) => {
   );
   return input;
 };
+
+// A web address in a text.
+const ADDRESS_RE = /(?:https?:\/\/|www\.)\S|\w\.[a-z]{2,}\/\S/i;
 
 const SECTION_ACTIONS = {
   up: { name: "move", done: "moved up" },
@@ -106,6 +111,8 @@ export const initElementPanel = ({
   // The color that was just fixed, and what to say about it, until something else is
   // selected.
   let fixed = null;
+  // The key of the field that just got its placeholder back, and what to say about it.
+  let restored = null;
   const controls = new Map();
   // The pictures that each logo had, by its ref, to find others that still have one.
   const pastLogos = new Map();
@@ -129,6 +136,13 @@ export const initElementPanel = ({
     }
     if (!mismatches.has(key)) return "";
     const other = mismatches.get(key);
+    // The two should not match when it is the other one that lost its placeholder.
+    if (findLostPlaceholder(controls.get(key).source, other)) {
+      const press = hasMouse.matches ? "Click" : "Tap";
+      return isLink
+        ? `The text that shows this link lost it. ${press} that text to put it back.`
+        : `The button lost this link. ${press} the button to put it back.`;
+    }
     if (!isLink && !other) return "The button has no link.";
     // Either one can be the outdated one, so this does not say which to change.
     return isLink
@@ -210,12 +224,24 @@ export const initElementPanel = ({
 
   const findHard = (ref) => readability.found.find((item) => item.ref === ref);
 
-  const syncLinkNote = ({ note, warning }, key, unfinished) => {
+  // What the field lost, if anything. A text that writes out the link of the button can say
+  // something else, but not show another link.
+  const syncLostNote = ({ lostNote, source }, key, mismatches) => {
+    const value = email.getEdit(key);
+    const found = value === undefined ? null : findLostPlaceholder(source, value);
+    const isLink = isLinkProperty(parseKey(key).property);
+    const isOther = mismatches.has(key) || ADDRESS_RE.test(toText(value ?? ""));
+    const lost = found?.kind === "link" && !isLink && !isOther ? null : found;
+    lostNote.sync({ lost, text: restored?.key === key ? restored.text : "" });
+    return lost;
+  };
+
+  const syncLinkNote = ({ note, warning }, key, unfinished, isLost) => {
     const count = unfinished.length;
     const isUnfinished = unfinished.includes(key);
     const hasNext = unfinished.some((other) => other !== key);
     // A warning already says what is wrong with the link.
-    const needsHint = isUnfinished && warning.hidden;
+    const needsHint = isUnfinished && warning.hidden && !isLost;
     let text = "";
     if (needsHint) {
       text = "This link goes nowhere yet. Paste its address here.";
@@ -294,11 +320,13 @@ export const initElementPanel = ({
       offer?.sync();
       if (control.readNote) syncReadNote(control, key);
       if (!warning) return;
-      const message = getWarning(key, mismatches);
+      // The box about a lost placeholder already says what is wrong.
+      const isLost = Boolean(control.lostNote && syncLostNote(control, key, mismatches));
+      const message = isLost ? "" : getWarning(key, mismatches);
       // Writing the same text again would make a screen reader repeat it.
       if (warning.textContent !== message) warning.textContent = message;
       warning.hidden = !message;
-      if (note) syncLinkNote(control, key, unfinished);
+      if (note) syncLinkNote(control, key, unfinished, isLost);
     });
     if (!logoKey) return;
     syncLogo();
@@ -313,7 +341,12 @@ export const initElementPanel = ({
   fieldList.addEventListener("focusout", ({ target: left }) => {
     if (!left.closest(".text-box")) return;
     scroller.classList.add("is-leaving-text");
-    afterPress(() => scroller.classList.remove("is-leaving-text"));
+    afterPress(() => {
+      scroller.classList.remove("is-leaving-text");
+      // The section buttons can cover the box now.
+      if (fieldList.contains(document.activeElement)) return;
+      revealWarning(fieldList.querySelector(".lost-note.is-warning:not([hidden])"));
+    });
   });
 
   // On a phone a warning can be below the part of the panel that shows.
@@ -401,6 +434,22 @@ export const initElementPanel = ({
     root.style.minHeight = `${height}px`;
     // The button that was pressed is gone, so a keyboard user would lose their place.
     root.querySelector("[tabindex]")?.focus();
+  };
+
+  const restorePlaceholder = (field) => {
+    const { kind } = findLostPlaceholder(field.source, email.getEdit(field.key));
+    const { lostNote } = controls.get(field.key);
+    const { height } = lostNote.root.getBoundingClientRect();
+    email.resetEdit(field.key);
+    reportEdit(field, { name: "reset" });
+    refresh();
+    restored = { key: field.key, text: `The real ${kind} is back here.` };
+    syncFields();
+    const { root: box } = controls.get(field.key).lostNote;
+    // In a smaller box, a second click would hit what is below it.
+    box.style.minHeight = `${height}px`;
+    // The button that was pressed is gone, so a keyboard user would lose their place.
+    box.querySelector("[tabindex]")?.focus();
   };
 
   const actionButton = (action) =>
@@ -512,14 +561,16 @@ export const initElementPanel = ({
     }
     reportEdit(field, { key: done ? undefined : field.key + burst, done });
     if (field.kind === "rich") syncFieldList();
-    const { warning, note, readNote } = controls.get(field.key);
+    const { warning, note, readNote, lostNote } = controls.get(field.key);
     const wasHidden = warning?.hidden;
     const wasReadable = readNote?.root.hidden;
+    const wasKept = lostNote?.root.hidden;
     const before = note?.text.textContent;
     syncFields();
     if (note && note.text.textContent !== before) revealWarning(note.root);
     if (wasHidden) revealWarning(warning);
     if (wasReadable) revealWarning(readNote.root);
+    if (wasKept) revealWarning(lostNote.root);
   };
 
   const renderField = (field) => {
@@ -581,6 +632,12 @@ export const initElementPanel = ({
       wrapper.append(warning);
     }
 
+    let lostNote = null;
+    if (isRich || isLinkProperty(parseKey(field.key).property)) {
+      lostNote = createLostNote({ onRestore: () => restorePlaceholder(field) });
+      wrapper.append(lostNote.root);
+    }
+
     let fieldNote = null;
     if (field.note) {
       fieldNote = document.createElement("p");
@@ -621,6 +678,7 @@ export const initElementPanel = ({
       fieldNote,
       offer,
       readNote,
+      lostNote,
     });
     return wrapper;
   };
@@ -706,6 +764,7 @@ export const initElementPanel = ({
     shownLink = null;
     isShownRead = false;
     fixed = null;
+    restored = null;
     controls.forEach((_, key) => {
       if (key !== inboxPreviewKey && key !== logoKey) controls.delete(key);
     });
@@ -773,7 +832,9 @@ export const initElementPanel = ({
     if (wasHidden) view.scrollTo(selected?.id);
     scroller.scrollTop = 0;
     if (!isKeyboard) {
-      revealWarning(fieldList.querySelector(".customize-error:not([hidden])"));
+      revealWarning(
+        fieldList.querySelector(".customize-error:not([hidden]), .lost-note:not([hidden])"),
+      );
       if (findPlace) startTyping(findPlace);
       return;
     }

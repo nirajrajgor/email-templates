@@ -86,8 +86,10 @@
               Keep <code>{{ .ConfirmationURL }}</code>,
               <code>{{ .Token }}</code>, <code>{{ .Email }}</code>, and
               <code>{{ .NewEmail }}</code> unchanged. Supabase replaces them
-              when it sends the email. For Email OTP, use Supabase's
-              <strong>Magic Link</strong> template.
+              when it sends the email. It fills in
+              <code>{{ .SiteURL }}</code> with the Site URL from your
+              Supabase settings, so keep that one or type your own link. For
+              Email OTP, use Supabase's <strong>Magic Link</strong> template.
             </p>
           </details>
         </div>
