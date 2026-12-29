@@ -4,6 +4,7 @@ import { applyDarkSimulation } from "./dark-mode.js";
 import { initElementPanel } from "./element-panel.js";
 import { createEditedEmail } from "./edited-email.js";
 import { emailToText } from "./email-to-text.js";
+import { createPictureCheck } from "./picture-check.js";
 import { previewTemplates } from "./preview-templates.js";
 
 const params = new URLSearchParams(window.location.search);
@@ -457,15 +458,21 @@ const syncChangeSummary = () => {
 
 // Redraw once after a burst of picker or keyboard input.
 let updateTimer = null;
+let isHeld = false;
 const restartUpdateTimer = () => {
   clearTimeout(updateTimer);
   updateTimer = setTimeout(() => {
+    // The size of a picture can start this during a click.
+    if (isHeld) return;
     updateTimer = null;
     renderFrame();
     updateDownload();
+    pictureCheck.update();
   }, 150);
 };
 const updateSoon = () => {
+  // The release after a right click can go missing, and an edit means it is over.
+  isHeld = false;
   saveEdits();
   syncChangeSummary();
   companyName.sync();
@@ -473,8 +480,13 @@ const updateSoon = () => {
 };
 
 // A click is lost when its element is replaced between the press and the release.
-const holdUpdate = () => clearTimeout(updateTimer);
+const holdUpdate = ({ button }) => {
+  if (button) return;
+  isHeld = true;
+  clearTimeout(updateTimer);
+};
 const resumeUpdate = () => {
+  isHeld = false;
   if (updateTimer !== null) restartUpdateTimer();
 };
 
@@ -483,11 +495,22 @@ const recordChange = (change) => {
   updateSoon();
 };
 
+const pictureCheck = createPictureCheck({
+  getLinks: email.listPictures,
+  onSize: (src, size) => {
+    if (!email.setPictureSize(src, size)) return;
+    saveEdits();
+    restartUpdateTimer();
+  },
+  onFailure: () => elementPanel.showNewWarnings(),
+});
+
 const elementPanel = initElementPanel({
   email,
   onChange: recordChange,
   onSelect: closeDropdowns,
   onOpenName: () => companyName.focus(),
+  hasPictureFailed: pictureCheck.hasFailed,
 });
 
 const syncBackground = () =>
@@ -546,13 +569,30 @@ stage.addEventListener("click", () => {
   if (!dropdowns.some((menu) => menu.isOpen())) elementPanel.deselect();
 });
 
-// The last keystroke may still be waiting for the redraw.
-downloadLink.addEventListener("click", updateDownload);
+// The last keystroke may still be waiting for the redraw, and a new logo for its size.
+downloadLink.addEventListener("click", async (event) => {
+  updateDownload();
+  if (!email.isLoaded()) return;
+  pictureCheck.update();
+  if (!pictureCheck.isLoading()) return;
+  event.preventDefault();
+  await pictureCheck.settle();
+  updateDownload();
+  // Clicks an own link, since this one would wait again for a picture that is slow.
+  const link = document.createElement("a");
+  link.href = downloadLink.href;
+  link.download = downloadLink.download;
+  link.click();
+});
 
 // The template may still be loading, or may have failed to load.
 const readEmail = async () => {
   await ready;
-  if (email.isLoaded()) return email.getHtml();
+  if (email.isLoaded()) {
+    pictureCheck.update();
+    await pictureCheck.settle();
+    return email.getHtml();
+  }
   // The file alone would leave out the edits without a word.
   if (hasSavedEdits()) throw new Error("Unable to load the saved edits");
   return getFileContent(template.file);
@@ -584,6 +624,7 @@ const init = async () => {
   updateDownload();
   elementPanel.refresh(email.findMainRef());
   renderFrame();
+  pictureCheck.update();
 
   companyName = initCompanyName({
     email,

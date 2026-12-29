@@ -162,7 +162,7 @@ const setAttribute = (tag, name, value) => {
 const styleRe = (property) =>
   new RegExp(`((?:^|;)\\s*${property}\\s*:\\s*)([^;]*?)(\\s*(?:;|$))`, "i");
 
-const getStyle = (tag, property) =>
+export const getStyle = (tag, property) =>
   getAttribute(tag, "style")?.match(styleRe(property))?.[2] ?? null;
 
 const setStyle = (tag, property, value) => {
@@ -179,6 +179,9 @@ const toHex = (value) => {
   const color = value && parseColor(value);
   return color && color.a > 0 ? rgbToHex(color) : null;
 };
+
+// Outlook leaves these pictures out.
+export const isSvgLink = (link) => /^[^?#]*\.svgz?\s*(?:[?#]|$)|^\s*data:image\/svg/i.test(link);
 
 // Inboxes only follow a full address. A link may also start with a placeholder
 // that the email tool fills in, such as {{ .ConfirmationURL }}, {% unsubscribe_link %}
@@ -708,6 +711,12 @@ const setSize = (tag, property, size) => {
   return getStyle(tag, property) === null ? next : setStyle(next, property, size);
 };
 
+const setPictureSize = (tag, { width, height }) =>
+  Object.entries({ width: `${width}px`, height: "auto", "max-width": "100%" }).reduce(
+    (next, [property, value]) => setStyle(next, property, value),
+    setAttribute(setAttribute(tag, "height", String(height)), "width", String(width)),
+  );
+
 // The space after a bar that had the full width in the file.
 const buildSpace = (tag, width) => {
   const height = getAttribute(tag, "height");
@@ -835,6 +844,9 @@ export const getChanges = (doc, edits, getMark) => {
       removed.add(node);
     } else if (property === "width" || property === "height") {
       editTag(node, (tag) => setSize(tag, property, value));
+    } else if (property === "size") {
+      // Outlook goes by the attributes, and the other apps by the style.
+      editTag(node, (tag) => setPictureSize(tag, value));
     } else if (property === "space") {
       const at = node.outerEnd;
       changes.push({ start: at, end: at, value: buildSpace(sourceTag(doc, node), value) });

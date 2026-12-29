@@ -24,6 +24,7 @@ import {
   sourceTag,
   splice,
 } from "./email-edits.js";
+import { addLogoSizes } from "./logo-fit.js";
 import { toText } from "./rich-text.js";
 
 const BLOCK_TAGS = new Set(
@@ -504,10 +505,17 @@ export const describeRef = (doc, containers, ref, edits) => {
   };
 };
 
-export const buildEmail = (html, edits, layout, { withIds = false } = {}) => {
+// pictures has the size of each new picture by its link, for those that are known.
+export const buildEmail = (
+  html,
+  edits,
+  layout,
+  { withIds = false, pictures = new Map() } = {},
+) => {
   const doc = parseEmail(html);
   if (!layout.size) {
-    return applyEdits(html, addBarSizes(doc, viewEdits(edits, null, 0)), { withIds });
+    const sized = addLogoSizes(doc, addBarSizes(doc, viewEdits(edits, null, 0)), pictures);
+    return applyEdits(html, sized, { withIds });
   }
   const containers = findSections(doc);
   const [root] = containers;
@@ -516,7 +524,7 @@ export const buildEmail = (html, edits, layout, { withIds = false } = {}) => {
       viewEdits(edits, itemOf(containers, id), copy),
     );
   const viewSized = (item, copy) =>
-    addBarSizes(doc, viewEdits(edits, item, copy), viewCopies);
+    addLogoSizes(doc, addBarSizes(doc, viewEdits(edits, item, copy), viewCopies), pictures);
   const changesFor = (item, copy) =>
     getChanges(doc, viewSized(item, copy), withIds ? ({ id }) => joinRef(id, copy) : null);
   const changes = changesFor(null, 0);

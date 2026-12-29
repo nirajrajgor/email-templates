@@ -3,7 +3,7 @@
 // section is the row.
 
 import { createColorInput, createFieldHead } from "./customizer.js";
-import { getMissingScheme, isLinkProperty } from "./email-edits.js";
+import { getMissingScheme, isLinkProperty, isSvgLink } from "./email-edits.js";
 import { isListBlock, isRow, parseKey } from "./email-sections.js";
 import { listMarks } from "./rich-text.js";
 import { createTextBox } from "./text-box.js";
@@ -77,7 +77,13 @@ const idOf = (key) => `field-${key.replace(":", "-")}`;
 const isOpenKey = ({ key, ctrlKey, metaKey, altKey }) =>
   (key === "Enter" || key === " ") && !ctrlKey && !metaKey && !altKey;
 
-export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
+export const initElementPanel = ({
+  email,
+  onChange,
+  onSelect,
+  onOpenName,
+  hasPictureFailed,
+}) => {
   const emailSettings = document.getElementById("email-settings");
   const inboxPreview = document.getElementById("inbox-preview");
   const linkCheck = document.getElementById("link-check");
@@ -147,6 +153,10 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
     if (link?.trim() === "") return "This link is empty.";
     const scheme = link && getMissingScheme(link);
     if (scheme) return `Add ${scheme} so this link works.`;
+    if (link && property === "src") {
+      if (hasPictureFailed(link)) return "This picture didn't load. Check the address.";
+      if (isSvgLink(link)) return "Some versions of Outlook don't show SVG pictures. Use a PNG.";
+    }
     if (!mismatches.has(key)) return "";
     const other = mismatches.get(key);
     if (!isLink && !other) return "The button has no link.";
@@ -602,6 +612,14 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
   return {
     deselect,
     refresh,
+    // Shows a warning about a link that came up after the link was typed.
+    showNewWarnings: () => {
+      const hidden = [...controls.values()]
+        .map(({ warning }) => warning)
+        .filter((warning) => warning?.hidden);
+      syncFields();
+      hidden.forEach(revealWarning);
+    },
     // Selects what the undone change was made to, unless it had no element.
     showUndone: (ref) => {
       needsReveal = true;
