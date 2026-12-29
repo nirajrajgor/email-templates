@@ -11,7 +11,8 @@ const SAMPLE_LOGO_RE = /\/acme(?:_white)?\.png$/;
 // Width by height of the sample logo. A test checks it against the file.
 export const SAMPLE_LOGO_RATIO = 229 / 98;
 
-export const isSampleLogo = (tag) => SAMPLE_LOGO_RE.test(getAttribute(tag, "src") ?? "");
+export const isSampleLogoLink = (link) => SAMPLE_LOGO_RE.test(link);
+export const isSampleLogo = (tag) => isSampleLogoLink(getAttribute(tag, "src") ?? "");
 
 const readPixels = (value) => {
   const [, pixels] = value?.match(/^\s*(\d+(?:\.\d+)?)(?:px)?\s*$/) ?? [];

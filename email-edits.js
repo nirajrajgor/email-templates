@@ -299,7 +299,7 @@ const wrappersOf = (doc, node) => {
   return wrappers;
 };
 
-const ancestorsOf = ({ nodes }, node) => {
+export const ancestorsOf = ({ nodes }, node) => {
   const chain = [];
   for (let next = node; next?.isBody; next = nodes[next.parent]) chain.push(next);
   return chain;
@@ -323,7 +323,7 @@ const textCache = new WeakMap();
 // The one rule for what people edit in one box: the outermost element that has text
 // of its own, and nothing else in it than inline elements and line breaks. Returns a
 // Map with the element of the text for each element in it.
-const findTexts = (doc) => {
+export const findTexts = (doc) => {
   if (textCache.has(doc)) return textCache.get(doc);
   const texts = new Map();
   doc.nodes.forEach((node) => {
@@ -422,6 +422,9 @@ const MARK_COLORS = {
   link: ["linkColor", "Link color"],
   other: ["otherColor", "Other text color"],
 };
+
+// The property with the color of some words that have another one than their text.
+export const markColorOf = (doc, node) => MARK_COLORS[kindOf(doc, node.id)][0];
 
 const readColor = (doc, edits, node) =>
   ancestorsOf(doc, node)

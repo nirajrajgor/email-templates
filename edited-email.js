@@ -44,6 +44,7 @@ import {
 } from "./email-sections.js";
 import { createHistory } from "./history.js";
 import { findOtherLogos } from "./other-logos.js";
+import { checkReadability } from "./readability.js";
 import { isSameText } from "./rich-text.js";
 
 // Most templates are from this company. The others say their own.
@@ -68,6 +69,9 @@ export const createEditedEmail = ({
   // same edits with the name filled in.
   const markedEdits = new Map();
   const edits = new Map();
+  // The colors that were picked for people because the brand color was hard to read. They
+  // are only right for that one, so another brand color takes them away.
+  let fixes = new Map();
   let layout = new Map();
   // The size of each new picture by its link. It says nothing about the email, so an
   // undo leaves it alone.
@@ -80,6 +84,7 @@ export const createEditedEmail = ({
   // color and the company name, then the edits and the order of the sections. An
   // edited element therefore keeps its own color.
   let originalHtml = null;
+  let originalDoc = null;
   let themedHtml = null;
   // The same email with the name in the file, and with the one it has now.
   let fileDoc = null;
@@ -93,6 +98,7 @@ export const createEditedEmail = ({
     const recolored = colors.some(isRecolored)
       ? rethemeHtml(originalHtml, colors, { pinned, themedExtra })
       : originalHtml;
+    if (originalDoc?.html !== originalHtml) originalDoc = parseEmail(originalHtml);
     fileDoc = parseEmail(recolored);
     namedTexts = findNamedTexts(fileDoc, name.from);
     themedHtml = renameHtml(recolored, name);
@@ -146,6 +152,7 @@ export const createEditedEmail = ({
     html: originalHtml,
     edits: [...markedEdits],
     layout: [...layout],
+    fixes: [...fixes],
     colors: colors.map((color) => ({ ...color })),
     name: { ...name },
   });
@@ -156,6 +163,8 @@ export const createEditedEmail = ({
     originalHtml = state.html;
     markedEdits.clear();
     layout = new Map(state.layout);
+    // Edits that were saved before there were any have none.
+    fixes = new Map(state.fixes);
     colors.forEach((color, index) => Object.assign(color, state.colors[index]));
     // Edits that were saved before the name could be changed have none.
     Object.assign(name, state.name ?? originalState.name);
@@ -188,6 +197,11 @@ export const createEditedEmail = ({
 
   const getHtml = (options) =>
     buildEmail(themedHtml, edits, layout, { ...options, pictures, logoName: getLogoName() });
+
+  const countAllChanges = () =>
+    countChanges(doc, containers, layout, edits) +
+    colors.filter(isRecolored).length +
+    (name.from === name.to ? 0 : 1);
 
   return {
     // The rest works once this has the file. saved is what getSaved returned on
@@ -247,6 +261,12 @@ export const createEditedEmail = ({
     setColor: (color, value) => {
       color.to = value;
       applyTheme();
+      markedEdits.forEach((edit, key) => {
+        // A duplicate has the color of its original.
+        if (edit === (fixes.get(key) ?? fixes.get(toFileKey(key)))) markedEdits.delete(key);
+      });
+      fixes.clear();
+      fillEdits();
     },
 
     // from is the name in the file, and to the one that the email has now.
@@ -299,6 +319,25 @@ export const createEditedEmail = ({
     // The keys of the links, starting with the next one after this key or element.
     findUnfinishedLinks: (after) => findUnfinishedLinks(themedHtml, edits, layout, after),
 
+    // The texts and logos that a change made hard to read. See checkReadability.
+    checkReadability: (getPicture, after) =>
+      countAllChanges()
+        ? checkReadability({
+            html: getHtml({ withIds: true }),
+            fileDoc: originalDoc,
+            getPicture,
+            after,
+          })
+        : { found: [], unchecked: [] },
+    // Gives texts the colors that checkReadability found for them.
+    fixColors: (colorFixes) => {
+      colorFixes.forEach(({ key, value }) => {
+        if (!markedEdits.has(key)) fixes.set(key, value);
+        markedEdits.set(key, value);
+      });
+      fillEdits();
+    },
+
     getEdit: (key) => edits.get(key),
     isEdited: (key) => edits.has(key),
     setEdit: ({ kind, key, source }, value) => {
@@ -331,10 +370,7 @@ export const createEditedEmail = ({
       return action === "duplicate" ? toCopy(ref, copyCount) : ref;
     },
 
-    countChanges: () =>
-      countChanges(doc, containers, layout, edits) +
-      colors.filter(isRecolored).length +
-      (name.from === name.to ? 0 : 1),
+    countChanges: countAllChanges,
 
     // Call this after each change, with what createHistory takes.
     record: (change) => history.record(change),
