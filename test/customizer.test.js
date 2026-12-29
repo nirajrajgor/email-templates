@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { rethemeHtml } from "../customizer.js";
+import { rethemeHtml } from "../src/editor/customizer.js";
 import { templates } from "./templates.js";
 
 const linkVariables = [

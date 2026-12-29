@@ -3,8 +3,8 @@ import test from "node:test";
 
 import { load } from "cheerio";
 
-import { createEditedEmail } from "../edited-email.js";
-import { previewTemplates } from "../preview-templates.js";
+import { createEditedEmail } from "../src/email/edited-email.js";
+import { previewTemplates } from "../src/editor/preview-templates.js";
 import { templates } from "./templates.js";
 
 const LINK = "https://example.com/logo.png";

@@ -8,7 +8,7 @@ import {
   parseColorToken,
   rgbToHex,
   rgbToHsl,
-} from "./color.js";
+} from "../email/color.js";
 
 const SATURATION_MIN = 0.3;
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;

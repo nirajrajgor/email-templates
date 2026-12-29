@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createEditedEmail } from "../edited-email.js";
-import { parseEmail, readText } from "../email-edits.js";
-import { countName, findOldNames, renameHtml, renameText } from "../email-name.js";
-import { previewTemplates } from "../preview-templates.js";
+import { createEditedEmail } from "../src/email/edited-email.js";
+import { parseEmail, readText } from "../src/email/email-edits.js";
+import { countName, findOldNames, renameHtml, renameText } from "../src/email/email-name.js";
+import { previewTemplates } from "../src/editor/preview-templates.js";
 import { templates } from "./templates.js";
 
 const hasName = (text, name) => countName(text, name) > 0;

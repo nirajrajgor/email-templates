@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createBrandMemory } from "../brand-memory.js";
+import { createBrandMemory } from "../src/editor/brand-memory.js";
 
 const createStorage = () => {
   const items = new Map();

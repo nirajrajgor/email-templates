@@ -9,7 +9,7 @@ import {
   parseEmail,
   readText,
   sourceTag,
-} from "../email-edits.js";
+} from "../src/email/email-edits.js";
 import {
   buildEmail,
   duplicateSection,
@@ -17,9 +17,9 @@ import {
   findSections,
   moveSection,
   removeSection,
-} from "../email-sections.js";
-import { emailToText } from "../email-to-text.js";
-import { toText } from "../rich-text.js";
+} from "../src/email/email-sections.js";
+import { emailToText } from "../src/email/email-to-text.js";
+import { toText } from "../src/email/rich-text.js";
 import { templates } from "./templates.js";
 
 const squash = (text) => text.replace(/[^\p{L}\p{N}$%{}]+/gu, " ").trim();

@@ -1,6 +1,6 @@
 // A card says "Customize" in the page's HTML. This changes it to "Continue editing"
 // when the template has saved edits in this browser.
-import { hasSavedEdits } from "./saved-edits.js";
+import { hasSavedEdits } from "../editor/saved-edits.js";
 
 const buttons = document.querySelectorAll(".catalog-card-edit");
 

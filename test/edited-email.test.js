@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createEditedEmail } from "../edited-email.js";
-import { parseEmail, readText } from "../email-edits.js";
-import { previewTemplates } from "../preview-templates.js";
+import { createEditedEmail } from "../src/email/edited-email.js";
+import { parseEmail, readText } from "../src/email/email-edits.js";
+import { previewTemplates } from "../src/editor/preview-templates.js";
 import { findMainElement, templates } from "./templates.js";
 
 const html = templates.get("back-in-stock.html");

@@ -4,12 +4,12 @@
 
 import { findClickedPlace, readPress } from "./click-place.js";
 import { createColorInput, createFieldHead } from "./customizer.js";
-import { getMissingScheme, isLinkProperty, isLocalFile, isSvgLink } from "./email-edits.js";
-import { isListBlock, isRow, parseKey } from "./email-sections.js";
+import { getMissingScheme, isLinkProperty, isLocalFile, isSvgLink } from "../email/email-edits.js";
+import { isListBlock, isRow, parseKey } from "../email/email-sections.js";
 import { createLogoOffer } from "./logo-offer.js";
 import { createLogoThumb } from "./logo-thumb.js";
 import { countHardToRead, createReadNote } from "./read-note.js";
-import { listMarks, toText } from "./rich-text.js";
+import { listMarks, toText } from "../email/rich-text.js";
 import { createTextBox } from "./text-box.js";
 
 // The keyboard focus ring: a blue line with a white one inside it, which keeps
@@ -712,7 +712,7 @@ export const initElementPanel = ({
     showEmailButton.hidden = isEmail;
     rail.classList.toggle("has-target", !isEmail);
     // Writing the same title again would make a screen reader repeat it.
-    const label = isEmail ? "Email settings" : (selected?.label ?? nameSection(section));
+    const label = isEmail ? "Editor" : (selected?.label ?? nameSection(section));
     if (title.textContent !== label) title.textContent = label;
   };
 

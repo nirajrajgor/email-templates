@@ -11,8 +11,8 @@ import {
   findWrittenLink,
   getMissingScheme,
   parseEmail,
-} from "../email-edits.js";
-import { toText } from "../rich-text.js";
+} from "../src/email/email-edits.js";
+import { toText } from "../src/email/rich-text.js";
 import { findMainElement, templates } from "./templates.js";
 
 const emails = [...templates];

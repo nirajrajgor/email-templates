@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { findBackPage } from "../back-page.js";
-import { COLLECTIONS } from "../collections.js";
+import { findBackPage } from "../src/editor/back-page.js";
+import { COLLECTIONS } from "../src/gallery/collections.js";
 
 const SITE = "https://nirajrajgor.github.io/email-templates/";
 const EDITOR = `${SITE}preview.html?template=gift-card`;

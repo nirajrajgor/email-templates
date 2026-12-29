@@ -16,7 +16,7 @@ import {
   replaceRuns,
   sliceRuns,
   toText,
-} from "./rich-text.js";
+} from "../email/rich-text.js";
 
 const ICONS = {
   bold: `<path d="M6 4h5a3 3 0 0 1 0 6H6zM6 10h6a3 3 0 0 1 0 6H6z"/>`,

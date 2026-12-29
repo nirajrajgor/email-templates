@@ -3,8 +3,8 @@ import test from "node:test";
 
 import { load } from "cheerio";
 
-import { getBars } from "../email-bars.js";
-import { applyEdits, findWrittenLink, parseEmail, readText } from "../email-edits.js";
+import { getBars } from "../src/email/email-bars.js";
+import { applyEdits, findWrittenLink, parseEmail, readText } from "../src/email/email-edits.js";
 import {
   buildEmail,
   copyEdits,
@@ -21,7 +21,7 @@ import {
   moveSection,
   parseKey,
   removeSection,
-} from "../email-sections.js";
+} from "../src/email/email-sections.js";
 import { templates } from "./templates.js";
 
 const emails = [...templates].map(([file, html]) => {

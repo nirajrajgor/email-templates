@@ -3,10 +3,10 @@ import test from "node:test";
 
 import { load } from "cheerio";
 
-import { addBarSizes, getBars, readNumber } from "../email-bars.js";
-import { createEditedEmail } from "../edited-email.js";
-import { getAttribute, parseEmail, sourceTag } from "../email-edits.js";
-import { previewTemplates } from "../preview-templates.js";
+import { addBarSizes, getBars, readNumber } from "../src/email/email-bars.js";
+import { createEditedEmail } from "../src/email/edited-email.js";
+import { getAttribute, parseEmail, sourceTag } from "../src/email/email-edits.js";
+import { previewTemplates } from "../src/editor/preview-templates.js";
 import { templates } from "./templates.js";
 
 const BAR_COUNTS = {
