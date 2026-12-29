@@ -1563,6 +1563,8 @@ test("the first change leaves Show next under the pointer", async ({ page }) => 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("preview.html?template=year-in-review");
   const next = page.locator("#next-link");
+  // It has no place until the email has loaded.
+  await expect(next).toBeVisible();
   const before = await next.boundingBox();
   await next.click();
   await page.keyboard.type("https://milepost.example/a");
