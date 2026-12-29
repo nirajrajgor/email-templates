@@ -2,7 +2,7 @@ import { globSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { defineConfig, normalizePath } from "vite";
 import { ViteImageOptimizer } from "vite-plugin-image-optimizer";
-import { renderCards } from "./cards.js";
+import { renderCards } from "./src/gallery/cards.js";
 
 const PARTIALS_DIR = resolve(__dirname, "partials");
 const TEMPLATE_METADATA = normalizePath(

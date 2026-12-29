@@ -1,7 +1,7 @@
 // Finds the page of the gallery that someone opened a template from, to send them
 // back there. The browser keeps the address of that page when the template is
 // reloaded, and has none when it is opened from a shared link.
-import { COLLECTIONS } from "./collections.js";
+import { COLLECTIONS } from "../gallery/collections.js";
 
 const PAGES = [{ page: "index.html" }, ...COLLECTIONS];
 

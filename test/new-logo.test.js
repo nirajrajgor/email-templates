@@ -4,10 +4,10 @@ import test from "node:test";
 import { load } from "cheerio";
 import sharp from "sharp";
 
-import { createEditedEmail } from "../edited-email.js";
-import { isLocalFile, isSvgLink } from "../email-edits.js";
-import { SAMPLE_LOGO_RATIO } from "../new-logo.js";
-import { previewTemplates } from "../preview-templates.js";
+import { createEditedEmail } from "../src/email/edited-email.js";
+import { isLocalFile, isSvgLink } from "../src/email/email-edits.js";
+import { SAMPLE_LOGO_RATIO } from "../src/email/new-logo.js";
+import { previewTemplates } from "../src/editor/preview-templates.js";
 import { templates } from "./templates.js";
 
 const LONG = { width: 851, height: 120 };

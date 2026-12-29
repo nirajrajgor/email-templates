@@ -4,8 +4,8 @@ import test from "node:test";
 
 import { load } from "cheerio";
 
-import { renderCards } from "../cards.js";
-import { COLLECTIONS } from "../collections.js";
+import { renderCards } from "../src/gallery/cards.js";
+import { COLLECTIONS } from "../src/gallery/collections.js";
 
 const readText = (file) => readFile(new URL(`../${file}`, import.meta.url), "utf8");
 

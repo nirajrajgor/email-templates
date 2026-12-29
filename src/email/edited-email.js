@@ -5,7 +5,7 @@
 // The page and the panel ask it for the email and draw that. It does not know
 // about either of them.
 
-import { rethemeCssColor, rethemeHtml } from "./customizer.js";
+import { rethemeCssColor, rethemeHtml } from "../editor/customizer.js";
 import {
   describeInboxPreview,
   findWrittenLink,

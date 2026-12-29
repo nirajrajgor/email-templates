@@ -3,8 +3,8 @@ import test from "node:test";
 
 import { load } from "cheerio";
 
-import { createEditedEmail } from "../edited-email.js";
-import { applyEdits, describeElement, listTexts, parseEmail, readSource } from "../email-edits.js";
+import { createEditedEmail } from "../src/email/edited-email.js";
+import { applyEdits, describeElement, listTexts, parseEmail, readSource } from "../src/email/email-edits.js";
 import {
   addMark,
   countShown,
@@ -18,7 +18,7 @@ import {
   removeMarks,
   replaceRuns,
   toText,
-} from "../rich-text.js";
+} from "../src/email/rich-text.js";
 import { templates } from "./templates.js";
 
 const LINK = 5;

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { COLLECTIONS } from "../collections.js";
+import { COLLECTIONS } from "../src/gallery/collections.js";
 import metadata from "../scripts/template-metadata.json" with { type: "json" };
-import { buildSearchIndex, search } from "../search-index.js";
+import { buildSearchIndex, search } from "../src/gallery/search-index.js";
 
 const index = buildSearchIndex(metadata);
 const hrefs = (templates) => templates.map(({ href }) => href);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { previewTemplates } from "../preview-templates.js";
+import { previewTemplates } from "../src/editor/preview-templates.js";
 
 const inRepo = (path) => new URL(`../${path}`, import.meta.url);
 const readText = (path) => readFile(inRepo(path), "utf8");

@@ -3,11 +3,11 @@ import test from "node:test";
 
 import sharp from "sharp";
 
-import { contrastOf, parseColor } from "../color.js";
-import { createEditedEmail } from "../edited-email.js";
-import { applyEdits, parseEmail } from "../email-edits.js";
-import { previewTemplates } from "../preview-templates.js";
-import { checkReadability, findLoss, findReadableColor } from "../readability.js";
+import { contrastOf, parseColor } from "../src/email/color.js";
+import { createEditedEmail } from "../src/email/edited-email.js";
+import { applyEdits, parseEmail } from "../src/email/email-edits.js";
+import { previewTemplates } from "../src/editor/preview-templates.js";
+import { checkReadability, findLoss, findReadableColor } from "../src/email/readability.js";
 import { findMainElement, templates } from "./templates.js";
 
 const PURPLE = "#6d28d9";

@@ -1,6 +1,6 @@
 // Header search. It lists every template on every page that has the header,
 // because the homepage and category pages each show only some of them.
-import metadata from "./scripts/template-metadata.json";
+import metadata from "../../scripts/template-metadata.json";
 import { buildSearchIndex, search } from "./search-index.js";
 
 const index = buildSearchIndex(metadata);

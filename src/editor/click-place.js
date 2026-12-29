@@ -1,6 +1,6 @@
 // Where in a text someone clicked in the email, for the box that edits that text.
 
-import { findShownPlace, findWord } from "./rich-text.js";
+import { findShownPlace, findWord } from "../email/rich-text.js";
 
 // The characters of an element as the page has them, with "\n" only for a line break.
 const read = (node) =>

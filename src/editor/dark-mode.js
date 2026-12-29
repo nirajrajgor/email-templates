@@ -1,6 +1,6 @@
 // Approximate common dark-mode transformations for visual stress testing.
 
-import { hslToRgb, parseColor, relativeLuminance, rgbToHsl } from "./color.js";
+import { hslToRgb, parseColor, relativeLuminance, rgbToHsl } from "../email/color.js";
 
 const ATTR = "data-dark-sim-original";
 

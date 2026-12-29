@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createHistory } from "../history.js";
+import { createHistory } from "../src/email/history.js";
 
 const setUp = () => {
   const page = { value: "original", time: 0 };
