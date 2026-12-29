@@ -5,6 +5,7 @@
 import { createColorInput, createFieldHead } from "./customizer.js";
 import { getMissingScheme, isLinkProperty, isLocalFile, isSvgLink } from "./email-edits.js";
 import { isListBlock, isRow, parseKey } from "./email-sections.js";
+import { createLogoOffer } from "./logo-offer.js";
 import { listMarks } from "./rich-text.js";
 import { createTextBox } from "./text-box.js";
 
@@ -84,6 +85,7 @@ export const initElementPanel = ({
   onSelect,
   onOpenName,
   hasPictureFailed,
+  isPictureUsable,
 }) => {
   const emailSettings = document.getElementById("email-settings");
   const inboxPreview = document.getElementById("inbox-preview");
@@ -124,6 +126,10 @@ export const initElementPanel = ({
   // The link that "Show next" goes on from, when that is not the selected element.
   let shownLink = null;
   const controls = new Map();
+  // The pictures that each logo had, by its ref, to find others that still have one.
+  const pastLogos = new Map();
+  // The logo that people were just asked for another version for.
+  let wantedLogo = null;
 
   const findMarked = (id) =>
     frameDocument?.querySelector(`[data-edit-id="${id}"]`);
@@ -225,8 +231,9 @@ export const initElementPanel = ({
       if (fieldNote && fieldNote.textContent !== note) fieldNote.textContent = note;
     });
     controls.forEach((control, key) => {
-      const { reset, warning, note } = control;
+      const { reset, warning, note, offer } = control;
       reset.hidden = !email.isEdited(key);
+      offer?.sync();
       if (!warning) return;
       const message = getWarning(key, mismatches);
       // Writing the same text again would make a screen reader repeat it.
@@ -266,6 +273,32 @@ export const initElementPanel = ({
     button.addEventListener("click", onOpenName);
     root.append(`To change ${email.name.to} everywhere, use `, button);
     return root;
+  };
+
+  const renderLogoOffer = (ref) => {
+    if (!pastLogos.has(ref)) pastLogos.set(ref, new Set());
+    return createLogoOffer({
+      ref,
+      email,
+      isUsable: isPictureUsable,
+      pastLinks: pastLogos.get(ref),
+      wanted: wantedLogo?.ref === ref ? wantedLogo.version : null,
+      onReplace: (others) => {
+        email.copyLogo(ref, others);
+        onChange({ name: "other logo change", target });
+        syncFields();
+      },
+      onShow: (other) => {
+        findMarked(other)?.scrollIntoView({ block: "center" });
+        mark("data-edit-hover", other);
+      },
+      onAddVersion: (other, version) => {
+        wantedLogo = { ref: other, version };
+        openElement(other, { isKeyboard: false });
+        findMarked(other)?.scrollIntoView({ block: "nearest" });
+        focusField(`${other}:src`);
+      },
+    });
   };
 
   const actionButton = (action) =>
@@ -447,6 +480,11 @@ export const initElementPanel = ({
       note = createLinkNote(field.key);
       wrapper.append(note.root);
     }
+    let offer = null;
+    if (parseKey(field.key).property === "src") {
+      offer = renderLogoOffer(parseKey(field.key).ref);
+      wrapper.append(offer.root);
+    }
     controls.set(field.key, {
       root: wrapper,
       label: text,
@@ -455,6 +493,7 @@ export const initElementPanel = ({
       warning,
       note,
       fieldNote,
+      offer,
     });
     return wrapper;
   };
@@ -502,6 +541,7 @@ export const initElementPanel = ({
     const label = selected?.label ?? "";
     if (title.textContent !== label) title.textContent = label;
     fieldList.replaceChildren(...(selected?.fields ?? []).map(renderField));
+    wantedLogo = null;
     hint.textContent = selected || section
       ? "Click anything else in the email to edit it."
       : "Click anything in the email to edit it.";
@@ -576,13 +616,17 @@ export const initElementPanel = ({
     field.scrollIntoView({ block: "nearest" });
   };
 
-  const focusLink = (key) => {
-    shownLink = key;
+  const focusField = (key) => {
     const input = document.getElementById(idOf(key));
     input.focus({ preventScroll: true });
     // Pasting an address then replaces the "#".
     input.select();
     input.closest(".field").scrollIntoView({ block: "nearest" });
+  };
+
+  const focusLink = (key) => {
+    shownLink = key;
+    focusField(key);
   };
 
   const openNextLink = (after = shownLink ?? target) => {
@@ -630,11 +674,11 @@ export const initElementPanel = ({
   return {
     deselect,
     refresh,
-    // Shows a warning about a link that came up after the link was typed.
-    showNewWarnings: () => {
+    // Shows the warning or the offer that comes up once a new picture was tried.
+    showPictureResult: () => {
       const hidden = [...controls.values()]
-        .map(({ warning }) => warning)
-        .filter((warning) => warning?.hidden);
+        .flatMap(({ warning, offer }) => [warning, offer?.root])
+        .filter((element) => element?.hidden);
       syncFields();
       hidden.forEach(revealWarning);
     },

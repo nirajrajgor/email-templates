@@ -1,22 +1,9 @@
 // The box at the top of the panel that offers the name and the color from another email.
 
 import { createBrandMemory } from "./brand-memory.js";
+import { createButton, createElement } from "./offer-box.js";
 
 const FIELDS = "#company-name input, #brand-colors input";
-
-const createElement = (tag, className, text = "") => {
-  const element = document.createElement(tag);
-  element.className = className;
-  element.textContent = text;
-  return element;
-};
-
-const createButton = (className, text, onClick) => {
-  const button = createElement("button", className, text);
-  button.type = "button";
-  button.addEventListener("click", onClick);
-  return button;
-};
 
 const pick = ({ name, color }, both, onlyName, onlyColor) => {
   if (name && color) return both;
@@ -34,7 +21,7 @@ export const initBrandOffer = ({ id, email, onUse }) => {
   const readParts = () => JSON.stringify(email.getBrandParts());
 
   const renderNote = () => {
-    container.className = "brand-offer is-note";
+    container.className = "offer is-note";
     const text = createElement("p", "", note.text);
     text.id = "brand-note";
     text.tabIndex = -1;
@@ -80,7 +67,7 @@ export const initBrandOffer = ({ id, email, onUse }) => {
 
   const renderOffer = (offer) => {
     const parts = readParts();
-    container.className = "brand-offer";
+    container.className = "offer";
     const brand = createElement("p", "brand-offer-brand");
     if (offer.color) {
       const swatch = createElement("span", "brand-offer-swatch");
@@ -95,7 +82,7 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     if (offer.color) brand.append(createElement("span", "brand-offer-color", offer.color));
 
     const what = pick(offer, "brand", "company name", "brand color");
-    const buttons = createElement("div", "brand-offer-buttons");
+    const buttons = createElement("div", "offer-buttons");
     buttons.append(
       createButton(
         "action-button primary",
@@ -105,7 +92,7 @@ export const initBrandOffer = ({ id, email, onUse }) => {
       createButton("action-button secondary", "No thanks", () => decline(offer, parts)),
     );
     container.replaceChildren(
-      createElement("p", "brand-offer-title", `Use your ${what} here too?`),
+      createElement("p", "offer-title", `Use your ${what} here too?`),
       brand,
       buttons,
     );

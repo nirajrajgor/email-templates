@@ -293,7 +293,7 @@ body {
   margin: 6px 0 0;
 }
 
-.brand-offer {
+.offer {
   background: #f5f8ff;
   border: 1px solid #c7d7fe;
   border-radius: 8px;
@@ -304,27 +304,27 @@ body {
   padding: 10px 12px 12px;
 }
 
-.brand-offer[hidden] {
+.offer[hidden] {
   display: none;
 }
 
-.brand-offer.is-note {
+.offer.is-note {
   background: #f9fafb;
   border-color: var(--border);
   padding-bottom: 10px;
 }
 
-.brand-offer p {
+.offer p {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-.brand-offer .brand-offer-title {
+.offer .offer-title {
   color: var(--text);
   font-weight: 600;
 }
 
-.brand-offer .brand-offer-brand {
+.offer .brand-offer-brand {
   align-items: center;
   display: flex;
   gap: 8px;
@@ -351,12 +351,12 @@ body {
   flex: none;
 }
 
-.brand-offer-buttons {
+.offer-buttons {
   display: flex;
   gap: 8px;
 }
 
-.brand-offer-buttons .action-button {
+.offer-buttons .action-button {
   flex: 1;
   font: inherit;
   font-weight: 600;
@@ -364,12 +364,12 @@ body {
   padding: 0 8px;
 }
 
-.brand-offer-buttons .action-button:focus-visible {
+.offer-buttons .action-button:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 2px;
 }
 
-.brand-offer .text-button {
+.offer .text-button {
   margin: 4px 0 0 -6px;
   max-width: 100%;
   overflow: hidden;
@@ -377,10 +377,19 @@ body {
   white-space: nowrap;
 }
 
-#brand-note:focus-visible {
+.offer p:focus-visible {
   border-radius: 4px;
   outline: var(--focus-ring);
   outline-offset: 2px;
+}
+
+.field .offer {
+  margin: 10px 0 2px;
+  scroll-margin-block: 8px;
+}
+
+.field .offer-buttons {
+  margin-top: 10px;
 }
 
 /* How many links still go nowhere. */
