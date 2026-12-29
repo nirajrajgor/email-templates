@@ -10,7 +10,7 @@ import { createLogoPixels } from "./logo-pixels.js";
 import { isSampleLogoLink } from "../email/new-logo.js";
 import { createPictureCheck } from "./picture-check.js";
 import { previewTemplates } from "./preview-templates.js";
-import { editsKey, hasSavedEdits } from "./saved-edits.js";
+import { createSavedEdits, hasSavedEdits } from "./saved-edits.js";
 
 const params = new URLSearchParams(window.location.search);
 const requestedId = params.get("template") || "purchase-confirmation";
@@ -389,46 +389,10 @@ const copyToClipboard = async (getContent, message) => {
 
 let downloadBlobUrl = null;
 
-const saveKey = editsKey(id);
-let isSaved = true;
-// What the browser has saved as far as this tab knows, and whether this tab saved it.
-let savedText = null;
-let isOwnSave = false;
-const readSaved = () => {
-  try {
-    return localStorage.getItem(saveKey);
-  } catch {
-    return null;
-  }
-};
-const saveEdits = () => {
-  try {
-    const text = email.countChanges() ? JSON.stringify(email.getSaved()) : null;
-    if (text === null) localStorage.removeItem(saveKey);
-    else localStorage.setItem(saveKey, text);
-    savedText = text;
-    isOwnSave = true;
-    isSaved = true;
-  } catch {
-    // The storage can be full, or turned off in the browser's settings.
-    isSaved = false;
-  }
-};
-
-const loadEmail = (html) => {
-  savedText = readSaved();
-  isOwnSave = false;
-  try {
-    email.load(html, JSON.parse(savedText));
-    email.getHtml({ withIds: true });
-  } catch {
-    // Saved edits that can't be read must not keep the template from opening.
-    email.load(html);
-  }
-};
+const savedEdits = createSavedEdits({ id, email });
 
 window.addEventListener("beforeunload", (event) => {
-  if (!isSaved && email.countChanges()) event.preventDefault();
+  if (!savedEdits.isSaved() && email.countChanges()) event.preventDefault();
 });
 
 const updateDownload = () => {
@@ -476,7 +440,7 @@ const syncChangeSummary = () => {
   const back = count ? "Your edits are back" : "";
   const restored = isFromOtherTab ? "Updated from your other tab" : back;
   lastText = step ? `Last: ${step.name}` : restored;
-  const isKept = count > 0 && isSaved;
+  const isKept = count > 0 && savedEdits.isSaved();
   const isFirstSave = Boolean(step) && isKept && savedTimer === undefined;
   if (isFirstSave) savedTimer = setTimeout(endSavedNote, SAVED_NOTE_TIME);
   if (savedTimer && !isKept) endSavedNote();
@@ -515,7 +479,7 @@ const updateSoon = ({ isUndo } = {}) => {
   // The release after a right click can go missing, and an edit means it is over.
   isHeld = false;
   isFromOtherTab = false;
-  saveEdits();
+  savedEdits.save();
   syncChangeSummary();
   companyName.sync();
   brandOffer.sync({ isUndo });
@@ -542,8 +506,7 @@ const pictureCheck = createPictureCheck({
   getLinks: email.listPictures,
   onSize: (src, size) => {
     if (!email.setPictureSize(src, size)) return;
-    // Nobody changed anything here, so this must not replace what another tab saved.
-    if (isOwnSave && readSaved() === savedText) saveEdits();
+    savedEdits.saveDetails();
     // The next email can have a logo once it has loaded.
     brandOffer?.sync();
     restartUpdateTimer(0);
@@ -585,13 +548,9 @@ const refreshBrand = () => {
   syncBackground();
 };
 
-// Another tab can have the same template open, and each save has the whole email. So this
-// one takes over what the other one saved, or its next save would delete that. The steps
-// to undo go, because they would too.
-const takeNewerEdits = (html, { isOtherTab = false } = {}) => {
-  // Edits that could not be saved are only here.
-  if (!isSaved || readSaved() === savedText) return;
-  loadEmail(html);
+// Another tab can have the same template open.
+const takeNewerEdits = ({ isOtherTab = false } = {}) => {
+  if (!savedEdits.takeNewer()) return;
   isFromOtherTab = isOtherTab;
   const focused = document.activeElement;
   const { selectionStart, selectionEnd } = focused;
@@ -707,7 +666,7 @@ const init = async () => {
     else downloadLink.href = template.file;
     return;
   }
-  loadEmail(html);
+  savedEdits.open(html);
   syncBackground();
   syncChangeSummary();
   updateDownload();
@@ -750,12 +709,12 @@ const init = async () => {
     },
   });
 
-  window.addEventListener("storage", ({ key }) => {
-    if (key === saveKey) takeNewerEdits(html, { isOtherTab: true });
+  window.addEventListener("storage", (event) => {
+    if (savedEdits.isAbout(event)) takeNewerEdits({ isOtherTab: true });
   });
   // The browser's Back button can show this page as it was before later edits.
   window.addEventListener("pageshow", ({ persisted }) => {
-    if (persisted) takeNewerEdits(html);
+    if (persisted) takeNewerEdits();
   });
 };
 
