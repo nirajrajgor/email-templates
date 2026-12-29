@@ -2532,7 +2532,6 @@ test("a sentence is edited in one box, whichever word is clicked", async ({ page
   await expect(linkOn(page, "your settings")).toHaveValue("#");
   // Typing goes on in the link, but not from a click behind it.
   await page.keyboard.press("ArrowLeft");
-  await page.evaluate(() => new Promise(requestAnimationFrame));
   await page.keyboard.press("ArrowRight");
   await page.keyboard.type(" any time.");
   await expect(box.locator(".is-link")).toHaveText("your settings");
