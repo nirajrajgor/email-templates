@@ -33,7 +33,6 @@ const copyMenuButton = document.getElementById("copy-menu-button");
 const copyMenuList = document.getElementById("copy-menu-list");
 const copyHtmlMenuItem = document.getElementById("copy-html-menu-item");
 const copyTextMenuItem = document.getElementById("copy-text-menu-item");
-const savedNote = document.getElementById("saved-note");
 const changeSummary = document.getElementById("change-summary");
 const changeStatus = document.getElementById("change-status");
 const lastChange = document.getElementById("last-change");
@@ -288,8 +287,8 @@ const viewportDropdown = createDropdown({
 
 const VIEWPORT_LABELS = {
   desktop: "Desktop",
-  mobile: "Mobile · 375px",
-  "mobile-nocss": "Mobile, styles stripped",
+  mobile: "Phone",
+  "mobile-nocss": "Phone, basic styles",
 };
 
 const setViewportMode = (mode) => {
@@ -322,8 +321,8 @@ let darkMode = "none";
 
 const DARK_MODE_LABELS = {
   none: "Light",
-  partial: "Partial inversion",
-  full: "Full inversion",
+  partial: "Dark",
+  full: "Dark, all flipped",
 };
 
 const syncFrameDarkSimulation = () =>
@@ -434,19 +433,41 @@ let companyName = null;
 let customizer = null;
 const pluralize = (count) => `${count} ${count === 1 ? "change" : "changes"}`;
 
+// The row of the last change says once, for a moment, that the edits are saved.
+const SAVED_NOTE = "Saved in this browser";
+const SAVED_NOTE_TIME = 4000;
+// undefined until the first save, and null once the note is over.
+let savedTimer;
+let lastText = "";
+
+const showLastChange = () => {
+  const text = savedTimer ? SAVED_NOTE : lastText;
+  // "Last: text color" says enough, and the row has little room.
+  lastChange.textContent = text.replace(/ change$/, "");
+  lastChange.title = text;
+};
+
+const endSavedNote = () => {
+  clearTimeout(savedTimer);
+  savedTimer = null;
+  showLastChange();
+};
+
 const syncChangeSummary = () => {
   const count = email.countChanges();
   const step = email.lastStep();
   // Moving a section and moving it back leaves no change, but two steps.
   changeSummary.hidden = !count && !step;
-  savedNote.hidden = !count || !step || !isSaved;
   // Changes without a step are from an earlier visit.
   const restored = count ? "Your edits are back" : "";
-  const last = step ? `Last: ${step.name}` : restored;
-  // "Last: text color" says enough, and the row has little room.
-  lastChange.textContent = last.replace(/ change$/, "");
-  lastChange.title = last;
-  changeStatus.textContent = [count ? `${pluralize(count)} included` : "No changes", last]
+  lastText = step ? `Last: ${step.name}` : restored;
+  const isKept = count > 0 && isSaved;
+  const isFirstSave = Boolean(step) && isKept && savedTimer === undefined;
+  if (isFirstSave) savedTimer = setTimeout(endSavedNote, SAVED_NOTE_TIME);
+  if (savedTimer && !isKept) endSavedNote();
+  showLastChange();
+  const included = count ? `${pluralize(count)} included` : "No changes";
+  changeStatus.textContent = [included, lastText, isFirstSave && SAVED_NOTE]
     .filter(Boolean)
     .join(". ");
   resetButton.textContent = count ? `Reset all (${count})` : "Reset all";
@@ -525,7 +546,10 @@ const elementPanel = initElementPanel({
     closeDropdowns();
     brandOffer.clearNote();
   },
-  onOpenName: () => companyName.focus(),
+  onOpenName: () => {
+    elementPanel.deselect();
+    companyName.focus();
+  },
   hasPictureFailed: pictureCheck.hasFailed,
   isPictureUsable: pictureCheck.isUsable,
   getLogoPicture,
@@ -579,8 +603,7 @@ document.addEventListener("keydown", undoByKey);
 resetButton.addEventListener("click", () => {
   email.reset();
   refreshBrand();
-  // The newest file can have other elements than the one people edited.
-  elementPanel.refresh(email.findMainRef());
+  elementPanel.refresh(null);
   recordChange({ name: "reset all" });
   undoButton.focus();
 });
@@ -645,7 +668,7 @@ const init = async () => {
   syncBackground();
   syncChangeSummary();
   updateDownload();
-  elementPanel.refresh(email.findMainRef());
+  elementPanel.refresh(null);
   renderFrame();
   pictureCheck.update();
 

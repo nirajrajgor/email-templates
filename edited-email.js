@@ -8,7 +8,6 @@
 import { rethemeCssColor, rethemeHtml } from "./customizer.js";
 import {
   describeInboxPreview,
-  findMainElement,
   findWrittenLink,
   isAddedLink,
   isTextProperty,
@@ -311,10 +310,6 @@ export const createEditedEmail = ({
     isPresent: (ref) => isPresent(containers, layout, ref),
     describe: (ref) => describeRef(doc, containers, ref, edits, getLogoName()),
     describeInboxPreview: () => describeInboxPreview(doc, edits),
-    findMainRef: () => {
-      const main = findMainElement(doc);
-      return main && String(main.id);
-    },
     findLinkMismatches: () => findLinkMismatches(writtenLink, containers, layout, edits),
     // The keys of the links, starting with the next one after this key or element.
     findUnfinishedLinks: (after) => findUnfinishedLinks(themedHtml, edits, layout, after),

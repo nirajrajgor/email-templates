@@ -8,7 +8,7 @@ import { createEditedEmail } from "../edited-email.js";
 import { applyEdits, parseEmail } from "../email-edits.js";
 import { previewTemplates } from "../preview-templates.js";
 import { checkReadability, findLoss, findReadableColor } from "../readability.js";
-import { templates } from "./templates.js";
+import { findMainElement, templates } from "./templates.js";
 
 const PURPLE = "#6d28d9";
 const BLACK = parseColor("#1d1d1d");
@@ -21,6 +21,8 @@ const open = (id, saved) => {
   return email;
 };
 const ids = [...templates.keys()].map((file) => file.replace(".html", ""));
+const findMain = (email, id) =>
+  email.describe(String(findMainElement(templates.get(`${id}.html`)).id));
 const find = (email, getPicture = () => undefined, after) =>
   email.checkReadability(getPicture, after).found;
 const toPicture = async (input) => {
@@ -51,7 +53,7 @@ test("an email that nobody changed has nothing that is hard to read", () => {
     const email = open(id);
     assert.deepEqual(find(email, () => dark), [], id);
     // A change that has nothing to do with colors finds nothing either.
-    const text = email.describe(email.findMainRef()).fields[0];
+    const text = findMain(email, id).fields[0];
     email.setEdit(text, text.kind === "rich" ? [["Hello"]] : "Hello");
     assert.deepEqual(find(email), [], id);
   });
@@ -93,7 +95,7 @@ test("every fix can be made in the panel, and leaves nothing hard to read", () =
 
 test("a color or a background that people set themselves counts too", () => {
   const email = open("supabase-confirm-signup");
-  const ref = email.findMainRef();
+  const ref = findMain(email, "supabase-confirm-signup").id;
   edit(email, `${ref}:color`, "#eeeeee");
   assert.deepEqual(find(email).map(({ key }) => key), [`${ref}:color`]);
   email.resetEdit(`${ref}:color`);

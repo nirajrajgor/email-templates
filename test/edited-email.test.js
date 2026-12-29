@@ -4,14 +4,14 @@ import test from "node:test";
 import { createEditedEmail } from "../edited-email.js";
 import { parseEmail, readText } from "../email-edits.js";
 import { previewTemplates } from "../preview-templates.js";
-import { templates } from "./templates.js";
+import { findMainElement, templates } from "./templates.js";
 
 const html = templates.get("back-in-stock.html");
 
 const setUp = () => {
   const email = createEditedEmail(previewTemplates["back-in-stock"]);
   email.load(html);
-  const ref = email.findMainRef();
+  const ref = String(findMainElement(html).id);
   const setText = (value, at = ref) => {
     const field = email.describe(at).fields.find(({ kind }) => kind === "rich");
     email.setEdit(field, [[value]]);

@@ -620,17 +620,6 @@ export const describeElement = (doc, id, edits = new Map()) => {
   return null;
 };
 
-// The element the page opens on: the main heading, or the first visible text.
-export const findMainElement = (doc) => {
-  const elements = doc.nodes
-    .filter((node) => node.texts.length)
-    .filter((node) =>
-      ancestorsOf(doc, node).every((item) => !isHidden(doc, item)),
-    )
-    .map((node) => describeElement(doc, node.id));
-  return elements.find(({ label }) => label === "Heading") ?? elements[0] ?? null;
-};
-
 const ADDRESS_RE = /https?:\/\/\S+/;
 
 // Many emails write the link of their main button out as text too, for people
