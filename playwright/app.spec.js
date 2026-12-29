@@ -469,8 +469,11 @@ test("a click or key press during a redraw still selects", async ({ page }) => {
 test("a redraw keeps the document, so it never misses a click", async ({ page }) => {
   await page.goto("preview.html?template=weekly-report");
   const frame = page.locator("#template-frame");
+  const text = page.getByLabel("Text", { exact: true });
+  // Until the email has loaded, the frame has an empty document that it replaces.
+  await expect(text).toBeVisible();
   const before = await frame.evaluateHandle(({ contentDocument }) => contentDocument);
-  await page.getByLabel("Text", { exact: true }).fill("Edited");
+  await text.fill("Edited");
   await expect(page.frameLocator("#template-frame").locator("h1")).toHaveText("Edited");
   expect(await frame.evaluate((node, doc) => node.contentDocument === doc, before)).toBe(true);
 });

@@ -470,8 +470,7 @@
     "categories": [
       "marketing",
       "ecommerce"
-    ],
-    "new": true
+    ]
   },
   "year-in-review.html": {
     "lastmod": "2026-12-28",
@@ -515,6 +514,18 @@
     "homeDescription": "Send a waitlist confirmation email that shows the place in line, the invite date and a share link that moves people up.",
     "categories": [
       "marketing",
+      "account"
+    ],
+    "new": true
+  },
+  "login-code.html": {
+    "lastmod": "2026-12-29",
+    "image": "login-code-preview.webp",
+    "title": "Login Code (OTP) HTML Email Template",
+    "description": "Send a one-time password to log in with, its expiry time, and a safety note.",
+    "homeDescription": "Send a login code email with a one-time password in large digits, its expiry time and a note not to share it.",
+    "categories": [
+      "auth",
       "account"
     ],
     "new": true

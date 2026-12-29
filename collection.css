@@ -30,6 +30,19 @@
   line-height: 1.1;
 }
 
+.collection-intro {
+  color: #667085;
+  font-size: 1rem;
+  line-height: 1.65;
+  margin-top: 0.75rem;
+  max-width: 46rem;
+}
+
+.collection-intro a {
+  color: #2563eb;
+  text-decoration: underline;
+}
+
 .collection-templates {
   margin-top: 1.5rem;
 }
@@ -141,6 +154,11 @@ footer a:hover {
 @media (max-width: 640px) {
   .collection-main {
     padding: 5.5rem 1rem 4rem;
+  }
+
+  .collection-intro {
+    font-size: 0.875rem;
+    line-height: 1.55;
   }
 
   .collection-how-to,
