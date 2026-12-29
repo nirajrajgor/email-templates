@@ -1731,16 +1731,16 @@ test("changing a button's link points to the text with the old link", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 664 });
-  await openEditor(page, "supabase-confirm-signup");
+  await openEditor(page, "account-billing-update");
   const email = page.frameLocator("#template-frame");
-  const button = email.getByRole("link", { name: "Confirm email" });
+  const button = email.getByRole("link", { name: "Review billing details" });
   await button.click();
-  const hint = page.getByText("and there it is {{ .ConfirmationURL }}. Both should match.");
+  const hint = page.getByText("and there it is https://acme.com/billing. Both should match.");
   await expect(hint).toHaveCount(0);
   await page.getByLabel("Link", { exact: true }).fill("https://new.example/");
   await expect(hint).toBeInViewport({ ratio: 1 });
 
-  await email.getByText("{{ .ConfirmationURL }}").click();
+  await email.getByText("https://acme.com/billing").click();
   const other = page.getByText("The button's link is https://new.example/. Both should match.");
   await expect(other).toBeVisible();
   await page.getByLabel("Text", { exact: true }).fill("https://new.example/");
@@ -1780,7 +1780,7 @@ test("typing in the inbox preview keeps it in place", async ({ page }) => {
   const email = page.frameLocator("#template-frame");
   await email.getByRole("link", { name: "Confirm email" }).click();
   await page.getByLabel("Link", { exact: true }).fill("https://new.example/");
-  await expect(page.getByText("Both should match.")).toBeVisible();
+  await expect(page.getByText("Everyone would get this same link.")).toBeVisible();
 
   const inboxPreview = page.getByLabel("Inbox preview", { exact: true });
   await openWholeEmail(page);
@@ -3612,4 +3612,103 @@ test("a second logo that can't be checked, or is still the old one, is mentioned
     "Both logos are yours now. We can't check the other one from here. Its background is dark, so a light version works best.",
   );
   await expect(nameNote).not.toContainText("Acme");
+});
+
+test("typing over a login code warns about it, and one click puts it back", async ({ page }) => {
+  await openEditor(page, "supabase-email-otp");
+  const text = page.getByRole("textbox", { name: "Text", exact: true });
+  const box = page.locator(".lost-note");
+  await page.frameLocator("#template-frame").getByText("{{ .Token }}").click();
+  await expect(box).toBeHidden();
+  await text.fill("123456");
+  await expect(box).toContainText("Everyone would get this same code.");
+  await expect(box).toContainText(/Supabase puts the real code where {{\s\.Token\s}} was\./);
+
+  // It is still there on the next visit.
+  await expect.poll(() => readDownload(page)).toContain("123456");
+  await reloadEditor(page);
+  await page.frameLocator("#template-frame").getByText("123456").click();
+  await expect(box).toContainText("Everyone would get this same code.");
+  await text.fill("");
+  await expect(box).toContainText("The real code is missing here.");
+
+  await box.getByRole("button", { name: /^Put {{\s\.Token\s}} back$/ }).press("Enter");
+  await expect(box).toHaveText("The real code is back here.");
+  await expect(box.locator("p")).toBeFocused();
+  await expect(text).toHaveText("{{ .Token }}");
+  await expect.poll(() => readDownload(page)).toContain("{{ .Token }}");
+
+  await page.locator("#undo").click();
+  await expect(box).toContainText("The real code is missing here.");
+  await page.locator("#undo").click();
+  await expect(box).toContainText("Everyone would get this same code.");
+  await page.getByRole("button", { name: "Reset Text" }).click();
+  await expect(box).toBeHidden();
+});
+
+test("a new address on a personal link gets one warning, with a way back", async ({ page }) => {
+  await openEditor(page, "better-auth-magic-link");
+  const email = page.frameLocator("#template-frame");
+  const link = page.getByLabel("Link", { exact: true });
+  const field = page.locator(".field", { has: link });
+  const box = field.locator(".lost-note");
+  await email.getByRole("link").first().click();
+  for (const value of ["#", "myapp.example", "https://myapp.example/login"]) {
+    await link.fill(value);
+    await expect(box).toContainText("Everyone would get this same link.");
+    await expect(box).toContainText("Your app puts the real link where ${url} was.");
+    await expect(field.locator(".customize-error")).toBeHidden();
+    await expect(field.locator(".link-note")).toBeHidden();
+  }
+  // The text that still has the link is not told to match the new one.
+  await email.getByText("${url}").click();
+  await expect(page.getByText("The button lost this link.")).toBeVisible();
+  await expect(page.locator(".lost-note:visible")).toHaveCount(0);
+  await email.getByRole("link").first().click();
+  await link.fill("");
+  await expect(box).toContainText("The real link is missing here.");
+  await box.getByRole("button", { name: "Put ${url} back" }).click();
+  await expect(link).toHaveValue("${url}");
+  await expect(box).toHaveText("The real link is back here.");
+});
+
+test("the address of the site, and words in place of the written link, get no warning", async ({
+  page,
+}) => {
+  const email = page.frameLocator("#template-frame");
+  const link = page.getByLabel("Link", { exact: true });
+  await openEditor(page, "supabase-password-changed");
+  await email.getByRole("link").first().click();
+  await link.fill("https://myapp.example");
+  await expect(page.getByRole("button", { name: "Reset Link" })).toBeVisible();
+  await expect(page.locator(".lost-note:visible")).toHaveCount(0);
+
+  await openEditor(page, "supabase-magic-link");
+  await email.getByText("{{ .ConfirmationURL }}").click();
+  const text = page.getByRole("textbox", { name: "Text", exact: true });
+  await text.fill("Or ask us for help.");
+  await expect(page.getByRole("button", { name: "Reset Text" })).toBeVisible();
+  await expect(page.locator(".lost-note:visible")).toHaveCount(0);
+  await text.fill("https://myapp.example/login");
+  await expect(page.locator(".lost-note:visible")).toContainText("Everyone would get this same link.");
+  await email.getByRole("link").first().click();
+  await expect(page.getByText("The text that shows this link lost it.")).toBeVisible();
+  // Two links that match are both wrong.
+  await link.fill("https://myapp.example/login");
+  await email.getByText("https://myapp.example/login").click();
+  await expect(page.locator(".lost-note:visible")).toContainText("Everyone would get this same link.");
+});
+
+test("on a phone the box about a lost code stays in view after typing", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await openEditor(page, "supabase-email-otp");
+  await page.frameLocator("#template-frame").getByText("{{ .Token }}").click();
+  const text = page.getByRole("textbox", { name: "Text", exact: true });
+  await text.click();
+  await text.fill("");
+  const button = page.locator(".lost-note").getByRole("button");
+  await expect(button).toBeInViewport({ ratio: 1 });
+  await page.locator("#panel-title").click();
+  await expect(page.locator("#section-buttons")).toBeVisible();
+  await expect(button).toBeInViewport({ ratio: 1 });
 });
