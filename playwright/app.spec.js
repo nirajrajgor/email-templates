@@ -2677,3 +2677,19 @@ test("a logo on another background asks for another version", async ({ page, con
   await expect(logos.nth(1)).toHaveAttribute("src", "https://logo.example/light.png");
   await expect(offer).toBeHidden();
 });
+
+test("the menu goes under the logo in a shipping email on a phone", async ({ page, context }) => {
+  await context.route("https://logo.example/**", fulfillLogo);
+  await page.goto("preview.html?template=shipping-confirmation");
+  const email = page.frameLocator("#template-frame");
+  const logo = email.locator("img").first();
+  const menu = email.getByText("Store", { exact: true });
+  await logo.click();
+  await page.getByLabel("Image link", { exact: true }).fill("https://logo.example/long.png");
+  await expect(logo).toHaveCSS("width", "97px");
+  const isBeside = async () => (await menu.boundingBox()).x > (await logo.boundingBox()).x + 97;
+  expect(await isBeside()).toBe(true);
+  await selectOption(page, "#viewport-menu-button", '[data-viewport="mobile"]');
+  await expect.poll(isBeside).toBe(false);
+  await expect(logo).toHaveCSS("width", "97px");
+});

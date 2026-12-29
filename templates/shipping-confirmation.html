@@ -41,6 +41,21 @@
       table {
         border-collapse: collapse;
       }
+      @media screen and (max-width: 479px) {
+        .order-header-column {
+          display: block !important;
+          width: 100% !important;
+          max-width: 100% !important;
+          text-align: center !important;
+        }
+        .order-header-nav {
+          padding-top: 16px !important;
+        }
+        .header-link {
+          padding-left: 12px !important;
+          padding-right: 12px !important;
+        }
+      }
     </style>
     <!--[if mso]>
       <noscript>
@@ -107,10 +122,10 @@
             cellspacing="0"
           >
             <tr>
-              <td>
+              <td class="order-header-column">
                 <img src="https://nirajrajgor.github.io/email-templates/acme.png" alt="acme" style="height: 24px" />
               </td>
-              <td style="text-align: right">
+              <td class="order-header-column order-header-nav" style="text-align: right">
                 <table
                   role="presentation"
                   cellpadding="0"
@@ -118,7 +133,7 @@
                   style="display: inline-block"
                 >
                   <tr>
-                    <td style="padding-left: 24px">
+                    <td class="header-link" style="padding-left: 24px">
                       <a
                         href="#"
                         style="
@@ -129,7 +144,7 @@
                         >Store</a
                       >
                     </td>
-                    <td style="padding-left: 24px">
+                    <td class="header-link" style="padding-left: 24px">
                       <a
                         href="#"
                         style="
@@ -140,7 +155,7 @@
                         >Track</a
                       >
                     </td>
-                    <td style="padding-left: 24px">
+                    <td class="header-link" style="padding-left: 24px">
                       <a
                         href="#"
                         style="
@@ -151,7 +166,7 @@
                         >Help</a
                       >
                     </td>
-                    <td style="padding-left: 24px">
+                    <td class="header-link" style="padding-left: 24px">
                       <a
                         href="#"
                         style="
