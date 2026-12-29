@@ -508,7 +508,7 @@ const pictureCheck = createPictureCheck({
     saveEdits();
     restartUpdateTimer(0);
   },
-  onFailure: () => elementPanel.showNewWarnings(),
+  onResult: () => elementPanel.showPictureResult(),
 });
 
 const elementPanel = initElementPanel({
@@ -520,6 +520,7 @@ const elementPanel = initElementPanel({
   },
   onOpenName: () => companyName.focus(),
   hasPictureFailed: pictureCheck.hasFailed,
+  isPictureUsable: pictureCheck.isUsable,
 });
 
 const syncBackground = () =>

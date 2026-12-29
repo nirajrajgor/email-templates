@@ -43,6 +43,7 @@ import {
   upgradeEdits,
 } from "./email-sections.js";
 import { createHistory } from "./history.js";
+import { findOtherLogos } from "./other-logos.js";
 import { isSameText } from "./rich-text.js";
 
 // Most templates are from this company. The others say their own.
@@ -185,6 +186,9 @@ export const createEditedEmail = ({
     return [...new Set(keys)].filter(countNameIn);
   };
 
+  const getHtml = (options) =>
+    buildEmail(themedHtml, edits, layout, { ...options, pictures, logoName: getLogoName() });
+
   return {
     // The rest works once this has the file. saved is what getSaved returned on
     // an earlier visit, if anything. It opens the file it was made on, and a
@@ -206,8 +210,7 @@ export const createEditedEmail = ({
       pictures: [...pictures].filter(([src]) => listPictures().includes(src)),
     }),
     isLoaded: () => originalHtml !== null,
-    getHtml: (options) =>
-      buildEmail(themedHtml, edits, layout, { ...options, pictures, logoName: getLogoName() }),
+    getHtml,
 
     // The links of the pictures that people put in the email.
     listPictures,
@@ -218,6 +221,21 @@ export const createEditedEmail = ({
       if (known?.width === width && known.height === height) return false;
       pictures.set(src, { width, height });
       return true;
+    },
+
+    // The other logos of the company, for one with a new picture. oldLinks are the
+    // pictures that it had before.
+    findOtherLogos: (ref, oldLinks) =>
+      findOtherLogos({ doc, containers, html: getHtml({ withIds: true }), edits, ref, oldLinks }),
+    // Puts the picture of one logo in others, with the description that people gave it.
+    copyLogo: (ref, others) => {
+      others.forEach((other) => {
+        markedEdits.set(`${other}:src`, markedEdits.get(`${ref}:src`));
+        const description = markedEdits.get(`${ref}:alt`);
+        const key = `${other}:alt`;
+        if (description !== undefined && !markedEdits.has(key)) markedEdits.set(key, description);
+      });
+      fillEdits();
     },
 
     // Each has a label, and the color it went from and to.

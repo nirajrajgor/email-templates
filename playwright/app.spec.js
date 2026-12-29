@@ -2598,3 +2598,82 @@ test("a new logo changes its description, unless people wrote their own", async 
   await page.getByRole("button", { name: "Reset description" }).click();
   await expect(description).toHaveValue("Nova");
 });
+
+const openLogos = async (page, context, template) => {
+  await context.route("https://logo.example/**", (route) =>
+    route.request().url().includes("missing") ? route.fulfill({ status: 404 }) : fulfillLogo(route),
+  );
+  await page.goto(`preview.html?template=${template}`);
+  const logos = page
+    .frameLocator("#template-frame")
+    .locator('img[src*="/acme"], img[src*="logo.example"]');
+  await logos.first().click();
+  return {
+    logos,
+    link: page.getByLabel("Image link", { exact: true }),
+    offer: page.locator("#element-fields .offer"),
+  };
+};
+
+test("a new logo can replace the company's other one too, but not those of other brands", async ({
+  page,
+  context,
+}) => {
+  const { logos, link, offer } = await openLogos(page, context, "shopping-deals");
+  await expect(offer).toBeHidden();
+  await link.fill("https://logo.example/missing.png");
+  await expect(page.locator("#element-fields .customize-error:visible")).toHaveCount(1);
+  await expect(offer).toBeHidden();
+
+  await link.fill("https://logo.example/one.png");
+  await expect(offer).toContainText("There's another Acme logo further down.");
+  await expect(link).toBeFocused();
+  await offer.getByRole("button", { name: "Show it" }).click();
+  await expect(logos.last()).toBeInViewport();
+  await expect(logos.last()).toHaveAttribute("src", /acme_white/);
+
+  await offer.getByRole("button", { name: "Replace it too" }).press("Enter");
+  await expect(offer).toHaveText(
+    "Both logos are yours now. The 5 Acme logos left are placeholders for other brands.",
+  );
+  await expect(offer.locator("p")).toBeFocused();
+  await expect(logos.last()).toHaveAttribute("src", "https://logo.example/one.png");
+  await expect(page.frameLocator("#template-frame").locator('img[src*="/acme"]')).toHaveCount(5);
+
+  await page.getByRole("button", { name: "Undo other logo change" }).click();
+  await expect(logos.last()).toHaveAttribute("src", /acme_white/);
+  await expect(logos.first()).toHaveAttribute("src", "https://logo.example/one.png");
+  await offer.getByRole("button", { name: "Replace it too" }).click();
+
+  // A later picture is offered again, for the logo that has the last one.
+  await link.fill("https://logo.example/two.png");
+  await expect(offer).toContainText("The logo further down still has your last picture.");
+  await offer.getByRole("button", { name: "Replace it too" }).click();
+  await expect.poll(() => readDownload(page)).not.toContain("one.png");
+});
+
+test("a logo on another background asks for another version", async ({ page, context }) => {
+  const { logos, link, offer } = await openLogos(page, context, "gift-card");
+  await link.fill("https://logo.example/dark.png");
+  await expect(offer).toContainText("It's on a dark background, so a light version of yours");
+  await offer.getByRole("button", { name: "Add a light one" }).click();
+  await expect(logos.nth(1)).toHaveAttribute("data-edit-selected", "");
+  await expect(link).toBeFocused();
+  await expect(link).toHaveValue(/acme_white/);
+  await expect(offer).toHaveText("Paste the address of a light version of your logo here.");
+  await link.fill("https://logo.example/light.png");
+  await expect(offer).toBeHidden();
+  await expect(logos.nth(1)).toHaveAttribute("src", "https://logo.example/light.png");
+
+  await page.getByRole("button", { name: "Reset image link" }).click();
+  await logos.first().click();
+  await offer.getByRole("button", { name: "Use this one" }).click();
+  await expect(offer).toHaveText("Both logos are yours now.");
+  await expect(logos.nth(1)).toHaveAttribute("src", "https://logo.example/dark.png");
+
+  // The top one has the right version already.
+  await logos.nth(1).click();
+  await link.fill("https://logo.example/light.png");
+  await expect(logos.nth(1)).toHaveAttribute("src", "https://logo.example/light.png");
+  await expect(offer).toBeHidden();
+});

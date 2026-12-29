@@ -6,7 +6,8 @@ const FAILURE_DELAY = 1000;
 const MAX_WAIT = 3000;
 
 // A link can have a placeholder that the email tool fills in, which can't be loaded here.
-const canLoad = (src) => /^\s*https?:\/\/[^\s/]/i.test(src) && !/[{}<>|[\]]|%%/.test(src);
+const hasPlaceholder = (src) => /[{}<>|[\]]|%%/.test(src);
+const canLoad = (src) => /^\s*https?:\/\/[^\s/]/i.test(src) && !hasPlaceholder(src);
 
 const loadPicture = (src) =>
   new Promise((resolve) => {
@@ -21,8 +22,8 @@ const loadPicture = (src) =>
   });
 
 // getLinks returns the links that are in the email now. onSize gets the size of a
-// picture, and onFailure runs when one of those did not load.
-export const createPictureCheck = ({ getLinks, onSize, onFailure }) => {
+// picture, and onResult runs once it is known whether one of those loads.
+export const createPictureCheck = ({ getLinks, onSize, onResult }) => {
   const loading = new Map();
   const loaded = new Set();
   const failed = new Set();
@@ -34,18 +35,21 @@ export const createPictureCheck = ({ getLinks, onSize, onFailure }) => {
     if (isLoaded) {
       loaded.add(src);
       if (size) onSize(src, size);
+      onResult();
       return;
     }
     setTimeout(() => {
       // Left out when the link has changed since, so typing it again tries it again.
       if (!getLinks().includes(src)) return;
       failed.add(src);
-      onFailure();
+      onResult();
     }, FAILURE_DELAY - (Date.now() - start));
   };
 
   return {
     hasFailed: (src) => failed.has(src),
+    // A link with a placeholder is as good as it gets here.
+    isUsable: (src) => loaded.has(src) || hasPlaceholder(src),
     isLoading: () => getLinks().some((src) => loading.has(src)),
     // Call this when the links may have changed. Returns whether there are new ones.
     update: () => {
