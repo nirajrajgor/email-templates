@@ -2476,3 +2476,27 @@ test("a picture that does not load, or that Outlook leaves out, gets a warning",
   await page.waitForTimeout(1500);
   await expect(warning).toHaveCount(0);
 });
+
+test("a new logo changes its description, unless people wrote their own", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://logo.example/**", fulfillLogo);
+  const { logo, link } = await openLogo(page);
+  const description = page.getByLabel("Description", { exact: true });
+  await expect(description).toHaveValue("acme");
+  await link.pressSequentially("x");
+  await expect(description).toHaveValue("Logo");
+  await expect(link).toBeFocused();
+  await link.fill("https://logo.example/long.png");
+  await expect(logo).toHaveAttribute("alt", "Logo");
+
+  await page.getByLabel("Company name", { exact: true }).fill("Nova");
+  await expect(description).toHaveValue("Nova");
+  await expect.poll(() => readDownload(page)).toContain('alt="Nova"');
+  await description.fill("Nova shoes");
+  await link.fill("https://logo.example/other.png");
+  await expect(description).toHaveValue("Nova shoes");
+  await page.getByRole("button", { name: "Reset description" }).click();
+  await expect(description).toHaveValue("Nova");
+});

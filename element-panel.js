@@ -214,8 +214,14 @@ export const initElementPanel = ({
     syncLinkCheck(unfinished.length);
     // What a bar goes by depends on the text that was just typed.
     const described = target === null ? null : email.describe(target);
-    described?.fields.forEach(({ key, note }) => {
-      const { fieldNote } = controls.get(key) ?? {};
+    described?.fields.forEach((field) => {
+      const { key, kind, note, source } = field;
+      const { root, fieldNote, source: shown } = controls.get(key) ?? {};
+      // A new logo gets another description.
+      if (root && kind === "line" && source !== shown) {
+        root.replaceWith(renderField(field));
+        return;
+      }
       if (fieldNote && fieldNote.textContent !== note) fieldNote.textContent = note;
     });
     controls.forEach((control, key) => {
@@ -441,7 +447,15 @@ export const initElementPanel = ({
       note = createLinkNote(field.key);
       wrapper.append(note.root);
     }
-    controls.set(field.key, { root: wrapper, label: text, reset, warning, note, fieldNote });
+    controls.set(field.key, {
+      root: wrapper,
+      label: text,
+      source: field.source,
+      reset,
+      warning,
+      note,
+      fieldNote,
+    });
     return wrapper;
   };
 

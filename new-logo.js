@@ -1,15 +1,17 @@
-// The size of a logo that people put in place of the one in the file.
+// The size and the description of a logo that people put in place of the one in the file.
 //
 // The width in the file is right for that logo only. A longer one would come out tiny
-// and a square one huge, so a new logo gets the same area instead. Its size is not an
-// edit of its own: it is worked out from the picture each time, so an undo or a reset
-// of the link takes it along.
+// and a square one huge, so a new logo gets the same area instead. Its description
+// can't be the name in the file either. Neither one is an edit of its own: they are
+// worked out each time, so an undo or a reset of the link takes them along.
 
 import { getAttribute, getStyle, sourceTag } from "./email-edits.js";
 
 const SAMPLE_LOGO_RE = /\/acme(?:_white)?\.png$/;
 // Width by height of the sample logo. A test checks it against the file.
 export const SAMPLE_LOGO_RATIO = 229 / 98;
+
+const isSampleLogo = (tag) => SAMPLE_LOGO_RE.test(getAttribute(tag, "src") ?? "");
 
 const readPixels = (value) => {
   const [, pixels] = value?.match(/^\s*(\d+(?:\.\d+)?)(?:px)?\s*$/) ?? [];
@@ -31,24 +33,40 @@ const readLogoSize = (tag) => {
   return most && { width: most, height: most / SAMPLE_LOGO_RATIO };
 };
 
-// Adds the size of every logo with a new picture. pictures has the size of each picture
-// by its link, for those that have loaded.
-export const addLogoSizes = (doc, edits, pictures) => {
-  const sized = new Map(edits);
+// Adds the size and the description of every logo with a new picture. pictures has the
+// size of each picture by its link, for those that have loaded. A description that
+// people wrote themselves stays.
+export const addNewLogos = (doc, edits, { pictures, logoName }) => {
+  const added = new Map(edits);
   edits.forEach((src, key) => {
     const [id, property] = key.split(":");
-    const picture = property === "src" && pictures.get(src);
-    if (!picture) return;
+    if (property !== "src") return;
     const tag = sourceTag(doc, doc.nodes[id]);
-    if (!SAMPLE_LOGO_RE.test(getAttribute(tag, "src"))) return;
-    const logo = readLogoSize(tag);
+    if (!isSampleLogo(tag)) return;
+    if (!edits.has(`${id}:alt`)) added.set(`${id}:alt`, logoName);
+    const picture = pictures.get(src);
+    const logo = picture && readLogoSize(tag);
     if (!logo) return;
     const ratio = picture.width / picture.height;
     const width = Math.sqrt(logo.width * logo.height * ratio);
-    sized.set(`${id}:size`, {
+    added.set(`${id}:size`, {
       width: Math.max(1, Math.round(width)),
       height: Math.max(1, Math.round(width / ratio)),
     });
   });
-  return sized;
+  return added;
+};
+
+// Shows the description that a new logo has in the panel's field for it.
+export const describeNewLogo = (doc, element, edits, logoName) => {
+  const key = `${element.id}:alt`;
+  if (!edits.has(`${element.id}:src`) || !isSampleLogo(sourceTag(doc, doc.nodes[element.id]))) {
+    return element;
+  }
+  const fields = element.fields.map((field) =>
+    field.key === key
+      ? { ...field, source: logoName, value: edits.get(key) ?? logoName }
+      : field,
+  );
+  return { ...element, fields };
 };

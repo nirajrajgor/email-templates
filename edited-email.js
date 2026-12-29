@@ -100,6 +100,10 @@ export const createEditedEmail = ({
     writtenLink = findWrittenLink(doc);
   };
 
+  // A new logo is not of the company in the file, and until people type their own name,
+  // the email doesn't know whose it is.
+  const getLogoName = () => (name.from === name.to ? "Logo" : name.to);
+
   const listPictures = () =>
     [...edits].filter(([key]) => parseKey(key).property === "src").map(([, src]) => src);
 
@@ -202,7 +206,8 @@ export const createEditedEmail = ({
       pictures: [...pictures].filter(([src]) => listPictures().includes(src)),
     }),
     isLoaded: () => originalHtml !== null,
-    getHtml: (options) => buildEmail(themedHtml, edits, layout, { ...options, pictures }),
+    getHtml: (options) =>
+      buildEmail(themedHtml, edits, layout, { ...options, pictures, logoName: getLogoName() }),
 
     // The links of the pictures that people put in the email.
     listPictures,
@@ -259,7 +264,7 @@ export const createEditedEmail = ({
 
     // Elements are named by their ref, such as "12", or "12~1" in a duplicate.
     isPresent: (ref) => isPresent(containers, layout, ref),
-    describe: (ref) => describeRef(doc, containers, ref, edits),
+    describe: (ref) => describeRef(doc, containers, ref, edits, getLogoName()),
     describeInboxPreview: () => describeInboxPreview(doc, edits),
     findMainRef: () => {
       const main = findMainElement(doc);

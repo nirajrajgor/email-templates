@@ -6,7 +6,7 @@ import sharp from "sharp";
 
 import { createEditedEmail } from "../edited-email.js";
 import { isLocalFile, isSvgLink } from "../email-edits.js";
-import { SAMPLE_LOGO_RATIO } from "../logo-fit.js";
+import { SAMPLE_LOGO_RATIO } from "../new-logo.js";
 import { previewTemplates } from "../preview-templates.js";
 import { templates } from "./templates.js";
 
@@ -32,7 +32,7 @@ const setImage = (email, ref, value) => {
   email.record({ name: "image link change", target: ref });
 };
 const readImage = (email, ref) => read(email)(`img[data-edit-id="${ref}"]`).attr();
-const withSource = (image, src) => ({ ...image, src });
+const readSize = ({ width, height, style }) => ({ width, height, style });
 
 // The logo of an email with a new picture in it.
 const fit = (id, size, index = 0) => {
@@ -78,7 +78,7 @@ test("a new logo gets the same area in every template", () => {
       const long = fit(id, LONG, index);
       // The tiles of a grid are as wide as the grid makes them.
       if (/width: 100%/.test(style) && !/max-width/.test(style)) {
-        assert.deepEqual(withSource(long), withSource(readImage(email, ref)), id);
+        assert.deepEqual(readSize(long), readSize(readImage(email, ref)), id);
         return;
       }
       count += 1;
@@ -96,14 +96,14 @@ test("a picture that is not a logo, or is not known, keeps the size in the file"
   const [logo] = findLogos(email);
   const before = readImage(email, logo);
   setImage(email, logo, "{{ .Logo }}");
-  assert.deepEqual(withSource(readImage(email, logo)), withSource(before));
+  assert.deepEqual(readSize(readImage(email, logo)), readSize(before));
 
   const product = read(email)("img")
     .toArray()
     .find(({ attribs }) => attribs["data-edit-id"] !== logo).attribs;
   setImage(email, product["data-edit-id"], LINK);
   email.setPictureSize(LINK, LONG);
-  assert.deepEqual(withSource(readImage(email, product["data-edit-id"])), withSource(product));
+  assert.deepEqual(readSize(readImage(email, product["data-edit-id"])), readSize(product));
 });
 
 test("the size goes with the link, in an undo, a reset, a duplicate and a visit later", () => {
@@ -133,6 +133,43 @@ test("the size goes with the link, in an undo, a reset, a duplicate and a visit 
   assert.equal(email.getHtml(), fitted);
   email.undo();
   assert.equal(email.getHtml(), original);
+});
+
+const readAlt = (email, ref) => readImage(email, ref).alt;
+const findAltField = (email, ref) =>
+  email.describe(ref).fields.find(({ key }) => key === `${ref}:alt`);
+
+test("a new logo is not described with the name in the file", () => {
+  for (const [file] of templates) {
+    const email = open(file.replace(".html", ""));
+    findLogos(email).forEach((ref) => {
+      setImage(email, ref, LINK);
+      assert.equal(readAlt(email, ref), "Logo", file);
+      assert.equal(findAltField(email, ref).value, "Logo", file);
+      email.resetEdit(`${ref}:src`);
+    });
+    assert.equal(email.getHtml(), templates.get(file));
+  }
+});
+
+test("a new logo is described with the company name, or with what people wrote", () => {
+  const email = open("password-reset");
+  const [ref] = findLogos(email);
+  email.setName("Nova & Co");
+  assert.equal(readAlt(email, ref), "Company Logo");
+  setImage(email, ref, LINK);
+  assert.equal(readAlt(email, ref), "Nova & Co");
+  assert.match(email.getHtml(), /alt="Nova &amp; Co"/);
+  assert.equal(email.isEdited(`${ref}:alt`), false);
+  assert.equal(email.countChanges(), 2);
+
+  email.setEdit(findAltField(email, ref), "Nova, the shoe store");
+  email.setName("Other");
+  assert.equal(readAlt(email, ref), "Nova, the shoe store");
+  email.setEdit(findAltField(email, ref), "Other");
+  assert.equal(email.isEdited(`${ref}:alt`), false);
+  email.setName("");
+  assert.equal(readAlt(email, ref), "Logo");
 });
 
 test("a file on a computer is told by its path", () => {

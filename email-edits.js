@@ -567,7 +567,8 @@ const describeNode = (doc, node, edits) => {
   if (node.tag === "img") {
     const src = decodeEntities(getAttribute(tag, "src") ?? "");
     add(node, "src", "url", "Image link", src);
-    add(node, "alt", "line", "Description", decodeEntities(getAttribute(tag, "alt") ?? ""));
+    const alt = decodeEntities(getAttribute(tag, "alt") ?? "");
+    add(node, "alt", "line", "Description", alt, "Shown if the picture doesn't load.");
   }
 
   const link = ancestorsOf(doc, node).find((item) => hasHref(doc, item));
