@@ -1,37 +1,16 @@
-// Lets people pick an element in the preview, with a click or with Tab and
-// Enter, and edit it or the section around it in the side panel. In a list, the
-// section is the row.
+// The side panel, where people edit what they opened in the email or the section around
+// it. In a list, the section is the row. What happens in the email itself is in
+// email-view.js.
 
-import { findClickedPlace, readPress } from "./click-place.js";
 import { createColorInput, createFieldHead } from "./customizer.js";
 import { getMissingScheme, isLinkProperty, isLocalFile, isSvgLink } from "../email/email-edits.js";
 import { isListBlock, isRow, parseKey } from "../email/email-sections.js";
+import { isOpenKey } from "./email-view.js";
 import { createLogoOffer } from "./logo-offer.js";
 import { createLogoThumb } from "./logo-thumb.js";
 import { countHardToRead, createReadNote } from "./read-note.js";
 import { listMarks, toText } from "../email/rich-text.js";
 import { createTextBox } from "./text-box.js";
-
-// The keyboard focus ring: a blue line with a white one inside it, which keeps
-// it visible on a blue button or a dark card.
-const RING_LINE = 3;
-const RING_GAP = 2;
-const RING_WIDTH = RING_LINE + RING_GAP;
-
-// Without the pointer cursor, Safari on iPhone ignores taps on plain text.
-const HIGHLIGHT_CSS = `
-  [data-edit-id] { cursor: pointer; }
-  /* A drag would take the link along, instead of selecting its words. */
-  a { -webkit-user-drag: none; }
-  [data-edit-empty] { outline: 1px dashed #98a2b3; outline-offset: 2px; }
-  [data-edit-empty]::after { content: "Empty text"; font: 500 13px/1.4 Arial, sans-serif; opacity: 0.7; }
-  [data-edit-section] { outline: 1px dashed #2563eb; outline-offset: -1px; scroll-margin: 16px; }
-  /* Some pictures have a style that turns the outline off. */
-  [data-edit-hover] { outline: 1px solid #2563eb !important; outline-offset: 2px; }
-  [data-edit-selected] { outline: 2px solid #2563eb !important; outline-offset: 2px; scroll-margin: 16px; }
-  [data-edit-id]:focus-visible { outline: ${RING_LINE}px solid #2563eb !important; outline-offset: ${RING_GAP}px !important; box-shadow: 0 0 0 ${RING_GAP}px #fff !important; scroll-margin: 16px; }
-  [data-edit-inset]:focus-visible { outline-offset: -${RING_LINE}px !important; box-shadow: inset 0 0 0 ${RING_WIDTH}px #fff !important; }
-`;
 
 const HINT = "Click anything in the email to edit it here.";
 // With a mouse, a click on a text is enough to type. A tap is not, see startTyping.
@@ -65,36 +44,14 @@ const SECTION_ACTIONS = {
   remove: { name: "remove", done: "removed" },
 };
 
-// Whether a focus ring around the element would be cut off, by the edge of the
-// frame or by a parent that hides its overflow, such as a rounded card.
-const isRingClipped = (element) => {
-  const view = element.ownerDocument.defaultView;
-  const ring = element.getBoundingClientRect();
-  const isOutside = ({ left, top, right, bottom }) =>
-    ring.left - RING_WIDTH < left ||
-    ring.top - RING_WIDTH < top ||
-    ring.right + RING_WIDTH > right ||
-    ring.bottom + RING_WIDTH > bottom;
-  const page = { left: 0, top: 0, right: view.innerWidth, bottom: view.innerHeight };
-  if (isOutside(page)) return true;
-  for (let node = element.parentElement; node; node = node.parentElement) {
-    const { overflow } = view.getComputedStyle(node);
-    if (overflow !== "visible" && isOutside(node.getBoundingClientRect())) return true;
-  }
-  return false;
-};
-
 const nameSection = (section) => (isRow(section) ? "Row" : "Section");
 
 const idOf = (key) => `field-${key.replace(":", "-")}`;
 
-const isOpenKey = ({ key, ctrlKey, metaKey, altKey }) =>
-  (key === "Enter" || key === " ") && !ctrlKey && !metaKey && !altKey;
-
 export const initElementPanel = ({
   email,
+  view,
   onChange,
-  onSelect,
   onOpenName,
   hasPictureFailed,
   hasPictureLoaded,
@@ -111,7 +68,6 @@ export const initElementPanel = ({
   const readCheck = document.getElementById("read-check");
   const readCount = document.getElementById("read-count");
   const nextReadButton = document.getElementById("next-read");
-  const frame = document.getElementById("template-frame");
   const scroller = document.getElementById("rail-body");
   const rail = document.getElementById("customize-panel");
   const toggle = document.getElementById("rail-toggle");
@@ -127,7 +83,6 @@ export const initElementPanel = ({
   const sectionNote = document.getElementById("section-note");
   const undoButton = document.getElementById("undo");
 
-  let frameDocument = null;
   // target is what was clicked. The selected element can be one behind it, such
   // as the card, while the section is still the one around the target.
   let target = null;
@@ -135,13 +90,6 @@ export const initElementPanel = ({
   let section = null;
   // What was just done to a section, until something else is selected.
   let sectionMessage = "";
-  let needsReveal = false;
-  // The element that has the keyboard focus in the email, or had it last.
-  let focusedRef = null;
-  // Whether that element shows its focus ring, which it has to keep in a redraw.
-  let hasRing = false;
-  // Where Enter or Space went down in the email. A release alone opens nothing.
-  let pressed = null;
   let inboxPreviewKey = null;
   // The key of the logo in the email settings, while those show. It is also the key of the
   // field that a click on that logo opens, and there is only one of the two at a time.
@@ -158,27 +106,6 @@ export const initElementPanel = ({
   const pastLogos = new Map();
   // The logo that people were just asked for another version for.
   let wantedLogo = null;
-
-  const findMarked = (id) =>
-    frameDocument?.querySelector(`[data-edit-id="${id}"]`);
-
-  // Before a new duplicate is in the email, only the frame can take the focus, and
-  // the redraw passes it on.
-  const focusEmail = (ref) => {
-    focusedRef = ref;
-    // After a click in the email, the browser would show no ring for this.
-    hasRing = true;
-    frame.focus();
-    findMarked(ref)?.focus({ focusVisible: true });
-  };
-
-  const mark = (attribute, id) => {
-    frameDocument
-      ?.querySelectorAll(`[${attribute}]`)
-      .forEach((element) => element.removeAttribute(attribute));
-    if (id === null) return;
-    findMarked(id)?.setAttribute(attribute, "");
-  };
 
   // What to fix about a link or about the text that writes one out.
   const getWarning = (key, mismatches) => {
@@ -400,13 +327,12 @@ export const initElementPanel = ({
         syncFields();
       },
       onShow: (other) => {
-        findMarked(other)?.scrollIntoView({ block: "center" });
-        mark("data-edit-hover", other);
+        view.point(other);
       },
       onAddVersion: (other, version) => {
         wantedLogo = { ref: other, version };
         openElement(other, { isKeyboard: false });
-        findMarked(other)?.scrollIntoView({ block: "nearest" });
+        view.scrollTo(other);
         focusField(`${other}:src`);
       },
     });
@@ -470,27 +396,13 @@ export const initElementPanel = ({
     sectionNote.hidden = !note;
   };
 
-  // Where Tab goes on after a section is removed. The line beside it can be
-  // gone too, and with it a place that Tab stopped at. The frame still shows the
-  // email from before the removal.
-  const findStopBeside = ({ ref }) => {
-    const removed = findMarked(ref);
-    // A new duplicate can be removed before it is in the email.
-    if (!removed) return focusedRef;
-    const stops = [...frameDocument.querySelectorAll('[tabindex="0"]')];
-    const isLeft = ({ dataset }) => email.isPresent(dataset.editId);
-    const last = stops.findLastIndex((stop) => removed.contains(stop));
-    const stop = stops.slice(last + 1).find(isLeft) ?? stops.findLast(isLeft);
-    return stop.dataset.editId;
-  };
-
   const changeSection = (action, isKeyboard) => {
     const { name, done } = SECTION_ACTIONS[action];
     const noun = nameSection(section);
     const before = { name: `${name} ${noun.toLowerCase()}`, target };
     const nextTarget = email.changeSection(action, section, target);
-    if (action === "remove") focusedRef = findStopBeside(section);
-    needsReveal = true;
+    if (action === "remove") view.leave(section.ref);
+    view.revealSoon();
     select(nextTarget, `${noun} ${done}.`);
     onChange(before);
     // The buttons are gone, so a keyboard user would lose their place.
@@ -732,8 +644,7 @@ export const initElementPanel = ({
     renderLogo();
     fieldList.replaceChildren(...(selected?.fields ?? []).map(renderField));
     wantedLogo = null;
-    mark("data-edit-section", section?.ref ?? null);
-    mark("data-edit-selected", selected?.id ?? null);
+    view.outline({ section: section?.ref ?? null, selected: selected?.id ?? null });
     syncFields();
     syncSection();
   };
@@ -756,14 +667,6 @@ export const initElementPanel = ({
     scroller.scrollTop = 0;
   });
 
-  const findRef = (element) =>
-    element.closest?.("[data-edit-id]")?.dataset.editId || null;
-
-  const findHovered = (element) => {
-    const ref = findRef(element);
-    return ref && (email.describe(ref)?.id ?? null);
-  };
-
   // Both lines stay when all is done, until the next click. They come back for what is left.
   const hideChecks = () => {
     linkCheck.hidden = true;
@@ -785,26 +688,24 @@ export const initElementPanel = ({
     element.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       setOpen(false);
-      focusEmail(selected?.id ?? focusedRef);
+      view.focus(selected?.id);
       deselect();
     }),
   );
 
-  const openElement = (ref, { isKeyboard }) => {
+  const openElement = (ref, { isKeyboard, findPlace }) => {
     hideChecks();
     select(ref);
     if (!target) return;
     const wasHidden = !scroller.offsetHeight;
     setOpen(true);
     // The panel has just covered the lower part of the email.
-    if (wasHidden) {
-      frameDocument
-        .querySelector("[data-edit-selected]")
-        ?.scrollIntoView({ block: "nearest" });
-    }
+    if (wasHidden) view.scrollTo(selected?.id);
     scroller.scrollTop = 0;
     if (!isKeyboard) {
-      return revealWarning(fieldList.querySelector(".customize-error:not([hidden])"));
+      revealWarning(fieldList.querySelector(".customize-error:not([hidden])"));
+      if (findPlace) startTyping(findPlace);
+      return;
     }
     const field = fieldList.firstElementChild;
     if (!field) return;
@@ -816,14 +717,13 @@ export const initElementPanel = ({
   // After a click on a text with the mouse, typing works right away: the caret is in the
   // box of that text, at the word that was clicked. A double-click or a drag selects
   // the same words there.
-  const startTyping = (click, press) => {
+  const startTyping = (findPlace) => {
     const field = selected?.fields.find(({ kind }) => kind === "rich");
-    const element = field && findMarked(selected.id);
-    if (!element) return;
+    if (!field) return;
     const text = toText(field.value);
     const end = { start: text.length, end: text.length };
     const { root, box } = controls.get(field.key);
-    box.select(findClickedPlace(element, click, text, press) ?? end);
+    box.select(findPlace(selected.id, text) ?? end);
     root.scrollIntoView({ block: "nearest" });
   };
 
@@ -843,9 +743,7 @@ export const initElementPanel = ({
   const openNextLink = (after = shownLink ?? target) => {
     const [key] = email.findUnfinishedLinks(after);
     openElement(parseKey(key).ref, { isKeyboard: false });
-    frameDocument
-      ?.querySelector("[data-edit-selected]")
-      ?.scrollIntoView({ block: "nearest" });
+    view.scrollTo(selected?.id);
     focusLink(key);
   };
   nextLinkButton.addEventListener("click", () => openNextLink());
@@ -853,9 +751,7 @@ export const initElementPanel = ({
   const openNextRead = () => {
     const [{ ref, kind, key }] = readability.found;
     openElement(ref, { isKeyboard: false });
-    frameDocument
-      ?.querySelector("[data-edit-selected]")
-      ?.scrollIntoView({ block: "nearest" });
+    view.scrollTo(selected?.id);
     if (kind === "logo") return focusField(key);
     const { root, readNote } = controls.get(key);
     readNote.focus();
@@ -863,39 +759,8 @@ export const initElementPanel = ({
   };
   nextReadButton.addEventListener("click", openNextRead);
 
-  // Everything a click can pick becomes a Tab stop, in the order of the email.
-  const addTabStops = (doc) => {
-    doc.querySelectorAll("[data-edit-id]").forEach((node) => {
-      const ref = node.dataset.editId;
-      const element = email.describe(ref);
-      if (element?.id !== ref) {
-        // A link in a sentence opens with the sentence.
-        if (node.tagName === "A") node.tabIndex = -1;
-        return;
-      }
-      node.tabIndex = 0;
-      node.setAttribute(
-        "aria-description",
-        `${element.label}, press Enter to edit`,
-      );
-    });
-  };
-
-  // Marks a new email the way the last one was marked.
-  const showRedrawn = () => {
-    mark("data-edit-section", section?.ref ?? null);
-    mark("data-edit-selected", selected?.id ?? null);
-    addTabStops(frameDocument);
-    // Replacing the email drops the focus of the element that had it.
-    if (focusedRef !== null && document.activeElement === frame) {
-      findMarked(focusedRef)?.focus({
-        preventScroll: true,
-        focusVisible: hasRing || undefined,
-      });
-    }
-  };
-
   return {
+    open: openElement,
     deselect,
     refresh,
     // Shows the warning or the offer that comes up once a new picture was tried.
@@ -909,76 +774,11 @@ export const initElementPanel = ({
     // Selects what the undone change was made to. Without an element, it was made to the
     // whole email.
     showUndone: (ref = null) => {
-      needsReveal = true;
+      view.revealSoon();
       readCheck.hidden = true;
       refresh(ref);
       syncFields({ isUndo: true });
-      if (focusedRef !== null && !email.isPresent(focusedRef)) {
-        focusedRef = target;
-      }
-    },
-    // Runs once the email has its new height, or there may be nowhere to scroll.
-    revealSection: () => {
-      if (!needsReveal) return;
-      needsReveal = false;
-      frameDocument
-        ?.querySelector("[data-edit-section]")
-        ?.scrollIntoView({ block: "nearest" });
-    },
-    showRedrawn,
-    // Runs once for a document, which stays when the email in it is redrawn.
-    attach: (doc) => {
-      frameDocument = doc;
-      const sheet = new doc.defaultView.CSSStyleSheet();
-      sheet.replaceSync(HIGHLIGHT_CSS);
-      doc.adoptedStyleSheets = [sheet];
-
-      // A tap must not start the typing, or the keyboard of a phone would come up over
-      // the email with every tap.
-      let pointer = null;
-      let press = null;
-      doc.addEventListener("pointerdown", (event) => {
-        pointer = event.pointerType;
-        press = readPress(doc, event);
-      });
-      doc.addEventListener("click", (event) => {
-        // The email's own links would replace the preview.
-        event.preventDefault();
-        onSelect();
-        const ref = findRef(event.target);
-        if (!ref) return;
-        // A screen reader clicks without a mouse, which leaves the detail at 0.
-        const isKeyboard = event.detail === 0;
-        openElement(ref, { isKeyboard });
-        if (!isKeyboard && pointer === "mouse") startTyping(event, press);
-      });
-      doc.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") deselect();
-        // Another key, such as Escape, cancels a press that is still held.
-        pressed = isOpenKey(event) ? findRef(event.target) : null;
-        // Enter would also click a link, and Space would scroll the page.
-        if (isOpenKey(event)) event.preventDefault();
-      });
-      // Opening on the key press would let a held key repeat into the field.
-      doc.addEventListener("keyup", (event) => {
-        if (!isOpenKey(event)) return;
-        const ref = findRef(event.target);
-        const isPressed = ref !== null && ref === pressed;
-        pressed = null;
-        if (!isPressed) return;
-        onSelect();
-        openElement(ref, { isKeyboard: true });
-      });
-      doc.addEventListener("focusin", (event) => {
-        focusedRef = event.target.dataset.editId ?? null;
-        hasRing = event.target.matches(":focus-visible");
-        event.target.toggleAttribute("data-edit-inset", isRingClipped(event.target));
-      });
-      doc.addEventListener("mouseover", (event) =>
-        mark("data-edit-hover", findHovered(event.target)),
-      );
-      doc.addEventListener("mouseleave", () => mark("data-edit-hover", null));
-      showRedrawn();
+      view.keepFocus(target);
     },
   };
 };

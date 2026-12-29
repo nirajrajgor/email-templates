@@ -5,6 +5,7 @@ import { initCustomizer } from "./customizer.js";
 import { applyDarkSimulation } from "./dark-mode.js";
 import { initElementPanel } from "./element-panel.js";
 import { createEditedEmail } from "../email/edited-email.js";
+import { createEmailView } from "./email-view.js";
 import { emailToText } from "../email/email-to-text.js";
 import { createLogoPixels } from "./logo-pixels.js";
 import { isSampleLogoLink } from "../email/new-logo.js";
@@ -63,10 +64,10 @@ const removeStyleBlocks = (html) =>
   html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
 
 // The email can be clicked long before its images finish and the frame loads.
-// Until the panel is attached, a click would follow the email's own link.
+// Until it is attached, a click would follow the email's own link.
 let attachedDocument = null;
 let attachRequest;
-const attachPanel = () => {
+const attachEmail = () => {
   const doc = frame.contentDocument;
   if (doc?.URL !== "about:srcdoc" || doc.readyState === "loading") return false;
   if (doc === attachedDocument) return false;
@@ -74,7 +75,7 @@ const attachPanel = () => {
   // loaded.
   syncPreviewSize();
   attachedDocument = doc;
-  elementPanel.attach(doc);
+  emailView.attach(doc);
   doc.addEventListener("keydown", undoByKey);
   doc.addEventListener("pointerdown", holdUpdate);
   doc.addEventListener("pointerup", resumeUpdate);
@@ -86,7 +87,7 @@ const attachPanel = () => {
 const attachWhenParsed = () => {
   cancelAnimationFrame(attachRequest);
   attachRequest = requestAnimationFrame(() => {
-    if (!attachPanel()) attachWhenParsed();
+    if (!attachEmail()) attachWhenParsed();
   });
 };
 
@@ -96,7 +97,7 @@ const replaceEmail = (doc, html) => {
   const next = new DOMParser().parseFromString(html, "text/html");
   doc.documentElement.replaceWith(next.documentElement);
   syncFrameDarkSimulation();
-  elementPanel.showRedrawn();
+  emailView.showRedrawn();
 
   // The email is shorter until its images are there, so it keeps its height.
   frameResizeObserver.disconnect();
@@ -223,12 +224,12 @@ const showSettled = () => {
     frameResizeObserver.observe(doc.body);
   }
   syncPreviewSize();
-  elementPanel.revealSection();
+  emailView.reveal();
 };
 
 frame.addEventListener("load", () => {
   // Animation frames stop in a background tab, so the load attaches it too.
-  if (attachPanel()) cancelAnimationFrame(attachRequest);
+  if (attachEmail()) cancelAnimationFrame(attachRequest);
   showSettled();
 });
 window.addEventListener("resize", syncSoon);
@@ -521,13 +522,21 @@ const getLogoPicture = (link) => {
   return pictureCheck.isUsable(link) ? null : undefined;
 };
 
-const elementPanel = initElementPanel({
+const emailView = createEmailView({
+  frame,
   email,
-  onChange: recordChange,
-  onSelect: () => {
+  onPress: () => {
     closeDropdowns();
     brandOffer.clearNote();
   },
+  onOpen: (ref, how) => elementPanel.open(ref, how),
+  onEscape: () => elementPanel.deselect(),
+});
+
+const elementPanel = initElementPanel({
+  email,
+  view: emailView,
+  onChange: recordChange,
   onOpenName: () => {
     elementPanel.deselect();
     companyName.focus();
