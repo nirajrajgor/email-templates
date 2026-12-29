@@ -10,6 +10,7 @@ import {
   describeInboxPreview,
   findMainElement,
   findWrittenLink,
+  isAddedLink,
   isTextProperty,
   parseEmail,
   readSource,
@@ -106,6 +107,12 @@ export const createEditedEmail = ({
 
   // A text that has the new name already, because someone typed it there, is no edit.
   const fillEdits = () => {
+    // A text that is back to the one in the file has no added links, so their addresses
+    // go too. Another link would get them otherwise.
+    [...markedEdits.keys()].forEach((key) => {
+      const { ref, property } = parseKey(key);
+      if (isAddedLink(property) && !markedEdits.has(`${ref}:rich`)) markedEdits.delete(key);
+    });
     edits.clear();
     markedEdits.forEach((marked, key) => {
       const value = isText(key) ? fillName(marked, name.to) : marked;

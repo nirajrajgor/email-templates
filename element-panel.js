@@ -5,6 +5,7 @@
 import { createColorInput, createFieldHead } from "./customizer.js";
 import { getMissingScheme, isLinkProperty } from "./email-edits.js";
 import { isListBlock, isRow, parseKey } from "./email-sections.js";
+import { listMarks } from "./rich-text.js";
 import { createTextBox } from "./text-box.js";
 
 // The keyboard focus ring: a blue line with a white one inside it, which keeps
@@ -335,6 +336,14 @@ export const initElementPanel = ({ email, onChange, onSelect, onOpenName }) => {
 
   const setEdit = (field, value, { name: done, burst = "" } = {}) => {
     email.setEdit(field, value);
+    // A link that is typed over can come back with its address. One that a button took
+    // off can't, because the next link can be on other words.
+    if (field.kind === "rich" && done) {
+      const marks = listMarks(value);
+      selected.fields
+        .filter(({ mark }) => mark !== undefined && !marks.includes(mark))
+        .forEach(({ key }) => email.resetEdit(key));
+    }
     reportEdit(field, { key: done ? undefined : field.key + burst, done });
     if (field.kind === "rich") syncFieldList();
     const { warning, note } = controls.get(field.key);

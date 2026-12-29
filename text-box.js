@@ -178,7 +178,16 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
       if (range) hint.textContent = "";
     });
 
+  // The browser reports a new selection a moment later, which can be after the next key.
+  const syncSelection = () => {
+    const next = root.contains(document.activeElement) && readSelection(box);
+    if (!next) return;
+    selection = next;
+    followCaret(next);
+  };
+
   const toggle = (kind) => {
+    syncSelection();
     const range = findRange(kind);
     if (!range) {
       hint.textContent = "Select some words first.";
@@ -189,8 +198,8 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
     if (isOn) {
       runs = removeMarks(runs, start, end, isKind);
     } else {
-      // A link that is partly selected grows. Otherwise one that was taken out of the
-      // text comes back, with its address, before there is a new one.
+      // A link that is partly selected grows. Otherwise one of the template that is not in
+      // the text comes back, with its address, before there is a new one.
       const used = listMarks(runs);
       let count = 1;
       while (used.includes(`link${count}`)) count += 1;
@@ -273,10 +282,7 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
       document.removeEventListener("selectionchange", onSelectionChange);
       return;
     }
-    const next = readSelection(box);
-    if (!next || document.activeElement !== box) return;
-    selection = next;
-    followCaret(next);
+    syncSelection();
     syncButtons();
   };
   document.addEventListener("selectionchange", onSelectionChange);
@@ -291,6 +297,9 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
   box.addEventListener("focus", () => {
     if (isNew && lastCaret.id === id) select(box, { start: lastCaret.at, end: lastCaret.at });
     isNew = false;
+    // Words can still be selected from before, which is no new selection to report.
+    syncSelection();
+    syncButtons();
   });
   syncButtons();
 

@@ -215,6 +215,36 @@ test("the address of a link that was taken out is kept, but not counted", () => 
   assert.doesNotMatch(email.getHtml(), /data-edit/);
 });
 
+test("a reset forgets the address and color of what was added to the text", () => {
+  const html = `<body><p>All good here</p><p>Two</p></body>`;
+  const linked = [["All "], ["good", "link1"], [" "], ["here", "bold"]];
+  const email = open(html);
+  const link = () => {
+    email.setEdit(fieldOf(email, "Text"), linked);
+    email.setEdit(fieldOf(email, "Link on"), "https://a.co");
+    email.setEdit(fieldOf(email, "Bold color"), "#ff0000");
+    assert.equal(email.countChanges(), 3);
+  };
+  const isForgotten = (item) => {
+    assert.equal(item.countChanges(), 0);
+    assert.equal(item.getHtml(), html);
+    item.setEdit(fieldOf(item, "Text"), [["All good "], ["here", "link1"]]);
+    assert.equal(fieldOf(item, "Link on").value, "#");
+  };
+  link();
+  email.record({ name: "link change" });
+  email.resetEdit("1:rich");
+  email.record({ name: "text reset" });
+  isForgotten(email);
+  // Typing the words of the file again is a reset too.
+  link();
+  email.setEdit(fieldOf(email, "Text"), [["All good here"]]);
+  isForgotten(email);
+  // Edits that were saved before this was so.
+  const saved = { ...open(html).getSaved(), edits: [["1:link1", "https://a.co"]] };
+  isForgotten(open(html, saved));
+});
+
 test("bold words in a link are in the color of the link", () => {
   const text = [["Open ", 3], ["settings", 3, 2], [" now", 2]];
   const html = HTML.replace("<strong>", '<strong style="color: #111111">');
