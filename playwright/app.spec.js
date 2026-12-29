@@ -3119,14 +3119,17 @@ const findLetter = (page, words, at = 0) =>
   );
 
 // A picture that loads after a place in the email is found moves it away from the click.
-const waitForPictures = (page) =>
-  expect
+// So does the preview, which only fits its height to the pictures once the email has loaded.
+const waitForPictures = async (page) => {
+  await expect.poll(() => readFrameState(page)).toBe("complete");
+  await expect
     .poll(() =>
       page
         .locator("#template-frame")
         .evaluate((frame) => [...frame.contentDocument.images].every(({ complete }) => complete)),
     )
     .toBe(true);
+};
 
 const clickLetter = async (page, words, { at = 0, clickCount = 1 } = {}) => {
   await waitForEditor(page);
