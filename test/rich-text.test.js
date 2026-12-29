@@ -7,9 +7,13 @@ import { createEditedEmail } from "../edited-email.js";
 import { applyEdits, describeElement, listTexts, parseEmail, readSource } from "../email-edits.js";
 import {
   addMark,
+  countShown,
+  findCaretAfter,
   findMarked,
+  findShownPlace,
   findTyped,
   findTypingMarks,
+  findWord,
   joinRuns,
   removeMarks,
   replaceRuns,
@@ -289,4 +293,83 @@ test("what was typed is found for every keyboard", () => {
   assert.deepEqual(find("No action", "", 0, { start: 0, end: 9 }), [0, 9, ""]);
   // A selection that does not fit what happened is ignored.
   assert.deepEqual(find("one two", "one twos", 8, { start: 0, end: 3 }), [7, 7, "s"]);
+});
+
+test("a place in the email is found in the text, whatever spaces the file has", () => {
+  // A line of the file and the space around it show as one space, or as none.
+  assert.deepEqual(countShown("a  b"), [0, 1, 2, 2, 3]);
+  assert.deepEqual(countShown(" a \n b "), [0, 0, 1, 1, 2, 2, 3, 3]);
+  const text = "Hello there,\nfriend of Acme.";
+  const shown = "     Hello there,   \n       friend   of Acme.     ";
+  const find = (words, offset = 0) => findShownPlace(text, shown, shown.indexOf(words) + offset);
+  assert.equal(find("Hello"), 0);
+  assert.equal(find("there"), text.indexOf("there"));
+  assert.equal(find("friend"), text.indexOf("friend"));
+  assert.equal(find("of", 2), text.indexOf("of") + 2);
+  // After the last word, and after the space that the file has behind it.
+  assert.equal(find("Acme.", 5), text.length);
+  assert.equal(findShownPlace(text, shown, shown.length), text.length);
+  // Spaces that someone typed are in the text, and show as one in the email too.
+  assert.equal(findShownPlace("a  b", "a  b", 3), 3);
+  assert.equal(findShownPlace("  Hi", "Hi", 0), 2);
+  // A space that never breaks is a character like any other.
+  assert.equal(findShownPlace("a\u00a0\u00a0b", " a\u00a0\u00a0b", 4), 3);
+  assert.equal(findShownPlace("😀 hi", "  😀   hi", 7), 3);
+  // The email can still show the text from before the last key or undo.
+  const [old, now] = ["No action required. Using Acme", "No action needed. Using Acme"];
+  assert.equal(findShownPlace(now, old, old.indexOf("action")), now.indexOf("action"));
+  assert.equal(findShownPlace(now, old, old.indexOf("Using")), now.indexOf("Using"));
+  assert.equal(findShownPlace(now, old, old.indexOf(". Using")), now.indexOf(". Using"));
+  // In the word that is gone, the place is in the one that came back.
+  assert.equal(findShownPlace(now, old, old.indexOf("quired")), now.indexOf("ed."));
+  assert.equal(findShownPlace(now, old, old.length), now.length);
+  assert.equal(findShownPlace("", old, 4), 0);
+});
+
+// The characters of an element as a page has them, with "\n" only for a line break.
+const readPage = (node) =>
+  node.children
+    .map((child) => {
+      if (child.type === "text") return child.data.replace(/\n/g, " ");
+      return child.name === "br" ? "\n" : readPage(child);
+    })
+    .join("");
+
+test("every text of every template shows the characters that its box has", () => {
+  const show = (text) => {
+    const counts = countShown(text);
+    return text.split("").filter((_, index) => counts[index + 1] > counts[index]).join("");
+  };
+  templates.forEach((html, file) => {
+    const $ = load(applyEdits(html, new Map(), { withIds: true }));
+    listTexts(parseEmail(html))
+      .filter(({ key }) => key.endsWith(":rich"))
+      .forEach(({ key, value }) => {
+        const [element] = $(`[data-edit-id="${key.split(":")[0]}"]`);
+        assert.equal(show(readPage(element)), show(toText(value)), `${file} ${key}`);
+      });
+  });
+});
+
+test("a double-click finds the word, and an undo the place of its change", () => {
+  const text = "Review the changes.";
+  const find = (place) => {
+    const { start, end } = findWord(text, place);
+    return text.slice(start, end);
+  };
+  assert.deepEqual([0, 3, 7, 9, 11].map(find), ["Review", "Review", "the", "the", "changes"]);
+  // On the last letter, the place is the end of the word.
+  assert.deepEqual([6, 10, 18].map(find), ["Review", "the", "changes"]);
+  assert.equal(find(19), ".");
+  assert.deepEqual(findWord("", 0), { start: 0, end: 0 });
+
+  // After an undo, the caret is where the typed words were, or behind those that are back.
+  assert.equal(findCaretAfter("We are AAA updating", 11, "We are updating"), 7);
+  assert.equal(findCaretAfter("We are updating", 7, "We are AAA updating"), 11);
+  // Both words end the same, which says nothing about where the change ended.
+  assert.equal(findCaretAfter("No action required.", 18, "No action needed."), 16);
+  assert.equal(findCaretAfter("Same text", 4, "Same text"), 4);
+  // The change is behind the caret, so that is where it goes.
+  assert.equal(findCaretAfter("Go now", 2, "Go right now"), 8);
+  assert.equal(findCaretAfter("", 0, "Back"), 4);
 });

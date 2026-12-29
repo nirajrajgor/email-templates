@@ -22,7 +22,7 @@ Browse templates for transactional, ecommerce, authentication, newsletter, and m
 
 Open a template and click anything in the email to change it. You don't need to write code.
 
-- **Text, links and images:** edit them in the side panel. Select words to make them bold or a link.
+- **Text, links and images:** click a text in the email and type, and edit the rest in the side panel. Select words to make them bold or a link.
 - **Company name:** type it once to change it throughout the text, in templates that show one. Web and email addresses stay as they are, and a logo needs its own link.
 - **Brand color:** set it once to recolor the email, if the template has one. The panel warns you when your color or logo is clearly hard to read.
 - **Sections:** move, duplicate or remove a section, or a single row of a list such as an order.

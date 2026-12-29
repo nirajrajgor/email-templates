@@ -129,3 +129,81 @@ export const findTyped = (before, after, caret, selection) => {
     characters: after.slice(head, after.length - tail),
   };
 };
+
+const isSpace = (character) => /[ \t\r\f]/.test(character);
+
+// How many characters a browser shows before each place in a text. Spaces next to each
+// other show as one, and those at the start or the end of a line not at all.
+export const countShown = (text) => {
+  // Whether the line has something to show from this place on.
+  const hasMore = [];
+  for (let index = text.length - 1; index >= 0; index -= 1) {
+    if (text[index] === "\n") hasMore[index] = false;
+    else hasMore[index] = !isSpace(text[index]) || Boolean(hasMore[index + 1]);
+  }
+  const counts = [0];
+  for (let index = 0; index < text.length; index += 1) {
+    const before = text[index - 1] ?? "\n";
+    const isHidden =
+      isSpace(text[index]) && (before === "\n" || isSpace(before) || !hasMore[index]);
+    counts.push(counts[index] + (isHidden ? 0 : 1));
+  }
+  return counts;
+};
+
+// How much two texts share at their start, and after that at their end.
+const findSameEnds = (before, after) => {
+  const shared = Math.min(before.length, after.length);
+  let head = 0;
+  while (head < shared && before[head] === after[head]) head += 1;
+  let tail = 0;
+  while (tail < shared - head && before.at(-1 - tail) === after.at(-1 - tail)) tail += 1;
+  return { head, tail };
+};
+
+const readShown = (text, counts) =>
+  text
+    .split("")
+    .filter((_, index) => counts[index + 1] > counts[index])
+    .map((character) => (isSpace(character) ? " " : character))
+    .join("");
+
+// The place in a text for a place in the same text as a page has it, where a line of the
+// file and the space around it can be many spaces. The page can still show the text from
+// before the last change. Then a place behind the change moves along with it, and one in
+// it goes to its end.
+export const findShownPlace = (text, shown, place) => {
+  const [from, to] = [countShown(shown), countShown(text)];
+  const [before, after] = [readShown(shown, from), readShown(text, to)];
+  let count = from[place];
+  if (before !== after) {
+    const { head, tail } = findSameEnds(before, after);
+    const rest = before.length - count;
+    if (count > head) count = after.length - Math.min(rest, tail);
+  }
+  return to.findLastIndex((other) => other <= count);
+};
+
+// The word around a place, as a double-click selects it. Without a word there, it is
+// the space or the mark at that place.
+export const findWord = (text, place) => {
+  if (!text || !Intl.Segmenter) return { start: place, end: place };
+  const words = new Intl.Segmenter(undefined, { granularity: "word" }).segment(text);
+  const after = words.containing(Math.min(place, text.length - 1));
+  // A click on the last letter of a word is nearer to the end of that word.
+  const before = place > 0 && !after.isWordLike ? words.containing(place - 1) : after;
+  const { index, segment } = before.isWordLike ? before : after;
+  return { start: index, end: index + segment.length };
+};
+
+// Where the caret goes in a text that an undo changed. at is where it was in the text
+// before, which is the end of what was typed last. So it stays there, behind the words
+// that came back or where the typed ones were. After a change further on, it goes to the
+// end of that one.
+export const findCaretAfter = (before, at, after) => {
+  const rest = before.length - at;
+  if (rest <= after.length && before.slice(at) === after.slice(after.length - rest)) {
+    return after.length - rest;
+  }
+  return after.length - findSameEnds(before, after).tail;
+};

@@ -2,12 +2,13 @@
 // Enter, and edit it or the section around it in the side panel. In a list, the
 // section is the row.
 
+import { findClickedPlace, readPress } from "./click-place.js";
 import { createColorInput, createFieldHead } from "./customizer.js";
 import { getMissingScheme, isLinkProperty, isLocalFile, isSvgLink } from "./email-edits.js";
 import { isListBlock, isRow, parseKey } from "./email-sections.js";
 import { createLogoOffer } from "./logo-offer.js";
 import { countHardToRead, createReadNote } from "./read-note.js";
-import { listMarks } from "./rich-text.js";
+import { listMarks, toText } from "./rich-text.js";
 import { createTextBox } from "./text-box.js";
 
 // The keyboard focus ring: a blue line with a white one inside it, which keeps
@@ -19,6 +20,8 @@ const RING_WIDTH = RING_LINE + RING_GAP;
 // Without the pointer cursor, Safari on iPhone ignores taps on plain text.
 const HIGHLIGHT_CSS = `
   [data-edit-id] { cursor: pointer; }
+  /* A drag would take the link along, instead of selecting its words. */
+  a { -webkit-user-drag: none; }
   [data-edit-empty] { outline: 1px dashed #98a2b3; outline-offset: 2px; }
   [data-edit-empty]::after { content: "Empty text"; font: 500 13px/1.4 Arial, sans-serif; opacity: 0.7; }
   [data-edit-section] { outline: 1px dashed #2563eb; outline-offset: -1px; scroll-margin: 16px; }
@@ -28,6 +31,11 @@ const HIGHLIGHT_CSS = `
   [data-edit-id]:focus-visible { outline: ${RING_LINE}px solid #2563eb !important; outline-offset: ${RING_GAP}px !important; box-shadow: 0 0 0 ${RING_GAP}px #fff !important; scroll-margin: 16px; }
   [data-edit-inset]:focus-visible { outline-offset: -${RING_LINE}px !important; box-shadow: inset 0 0 0 ${RING_WIDTH}px #fff !important; }
 `;
+
+const HINT = "Click anything in the email to edit it here.";
+// With a mouse, a click on a text is enough to type. A tap is not, see startTyping.
+const TYPE_HINT = "Click any text in the email and type. Click anything else to edit it here.";
+const canType = window.matchMedia("(pointer: fine)");
 
 const createLineInput = ({ source, value, kind, onInput }) => {
   const isText = kind === "text";
@@ -382,7 +390,7 @@ export const initElementPanel = ({
   const syncSection = () => {
     sectionControls.hidden = !section;
     // A removed section leaves nothing selected, so that is said above the whole email.
-    hint.textContent = `${section ? "" : sectionMessage} Click anything in the email to edit it here.`.trim();
+    hint.textContent = `${section ? "" : sectionMessage} ${canType.matches ? TYPE_HINT : HINT}`.trim();
     if (!section) return;
 
     const name = nameSection(section);
@@ -497,9 +505,10 @@ export const initElementPanel = ({
         change,
       );
     let input;
+    let box = null;
     if (isRich) {
       text.id = `${inputId}-label`;
-      const box = createTextBox({
+      box = createTextBox({
         field,
         id: inputId,
         labelId: text.id,
@@ -560,6 +569,7 @@ export const initElementPanel = ({
     controls.set(field.key, {
       root: wrapper,
       label: text,
+      box,
       source: field.source,
       reset,
       warning,
@@ -607,7 +617,7 @@ export const initElementPanel = ({
     showEmailButton.hidden = isEmail;
     rail.classList.toggle("has-target", !isEmail);
     // Writing the same title again would make a screen reader repeat it.
-    const label = isEmail ? "Whole email" : (selected?.label ?? nameSection(section));
+    const label = isEmail ? "Email settings" : (selected?.label ?? nameSection(section));
     if (title.textContent !== label) title.textContent = label;
   };
 
@@ -705,6 +715,20 @@ export const initElementPanel = ({
     document.getElementById(idOf(selected.fields[0].key)).focus({ preventScroll: true });
     // Shows the whole field, or the start of one that is taller than the panel.
     field.scrollIntoView({ block: "nearest" });
+  };
+
+  // After a click on a text with the mouse, typing works right away: the caret is in the
+  // box of that text, at the word that was clicked. A double-click or a drag selects
+  // the same words there.
+  const startTyping = (click, press) => {
+    const field = selected?.fields.find(({ kind }) => kind === "rich");
+    const element = field && findMarked(selected.id);
+    if (!element) return;
+    const text = toText(field.value);
+    const end = { start: text.length, end: text.length };
+    const { root, box } = controls.get(field.key);
+    box.select(findClickedPlace(element, click, text, press) ?? end);
+    root.scrollIntoView({ block: "nearest" });
   };
 
   const focusField = (key) => {
@@ -812,13 +836,24 @@ export const initElementPanel = ({
       sheet.replaceSync(HIGHLIGHT_CSS);
       doc.adoptedStyleSheets = [sheet];
 
+      // A tap must not start the typing, or the keyboard of a phone would come up over
+      // the email with every tap.
+      let pointer = null;
+      let press = null;
+      doc.addEventListener("pointerdown", (event) => {
+        pointer = event.pointerType;
+        press = readPress(doc, event);
+      });
       doc.addEventListener("click", (event) => {
         // The email's own links would replace the preview.
         event.preventDefault();
         onSelect();
         const ref = findRef(event.target);
+        if (!ref) return;
         // A screen reader clicks without a mouse, which leaves the detail at 0.
-        if (ref) openElement(ref, { isKeyboard: event.detail === 0 });
+        const isKeyboard = event.detail === 0;
+        openElement(ref, { isKeyboard });
+        if (!isKeyboard && pointer === "mouse") startTyping(event, press);
       });
       doc.addEventListener("keydown", (event) => {
         if (event.key === "Escape") deselect();
