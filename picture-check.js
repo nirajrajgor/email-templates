@@ -48,6 +48,7 @@ export const createPictureCheck = ({ getLinks, onSize, onResult }) => {
 
   return {
     hasFailed: (src) => failed.has(src),
+    hasLoaded: (src) => loaded.has(src),
     // A link with a placeholder is as good as it gets here.
     isUsable: (src) => loaded.has(src) || hasPlaceholder(src),
     isLoading: () => getLinks().some((src) => loading.has(src)),

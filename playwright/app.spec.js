@@ -1968,6 +1968,8 @@ test("a template that failed to load once is exported only without saved edits",
   await page.reload();
   await expect(warning).toBeVisible();
   await page.frameLocator("#template-frame").getByText("Top pages").hover();
+  // The email is shorter until its images are there.
+  await expect.poll(() => readFrameState(page)).toBe("complete");
   await page.mouse.wheel(0, 2000);
   await expect
     .poll(() => page.locator("#preview-stage").evaluate((stage) => stage.scrollTop))
@@ -2671,7 +2673,7 @@ const openLogos = async (page, context, template) => {
   return {
     logos,
     link: page.getByLabel("Image link", { exact: true }),
-    offer: page.locator("#element-fields .offer"),
+    offer: page.locator("#element-fields .logo-offer"),
   };
 };
 
@@ -2752,4 +2754,111 @@ test("the menu goes under the logo in a shipping email on a phone", async ({ pag
   await selectOption(page, "#viewport-menu-button", '[data-viewport="mobile"]');
   await expect.poll(isBeside).toBe(false);
   await expect(logo).toHaveCSS("width", "97px");
+});
+
+// Logos by the first word of their file name, on a website that lets the browser read
+// them. The ones on "closed.example" can be shown, but not read.
+const serveLogos = async (context) => {
+  const draw = (color) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="60"><path fill="${color}" d="M10 10h80v40h-80zM110 10h80v40h-80zM210 10h80v40h-80z"/></svg>`;
+  await context.route(/^https:\/\/(?:open|closed)\.example\//, (route) => {
+    const { hostname, pathname } = new URL(route.request().url());
+    if (hostname === "closed.example" && route.request().resourceType() === "fetch") {
+      return route.abort();
+    }
+    return route.fulfill({
+      contentType: "image/svg+xml",
+      headers: { "access-control-allow-origin": "*" },
+      body: draw(pathname.startsWith("/dark") ? "#111827" : "#ffffff"),
+    });
+  });
+};
+
+test("a brand color says which texts it makes hard to read, and fixes them", async ({ page }) => {
+  await page.goto("preview.html?template=shopping-deals");
+  const check = page.locator("#read-check");
+  const note = page.locator("#element-fields .read-note:visible");
+  const color = page.getByLabel("Brand color hex value");
+  await expect(color).toBeVisible();
+  await expect(check).toBeHidden();
+
+  await color.fill("#6d28d9");
+  await expect(check).toContainText("5 texts are hard to read");
+  await expect(note).toHaveCount(0);
+  await check.getByRole("button", { name: "Show next" }).click();
+  await expect(page.getByRole("textbox", { name: "Text", exact: true })).toHaveText("40%");
+  await expect(note).toContainText("A lighter shade works better.");
+
+  await note.getByRole("button", { name: "Fix this one" }).click();
+  await expect(check).toContainText("4 texts are hard to read");
+  await expect(note).toContainText("This text is easy to read now.");
+  await check.getByRole("button", { name: "Show next" }).click();
+  await expect(page.getByRole("textbox", { name: "Text", exact: true })).toHaveText("15% OFF");
+  await expect(note.getByRole("button", { name: "Fix all 4 texts" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(note).toHaveText("All 4 texts are easy to read now.");
+  await expect(note.locator("p")).toBeFocused();
+  await expect(check).toHaveText(/Your changes are easy to read/);
+  await expect(check.getByRole("button")).toBeHidden();
+  await expect(color).toHaveValue("#6d28d9");
+
+  await page.getByRole("button", { name: "Undo text colors change" }).click();
+  await expect(check).toContainText("4 texts are hard to read");
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await expect(check).toBeHidden();
+});
+
+test("what is hard to read is still there on the next visit", async ({ page }) => {
+  await page.goto("preview.html?template=supabase-confirm-signup");
+  const check = page.locator("#read-check");
+  await page.getByLabel("Brand color hex value").fill("#facc15");
+  await expect(check).toContainText("1 text is hard to read");
+  await page.reload();
+  await expect(check).toContainText("1 text is hard to read");
+  await check.getByRole("button", { name: "Show next" }).click();
+  const note = page.locator("#element-fields .read-note:visible");
+  await expect(note).toContainText("Dark text works better.");
+  await note.getByRole("button", { name: "Fix it" }).click();
+  await expect(page.getByLabel("Text color hex value")).toHaveValue("#1f1f1f");
+});
+
+test("a dark logo on a dark background asks for a light one", async ({ page, context }) => {
+  await serveLogos(context);
+  const { link, offer } = await openLogos(page, context, "shopping-deals");
+  const check = page.locator("#read-check");
+  const note = page.locator("#element-fields .read-note:visible");
+  await link.fill("https://open.example/dark.svg");
+  await expect(check).toContainText("1 logo is hard to read");
+  await expect(note).toContainText("Paste the address of a light version.");
+  await expect(offer).toBeHidden();
+
+  await link.fill("https://open.example/light.svg");
+  await expect(check).toContainText("Your changes are easy to read");
+  await expect(note).toHaveCount(0);
+  await expect(offer).toContainText("There's another Acme logo further down.");
+
+  await link.fill("https://closed.example/dark.svg");
+  await expect(note).toContainText("We can't check this logo from here.");
+  await expect(check).toContainText("1 logo isn't checked");
+});
+
+test("a dark logo that is put on a dark background too is counted there", async ({
+  page,
+  context,
+}) => {
+  await serveLogos(context);
+  const { link, offer } = await openLogos(page, context, "gift-card");
+  const check = page.locator("#read-check");
+  await link.fill("https://open.example/dark.svg");
+  await offer.getByRole("button", { name: "Use this one" }).click();
+  await expect(offer).toHaveText(
+    "Both logos are yours now. The other one is hard to read on its dark background.",
+  );
+  await check.getByRole("button", { name: "Show next" }).click();
+  await expect(link).toBeFocused();
+  await expect(page.locator("#element-fields .read-note:visible")).toContainText(
+    "This logo is hard to read here.",
+  );
+  await link.fill("https://open.example/light.svg");
+  await expect(check).toContainText("Your changes are easy to read");
 });

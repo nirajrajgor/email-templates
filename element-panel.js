@@ -6,6 +6,7 @@ import { createColorInput, createFieldHead } from "./customizer.js";
 import { getMissingScheme, isLinkProperty, isLocalFile, isSvgLink } from "./email-edits.js";
 import { isListBlock, isRow, parseKey } from "./email-sections.js";
 import { createLogoOffer } from "./logo-offer.js";
+import { countHardToRead, createReadNote } from "./read-note.js";
 import { listMarks } from "./rich-text.js";
 import { createTextBox } from "./text-box.js";
 
@@ -86,12 +87,17 @@ export const initElementPanel = ({
   onOpenName,
   hasPictureFailed,
   isPictureUsable,
+  getLogoPicture,
 }) => {
   const emailSettings = document.getElementById("email-settings");
   const inboxPreview = document.getElementById("inbox-preview");
   const linkCheck = document.getElementById("link-check");
   const linkCount = document.getElementById("link-count");
   const nextLinkButton = document.getElementById("next-link");
+  const checks = document.getElementById("checks");
+  const readCheck = document.getElementById("read-check");
+  const readCount = document.getElementById("read-count");
+  const nextReadButton = document.getElementById("next-read");
   const frame = document.getElementById("template-frame");
   const panel = document.getElementById("element-panel");
   const scroller = document.getElementById("rail-body");
@@ -125,6 +131,11 @@ export const initElementPanel = ({
   let inboxPreviewKey = null;
   // The link that "Show next" goes on from, when that is not the selected element.
   let shownLink = null;
+  // What checkReadability found.
+  let readability = { found: [], unchecked: [] };
+  // The color that was just fixed, and what to say about it, until something else is
+  // selected.
+  let fixed = null;
   const controls = new Map();
   // The pictures that each logo had, by its ref, to find others that still have one.
   const pastLogos = new Map();
@@ -186,12 +197,45 @@ export const initElementPanel = ({
     if (linkCount.textContent !== text) linkCount.textContent = text;
   };
 
+  const syncReadCheck = () => {
+    const { found, unchecked } = readability;
+    if (found.length) readCheck.hidden = false;
+    // Nothing is left to say about an email that is back to how it was.
+    else if (!email.countChanges()) readCheck.hidden = true;
+    nextReadButton.hidden = !found.length;
+    const isUnsure = !found.length && unchecked.length > 0;
+    readCheck.classList.toggle("is-unsure", isUnsure);
+    let text = "Your changes are easy to read";
+    if (found.length) text = countHardToRead(found);
+    else if (isUnsure) {
+      text = unchecked.length === 1 ? "1 logo isn't checked" : `${unchecked.length} logos aren't checked`;
+    }
+    if (readCount.textContent !== text) readCount.textContent = text;
+  };
+
+  const syncReadNote = ({ readNote, offer }, key) => {
+    const { found, unchecked } = readability;
+    const item = found.find((other) => other.key === key);
+    const isBlocked = unchecked.some(
+      (logo) => logo.key === key && logo.isBlocked && logo.isOnDark,
+    );
+    let text = "";
+    if (fixed?.key === key) ({ text } = fixed);
+    else if (isBlocked && offer.wanted !== "light") {
+      text = "We can't check this logo from here. The background is dark, so a light version works best.";
+    }
+    // Only a fixed text has a next one to go to.
+    readNote.sync({ item, found: item || fixed ? found : [], text });
+  };
+
+  const findHard = (ref) => readability.found.find((item) => item.ref === ref);
+
   // One "Show next" is enough, so the one under a link shows once the count above is
   // scrolled out of view.
   new IntersectionObserver(
     ([{ isIntersecting }]) => panel.classList.toggle("has-count-above", isIntersecting),
     { root: scroller, threshold: 1 },
-  ).observe(linkCheck);
+  ).observe(checks);
 
   const syncLinkNote = ({ note, warning }, key, unfinished) => {
     const count = unfinished.length;
@@ -217,7 +261,9 @@ export const initElementPanel = ({
   const syncFields = () => {
     const mismatches = email.findLinkMismatches();
     const unfinished = email.findUnfinishedLinks(target);
+    readability = email.checkReadability(getLogoPicture, target);
     syncLinkCheck(unfinished.length);
+    syncReadCheck();
     // What a bar goes by depends on the text that was just typed.
     const described = target === null ? null : email.describe(target);
     described?.fields.forEach((field) => {
@@ -234,6 +280,7 @@ export const initElementPanel = ({
       const { reset, warning, note, offer } = control;
       reset.hidden = !email.isEdited(key);
       offer?.sync();
+      if (control.readNote) syncReadNote(control, key);
       if (!warning) return;
       const message = getWarning(key, mismatches);
       // Writing the same text again would make a screen reader repeat it.
@@ -281,6 +328,8 @@ export const initElementPanel = ({
       ref,
       email,
       isUsable: isPictureUsable,
+      isHeld: () => Boolean(findHard(ref)) || getLogoPicture(email.getEdit(`${ref}:src`)) === undefined,
+      findHard,
       pastLinks: pastLogos.get(ref),
       wanted: wantedLogo?.ref === ref ? wantedLogo.version : null,
       onReplace: (others) => {
@@ -299,6 +348,23 @@ export const initElementPanel = ({
         focusField(`${other}:src`);
       },
     });
+  };
+
+  const fixColors = (items) => {
+    const { key } = findHard(selected.id);
+    const count = items.length;
+    const all = count === 2 ? "Both" : `All ${count}`;
+    email.fixColors(items.flatMap(({ fixes }) => fixes));
+    // Draws the fields with their new colors.
+    select(target);
+    fixed = {
+      key,
+      text: count > 1 ? `${all} texts are easy to read now.` : "This text is easy to read now.",
+    };
+    syncFields();
+    onChange({ name: count > 1 ? "text colors change" : "text color change", target });
+    // The button that was pressed is gone, so a keyboard user would lose their place.
+    controls.get(key)?.readNote.root.querySelector("[tabindex]")?.focus();
   };
 
   const actionButton = (action) =>
@@ -399,12 +465,14 @@ export const initElementPanel = ({
     }
     reportEdit(field, { key: done ? undefined : field.key + burst, done });
     if (field.kind === "rich") syncFieldList();
-    const { warning, note } = controls.get(field.key);
+    const { warning, note, readNote } = controls.get(field.key);
     const wasHidden = warning?.hidden;
+    const wasReadable = readNote?.root.hidden;
     const before = note?.text.textContent;
     syncFields();
     if (note && note.text.textContent !== before) revealWarning(note.root);
     if (wasHidden) revealWarning(warning);
+    if (wasReadable) revealWarning(readNote.root);
   };
 
   const renderField = (field) => {
@@ -485,6 +553,13 @@ export const initElementPanel = ({
       offer = renderLogoOffer(parseKey(field.key).ref);
       wrapper.append(offer.root);
     }
+    let readNote = null;
+    if ((field.kind === "color" && !field.key.endsWith(":background")) || offer) {
+      readNote = createReadNote({ key: field.key, onFix: fixColors, onNext: () => openNextRead() });
+      // What is wrong with a logo comes before the offer to use it in more places.
+      if (offer) offer.root.before(readNote.root);
+      else wrapper.append(readNote.root);
+    }
     controls.set(field.key, {
       root: wrapper,
       label: text,
@@ -494,6 +569,7 @@ export const initElementPanel = ({
       note,
       fieldNote,
       offer,
+      readNote,
     });
     return wrapper;
   };
@@ -532,6 +608,7 @@ export const initElementPanel = ({
     section = target && email.findSection(target);
     sectionMessage = message;
     shownLink = null;
+    fixed = null;
     controls.forEach((_, key) => {
       if (key !== inboxPreviewKey) controls.delete(key);
     });
@@ -577,9 +654,15 @@ export const initElementPanel = ({
     return ref && (email.describe(ref)?.id ?? null);
   };
 
+  // Both lines stay when all is done, until the next click. They come back for what is left.
+  const hideChecks = () => {
+    linkCheck.hidden = true;
+    readCheck.hidden = true;
+  };
+
   const deselect = () => {
     if (!target) return;
-    linkCheck.hidden = true;
+    hideChecks();
     select(null);
   };
   // Removing a section by keyboard moves the focus to the Undo button.
@@ -593,7 +676,7 @@ export const initElementPanel = ({
   );
 
   const openElement = (ref, { isKeyboard }) => {
-    linkCheck.hidden = true;
+    hideChecks();
     select(ref);
     if (!target) return;
     const wasHidden = !scroller.offsetHeight;
@@ -639,6 +722,19 @@ export const initElementPanel = ({
   };
   nextLinkButton.addEventListener("click", () => openNextLink());
 
+  const openNextRead = () => {
+    const [{ ref, kind, key }] = readability.found;
+    openElement(ref, { isKeyboard: false });
+    frameDocument
+      ?.querySelector("[data-edit-selected]")
+      ?.scrollIntoView({ block: "nearest" });
+    if (kind === "logo") return focusField(key);
+    const { root, readNote } = controls.get(key);
+    readNote.focus();
+    root.scrollIntoView({ block: "nearest" });
+  };
+  nextReadButton.addEventListener("click", openNextRead);
+
   // Everything a click can pick becomes a Tab stop, in the order of the email.
   const addTabStops = (doc) => {
     doc.querySelectorAll("[data-edit-id]").forEach((node) => {
@@ -677,7 +773,7 @@ export const initElementPanel = ({
     // Shows the warning or the offer that comes up once a new picture was tried.
     showPictureResult: () => {
       const hidden = [...controls.values()]
-        .flatMap(({ warning, offer }) => [warning, offer?.root])
+        .flatMap(({ warning, offer, readNote }) => [warning, readNote?.root, offer?.root])
         .filter((element) => element?.hidden);
       syncFields();
       hidden.forEach(revealWarning);
@@ -685,6 +781,7 @@ export const initElementPanel = ({
     // Selects what the undone change was made to, unless it had no element.
     showUndone: (ref) => {
       needsReveal = true;
+      readCheck.hidden = true;
       refresh(ref);
       if (focusedRef !== null && !email.isPresent(focusedRef)) {
         focusedRef = target;

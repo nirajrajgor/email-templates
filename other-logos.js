@@ -3,13 +3,10 @@
 // The logo of the company is alone in its section. Several in one section stand for
 // other brands, such as those that a shop sells, so those stay out of this.
 
-import { parseColor, relativeLuminance } from "./color.js";
+import { isDarkColor, parseColor } from "./color.js";
 import { getAttribute, getBackground, parseEmail, sourceTag } from "./email-edits.js";
 import { findSection, parseKey } from "./email-sections.js";
 import { isSampleLogo } from "./new-logo.js";
-
-// Below this, white is easier to read on a color than black.
-const DARK_LUMINANCE = 0.179;
 
 const findCompanyLogos = (doc, containers) => {
   const logos = doc.nodes
@@ -25,7 +22,7 @@ const findCompanyLogos = (doc, containers) => {
 const isOnDark = (doc, node) => {
   for (let parent = doc.nodes[node.parent]; parent; parent = doc.nodes[parent.parent]) {
     const value = getBackground(sourceTag(doc, parent))?.value;
-    if (value) return relativeLuminance(parseColor(value)) < DARK_LUMINANCE;
+    if (value) return isDarkColor(parseColor(value));
   }
   return false;
 };

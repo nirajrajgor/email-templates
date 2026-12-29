@@ -314,6 +314,11 @@ body {
   padding-bottom: 10px;
 }
 
+.offer.is-warning {
+  background: #fffaeb;
+  border-color: #fedf89;
+}
+
 .offer p {
   margin: 0;
   overflow-wrap: anywhere;
@@ -329,6 +334,13 @@ body {
   display: flex;
   gap: 8px;
   margin: 8px 0 10px;
+}
+
+.offer .read-advice {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
 }
 
 .brand-offer-swatch {
@@ -392,21 +404,28 @@ body {
   margin-top: 10px;
 }
 
-/* How many links still go nowhere. */
-.link-check {
+/* What is left to do: links that go nowhere, and what is hard to read. */
+.checks {
+  margin: -4px 0 10px;
+}
+
+.checks:not(:has(.check:not([hidden]))) {
+  display: none;
+}
+
+.check {
   align-items: center;
   color: #344054;
   display: flex;
   font-size: 13px;
   gap: 8px;
-  margin: -4px 0 10px;
 }
 
-.link-check[hidden] {
+.check[hidden] {
   display: none;
 }
 
-.link-check::before {
+.check::before {
   background: #d97706;
   border-radius: 50%;
   content: "";
@@ -415,11 +434,15 @@ body {
   width: 8px;
 }
 
-.link-check:has(button[hidden])::before {
+.check:has(button[hidden])::before {
   background: #079455;
 }
 
-.link-check span {
+.check.is-unsure:has(button[hidden])::before {
+  background: #98a2b3;
+}
+
+.check span {
   flex: 1;
 }
 
@@ -433,7 +456,8 @@ body {
 
 .link-note[hidden],
 .has-count-above .link-note.is-count,
-.has-count-above .link-note .text-button {
+.has-count-above .link-note .text-button,
+.has-count-above .offer.is-note .text-button {
   display: none;
 }
 
