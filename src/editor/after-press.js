@@ -8,11 +8,14 @@ const end = () => {
   waiting.forEach((run) => setTimeout(run));
   waiting = [];
 };
-document.addEventListener("pointerdown", () => (isDown = true), true);
-document.addEventListener("pointerup", end, true);
-document.addEventListener("pointercancel", end, true);
-// The release over the email goes to its own document.
-document.addEventListener("pointerover", ({ target }) => target.matches("iframe") && end(), true);
+// The unit tests have no page.
+if (typeof document !== "undefined") {
+  document.addEventListener("pointerdown", () => (isDown = true), true);
+  document.addEventListener("pointerup", end, true);
+  document.addEventListener("pointercancel", end, true);
+  // The release over the email goes to its own document.
+  document.addEventListener("pointerover", ({ target }) => target.matches("iframe") && end(), true);
+}
 
 // A tap gives its click right after the pointer is up, so this waits a moment longer.
 export const afterPress = (run) => {

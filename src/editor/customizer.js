@@ -1,5 +1,6 @@
 // Re-theme a template's saturated palette while preserving relative shades.
 
+import { afterPress } from "./after-press.js";
 import {
   clamp01,
   COLOR_TOKEN_RE,
@@ -155,10 +156,14 @@ export const createColorInput = ({ label, value, onInput }) => {
     onInput(current);
   });
 
-  // Restore the last good value if the field is left in an invalid state.
-  hexInput.addEventListener("blur", () => {
-    if (!HEX_COLOR_RE.test(normalize(hexInput.value))) setValue(current);
-  });
+  // Restore the last good value if the field is left in an invalid state. The error goes
+  // then too, which moves everything below it up, so that waits for the press to end.
+  hexInput.addEventListener("blur", () =>
+    afterPress(() => {
+      if (document.activeElement === hexInput) return;
+      if (!HEX_COLOR_RE.test(normalize(hexInput.value))) setValue(current);
+    }),
+  );
 
   return { row, error, setValue, focus: () => hexInput.focus() };
 };
@@ -211,7 +216,7 @@ export const initCustomizer = ({ colors, onInput }) => {
     });
 
     const section = document.createElement("div");
-    section.className = "field";
+    section.className = "field is-color";
     section.append(head, input.row, input.error);
     container.append(section);
     reset.hidden = !isChanged(color);

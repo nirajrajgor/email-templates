@@ -4,6 +4,25 @@
 // that an undo takes back a few words and not a letter.
 const BURST_MS = 1000;
 
+const DONE = {
+  change: "changed",
+  reset: "reset",
+  move: "moved",
+  duplicate: "duplicated",
+  remove: "removed",
+};
+const SENTENCES = { "reset all": "All edits reset", "your brand": "Your brand added" };
+
+// Says what a step did, from its name: "text color change" is "Text color changed", and
+// "remove section" is "Section removed".
+export const describeStep = ({ name }) => {
+  if (SENTENCES[name]) return SENTENCES[name];
+  const words = name.split(" ");
+  const verb = DONE[words[0]] ? words.shift() : words.pop();
+  const [first, ...others] = [...words, DONE[verb]].join(" ");
+  return first.toUpperCase() + others.join("");
+};
+
 const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // readState returns the whole state as arrays and plain objects, which nothing

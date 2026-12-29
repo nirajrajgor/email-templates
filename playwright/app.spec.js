@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { describeStep } from "../src/email/history.js";
 
 // Templates load images from picsum.photos and other hosts, and the app pages
 // load Google Fonts. A slow or unreachable host stalls the load event that
@@ -525,7 +526,7 @@ test("a reset can be undone, also after another change", async ({ page }) => {
   const edited = await readDownload(page);
 
   await page.getByRole("button", { name: /^Reset all/ }).click();
-  await expect(summary).toContainText("No changes. Last: reset all");
+  await expect(summary).toContainText("No changes. All edits reset");
   await expect(page.getByRole("button", { name: /^Reset all/ })).toBeHidden();
   await expect(brand).toHaveValue(original);
   await expect.poll(() => readDownload(page)).not.toContain("#7c3aed");
@@ -718,9 +719,9 @@ test("sections can be moved, duplicated and removed", async ({ page, context }) 
   await expect(email.getByText("Later items")).toHaveCount(1);
 
   await email.getByText("Cancelled", { exact: true }).click();
-  await action("Remove").click();
+  await action("Remove section").click();
   await expect(email.getByText("Cancelled", { exact: true })).toHaveCount(0);
-  await expect(action("Remove")).toBeHidden();
+  await expect(action("Remove section")).toBeHidden();
   await selectOption(page, "#copy-menu-button", "#copy-text-menu-item");
   await expect(page.locator("#copy-menu-button")).toHaveText("Text copied");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
@@ -756,7 +757,7 @@ test("removing the original of a duplicate leaves nothing to reset", async ({ pa
   await expect(heading).toHaveCount(2);
   await expect(reset).toHaveText("Reset all (1)");
   await heading.first().click();
-  await action("Remove").click();
+  await action("Remove section").click();
   await expect(heading).toHaveCount(1);
   await expect(reset).toBeHidden();
   await expect(page.locator("#change-summary")).toContainText("No changes");
@@ -783,7 +784,7 @@ test("a single row of a list can be duplicated, moved and removed", async ({ pag
   await email.getByText("Paper filters").click();
   await expect(email.locator("tr[data-edit-section]")).toContainText("100 count");
   await action("Duplicate").click();
-  await expect(page.getByText("Row duplicated.")).toBeVisible();
+  await expect(page.getByText("Row duplicated.", { exact: true })).toBeVisible();
   await text.fill("Coffee cups");
   await expect(items).toHaveText([
     "Dark roast beans",
@@ -800,7 +801,7 @@ test("a single row of a list can be duplicated, moved and removed", async ({ pag
     "Paper filters",
   ]);
 
-  await action("Remove").click();
+  await action("Remove row").click();
   await expect(items).toHaveCount(3);
   await expect.poll(() => readDownload(page)).toBe(original);
   await page.getByRole("button", { name: "Undo remove row" }).click();
@@ -810,7 +811,7 @@ test("a single row of a list can be duplicated, moved and removed", async ({ pag
   for (let count = 4; count > 0; count -= 1) {
     await expect(items).toHaveCount(count);
     await items.first().click();
-    await action("Remove").click();
+    await action("Remove row").click();
   }
   await expect(items).toHaveCount(0);
   await expect(email.locator("[data-edit-section]")).toHaveCount(0);
@@ -833,16 +834,16 @@ test("the heading of a list selects the whole block", async ({ page }) => {
   await expect(hint).toBeHidden();
   const row = page.getByRole("group", { name: "Row", exact: true });
   await expect(row.getByRole("button", { name: "Duplicate" })).toBeVisible();
-  await row.getByRole("button", { name: "Remove" }).click();
+  await row.getByRole("button", { name: "Remove row" }).click();
   await email.getByText("Daniel Okafor").click();
   await expect(page.getByText("The last row can't be removed.")).toBeVisible();
-  await expect(row.getByRole("button", { name: "Remove" })).toHaveAttribute(
+  await expect(row.getByRole("button", { name: "Remove row" })).toHaveAttribute(
     "aria-disabled",
     "true",
   );
 
   await email.getByText("Speakers").click();
-  await section.getByRole("button", { name: "Remove" }).click();
+  await section.getByRole("button", { name: "Remove section" }).click();
   await expect(email.getByText("Daniel Okafor")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Undo remove section" })).toBeVisible();
 });
@@ -861,7 +862,7 @@ test("section buttons work from the keyboard and stop at the ends", async ({
   await expect(up).toBeFocused();
   await expect(page.locator("#change-summary")).toContainText("No changes");
 
-  await page.getByRole("button", { name: "Remove", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Remove section", exact: true }).press("Enter");
   await expect(email.getByText("#6200600")).toHaveCount(0);
   const undo = page.getByRole("button", { name: "Undo remove section" });
   await expect(undo).toBeFocused();
@@ -900,7 +901,7 @@ test("one undo steps back through every change, whatever is selected", async ({
   await page.getByLabel("Brand color hex value").fill("#123456");
   await save();
   await email.getByText("In the copy").click();
-  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("button", { name: "Remove section", exact: true }).click();
   await save();
   await page.locator("#preview-stage").click({ position: { x: 4, y: 200 } });
 
@@ -917,13 +918,13 @@ test("one undo steps back through every change, whatever is selected", async ({
   for (const name of names) {
     states.pop();
     await expect(undo).toHaveAccessibleName(`Undo ${name}`);
-    const label = `Last: ${name.replace(" change", "")}`;
+    const label = describeStep({ name });
     await expect(page.getByText(label, { exact: true })).toBeVisible();
     expect(await undo.boundingBox()).toEqual(place);
     await undo.click();
     // The panel shows what was undone, so a brand color opens the whole email.
     await expect(page.locator("#panel-title")).toHaveText(
-      name === "brand color change" ? "Editor" : "Text",
+      name === "brand color change" ? "Editor" : "Paragraph",
     );
     await expect.poll(() => readDownload(page)).toBe(states.at(-1));
   }
@@ -988,7 +989,7 @@ test("pressing Enter again after the last Undo downloads nothing", async ({ page
   await page.keyboard.press("Enter");
   await expect(page.getByRole("group", { name: "Changes and export" })).toBeFocused();
 
-  // "Show next" and Download come after it, and a download that is asked for still starts.
+  // "Show link" and Download come after it, and a download that is asked for still starts.
   await page.keyboard.press("Tab");
   await expect(page.locator("#next-link")).toBeFocused();
   await page.keyboard.press("Tab");
@@ -1048,7 +1049,7 @@ test("removing sections one after another by keyboard keeps the place", async ({
   // The line below the second section goes with it.
   for (const next of ["New Features", "What's new"]) {
     await page.keyboard.press("Enter");
-    await page.getByRole("button", { name: "Remove", exact: true }).focus();
+    await page.getByRole("button", { name: "Remove section", exact: true }).focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Escape");
     await expect(focused).toContainText(next);
@@ -1059,14 +1060,14 @@ test("Escape after a removal shows where the focus is, also after a click", asyn
   await openEditor(page, "order-cancelled");
   const email = page.frameLocator("#template-frame");
   await email.locator("h1").click();
-  await page.getByRole("button", { name: "Remove", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Remove section", exact: true }).press("Enter");
   // Before the redraw, which has to keep the ring, and after it.
   await page.keyboard.press("Escape");
   await expect(email.locator("h1")).toHaveCount(0);
   await expect(email.locator("[tabindex]:focus-visible")).toHaveCount(1);
 
   await email.getByText("#6200600").click();
-  await page.getByRole("button", { name: "Remove", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Remove section", exact: true }).press("Enter");
   await expect(email.getByText("#6200600")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(email.locator("[tabindex]:focus-visible")).toHaveCount(1);
@@ -1076,7 +1077,7 @@ test("a held key presses a section button once", async ({ page }) => {
   await openEditor(page, "order-cancelled");
   const headings = page.frameLocator("#template-frame").locator("h1");
   await headings.click();
-  await page.getByRole("button", { name: "Remove", exact: true }).focus();
+  await page.getByRole("button", { name: "Remove section", exact: true }).focus();
   for (let press = 0; press < 4; press += 1) await page.keyboard.down("Enter");
   await page.keyboard.up("Enter");
   await expect(headings).toHaveCount(0);
@@ -1155,7 +1156,7 @@ test("Escape returns to the email after a duplicate or a removal", async ({ page
   await expect(heading.last()).toBeFocused();
 
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Remove", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Remove section", exact: true }).press("Enter");
   await expect(heading).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(toggle).toBeVisible();
@@ -1246,7 +1247,7 @@ test("a new company name changes the whole email, and clearing it brings back th
   );
   await expect(email.getByText("Know someone who'd like Lumen?")).toBeVisible();
   await expect(email.getByText("© 2026 Lumen Inc.")).toBeVisible();
-  await expect(page.locator("#last-change")).toHaveText("Last: company name");
+  await expect(page.locator("#last-change")).toHaveText("Company name changed");
   await expect.poll(() => readDownload(page)).toContain("using%20Lumen%20and");
 
   await reloadEditor(page);
@@ -1517,7 +1518,7 @@ test("a bar without a visible number has it as its description", async ({ page }
   await expect(description).toHaveValue("last week 1,090");
   await description.fill("last week 755");
   await expect.poll(() => bar.evaluate((cell) => cell.offsetHeight)).toBe(50);
-  await expect(page.locator("#last-change")).toHaveText("Last: description");
+  await expect(page.locator("#last-change")).toHaveText("Description changed");
 });
 
 // The address of a link in a sentence. A button has just a "Link".
@@ -1529,7 +1530,7 @@ test("the count of unfinished links leads to each one until all have an address"
   await page.setViewportSize({ width: 1280, height: 900 });
   await openEditor(page, "year-in-review");
   const count = page.locator("#link-check");
-  const next = count.getByRole("button", { name: "Show next" });
+  const next = count.getByRole("button", { name: /^(Show|Next) link$/ });
   const selected = page.frameLocator("#template-frame").locator("[data-edit-selected]");
   const link = page.getByLabel("Link", { exact: true });
   const note = page.locator(".link-note");
@@ -1574,24 +1575,213 @@ test("the count of unfinished links leads to each one until all have an address"
   await expect(count).toContainText("3 links need an address");
 });
 
-test("the first change leaves Show next under the pointer", async ({ page }) => {
+test("the button beside a count says whether it shows the first one or the next", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openEditor(page, "policy-update");
+  const email = page.frameLocator("#template-frame");
+  const next = page.locator("#next-link");
+  await expect(next).toHaveText("Show link");
+  // This text has a link, but that is not what was opened.
+  await email.getByText("Using Acme after").click();
+  await expect(next).toHaveText("Show link");
+  await next.click();
+  await expect(linkOn(page, "Privacy settings")).toBeFocused();
+  await expect(next).toHaveText("Next link");
+  await next.click();
+  await expect(page.getByLabel("Link", { exact: true })).toBeFocused();
+  await expect(next).toHaveText("Next link");
+  await page.keyboard.type("https://acme.example/terms");
+  await next.click();
+  await expect(linkOn(page, "Privacy settings")).toBeFocused();
+  // The only one left is the one that is open.
+  await expect(page.locator("#link-count")).toHaveText("1 link needs an address");
+  await expect(next).toBeHidden();
+  await openWholeEmail(page);
+  await expect(next).toHaveText("Show link");
+  await expect(next).toBeVisible();
+});
+
+test("a section turns red in the email before it is removed", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openEditor(page, "order-delivered");
+  const email = page.frameLocator("#template-frame");
+  const red = email.locator("#edit-removal");
+  const remove = page.getByRole("button", { name: "Remove section", exact: true });
+  await email.locator("h1").click();
+  await expect(red).toHaveCount(0);
+
+  await remove.hover();
+  const section = await email.locator("[data-edit-section]").boundingBox();
+  const cover = await red.boundingBox();
+  for (const side of ["x", "y", "width", "height"]) {
+    expect(cover[side], side).toBeCloseTo(section[side], 0);
+  }
+  await page.getByRole("button", { name: "Duplicate" }).hover();
+  await expect(red).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Duplicate" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(remove).toBeFocused();
+  await expect(red).toHaveCount(1);
+  await page.keyboard.press("Shift+Tab");
+  await expect(red).toHaveCount(0);
+
+  await remove.click();
+  await expect(email.locator("h1")).toHaveCount(0);
+  await expect(red).toHaveCount(0);
+  // The pointer is still where the button was.
+  await page.getByRole("button", { name: "Undo" }).press("Enter");
+  await expect(email.locator("h1")).toHaveCount(1);
+  expect(await readDownload(page)).not.toContain("edit-removal");
+});
+
+test("the last row of a list does not turn red, since it can't be removed", async ({ page }) => {
+  await openEditor(page, "webinar-invitation");
+  const email = page.frameLocator("#template-frame");
+  const remove = page.getByRole("button", { name: "Remove row", exact: true });
+  await email.getByText("Maya Chen").click();
+  await remove.click();
+  await email.getByText("Daniel Okafor").click();
+  await remove.hover();
+  await expect(email.locator("#edit-removal")).toHaveCount(0);
+});
+
+test("the panel is wide, and gives way before the email gets smaller", async ({ page }) => {
+  await openEditor(page, "policy-update");
+  const panel = page.locator("#customize-panel");
+  const scaler = page.locator("#frame-shell");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(async () => (await panel.boundingBox()).width).toBe(360);
+  const { width } = await scaler.boundingBox();
+  await page.frameLocator("#template-frame").locator("h1").click();
+  for (const [size, wanted] of [[1024, 360], [1000, 340], [961, 301]]) {
+    await page.setViewportSize({ width: size, height: 900 });
+    await expect.poll(async () => (await panel.boundingBox()).width).toBe(wanted);
+    expect((await scaler.boundingBox()).width, `email at ${size}`).toBe(width);
+    const cut = await page.locator("#section-buttons").evaluate((row) =>
+      row.scrollWidth > row.clientWidth ||
+      [...row.children].some((button) => button.scrollWidth > button.clientWidth),
+    );
+    expect(cut, `buttons at ${size}`).toBe(false);
+  }
+});
+
+test("two colors share a row, and a box about one of them has the full width", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openEditor(page, "policy-update");
+  await page.frameLocator("#template-frame").getByText("Using Acme after").click();
+  const boxOf = (name) => page.getByLabel(`${name} hex value`).boundingBox();
+  const [background, text, bold, link] = [
+    await boxOf("Background"),
+    await boxOf("Text color"),
+    await boxOf("Bold color"),
+    await boxOf("Link color"),
+  ];
+  expect(text.y).toBe(background.y);
+  expect(link.y).toBe(bold.y);
+  expect(link.x).toBe(text.x);
+  await expect(page.getByRole("button", { name: "Remove section" })).toBeInViewport({ ratio: 1 });
+
+  await page.getByLabel("Link color hex value").fill("#eeeeee");
+  const note = page.locator("#element-fields .read-note:visible");
+  await expect(note).toContainText("This text is hard to read here.");
+  const noteBox = await note.boundingBox();
+  const field = await page.getByRole("textbox", { name: "Text", exact: true }).boundingBox();
+  expect(noteBox.width).toBeGreaterThan(field.width);
+  // The color stays where it is typed.
+  expect(await boxOf("Link color")).toEqual(link);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await boxOf("Text color")).y).toBeGreaterThan((await boxOf("Background")).y);
+});
+
+test("a click right after a half-typed color is not lost", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openEditor(page, "policy-update");
+  const dates = page.frameLocator("#template-frame").getByText("Effective Dec 15, 2026");
+  const color = page.getByLabel("Text color hex value");
+  await dates.click();
+  await color.fill("#ee");
+  await expect(page.locator("#element-fields .customize-error:visible")).toContainText("Enter a 6-digit hex color");
+  await page.getByRole("button", { name: "Duplicate" }).click();
+  await expect(dates).toHaveCount(2);
+  await color.fill("#ee");
+  await page.locator("#panel-title").click();
+  await expect(color).toHaveValue("#6b7280");
+  await expect(page.locator("#element-fields .customize-error:visible")).toHaveCount(0);
+});
+
+test("a long last change leaves out Saved instead of cutting it off", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openEditor(page, "policy-update");
+  await page.frameLocator("#template-frame").getByText("Using Acme after").click();
+  await page.getByLabel("Background hex value").fill("#eeeeee");
+  const saved = page.locator("#last-change span").last();
+  await expect(saved).toHaveText("· Saved");
+  await expect(saved).not.toBeInViewport({ ratio: 0.1 });
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(saved).toBeInViewport({ ratio: 1 });
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("the panel says tap, and nothing turns red", async ({ page }) => {
+    await openEditor(page, "webinar-invitation");
+    const email = page.frameLocator("#template-frame");
+    await page.getByRole("button", { name: "Edit this email" }).tap();
+    await expect(page.locator("#email-hint")).toHaveText(
+      "Tap anything in the email to edit it here.",
+    );
+    await email.getByText("Speakers").tap();
+    await expect(page.locator("#section-note")).toContainText("tap that row");
+    await email.getByText("Maya Chen").tap();
+    await page.getByRole("button", { name: "Remove row" }).tap();
+    await expect(email.locator("#edit-removal")).toHaveCount(0);
+    await email.getByText("Daniel Okafor").tap();
+    await expect(page.locator("#section-note")).toContainText("tap its heading or total");
+    await expect(page.locator("#customize-panel")).not.toContainText(/click/i);
+  });
+});
+
+test("the section buttons fit on a small phone", async ({ page }) => {
+  await openEditor(page, "order-delivered");
+  await page.frameLocator("#template-frame").locator("h1").click();
+  // Wider ones have words instead of arrows, which fit in Inter but not in every other font.
+  for (const width of [320, 352, 360]) {
+    await page.setViewportSize({ width, height: 640 });
+    const row = await page.locator("#section-buttons").boundingBox();
+    const last = await page.getByRole("button", { name: "Remove section" }).boundingBox();
+    // The browser rounds the widths of the four buttons.
+    expect(last.x + last.width, `${width}`).toBeLessThan(row.x + row.width + 1);
+  }
+});
+
+test("the first change leaves the button for the next link under the pointer", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openEditor(page, "year-in-review");
   const next = page.locator("#next-link");
   // It has no place until the email has loaded.
   await expect(next).toBeVisible();
-  const before = await next.boundingBox();
+  // Its words change, so the left edge moves a little.
+  const readPlace = async () => {
+    const { x, y, width, height } = await next.boundingBox();
+    return { right: Math.round(x + width), y, height };
+  };
+  const before = await readPlace();
   await next.click();
   await page.keyboard.type("https://milepost.example/a");
   await expect(page.locator("#reset-all")).toHaveText("Reset all (1)");
-  expect(await next.boundingBox()).toEqual(before);
+  expect(await readPlace()).toEqual(before);
   await expect(page.locator(".link-note:visible")).toHaveCount(0);
 
   // The other warning goes above this one.
   await openWholeEmail(page);
   await page.getByLabel("Brand color hex value").fill("#fef9c3");
   await expect(page.locator("#read-check")).toContainText("hard to read");
-  expect(await next.boundingBox()).toEqual(before);
+  expect(await readPlace()).toEqual(before);
 });
 
 test("the last change says for a moment that the edits are saved", async ({ page }) => {
@@ -1599,11 +1789,11 @@ test("the last change says for a moment that the edits are saved", async ({ page
   await openEditor(page, "weekly-report");
   const last = page.locator("#last-change");
   await page.getByLabel("Brand color hex value").fill("#123456");
-  await expect(last).toHaveText("Saved in this browser");
+  await expect(last).toHaveText("Brand color changed · Saved");
   await page.clock.runFor(4000);
-  await expect(last).toHaveText("Last: brand color");
+  await expect(last).toHaveText("Brand color changed");
   await page.getByLabel("Brand color hex value").fill("#654321");
-  await expect(last).toHaveText("Last: brand color");
+  await expect(last).toHaveText("Brand color changed");
 });
 
 test("a small phone keeps the first field in view after a change", async ({ page }) => {
@@ -1627,7 +1817,7 @@ test("a link leads to the next unfinished one when the count is out of view", as
   const email = page.frameLocator("#template-frame");
   const link = page.getByLabel("Link", { exact: true });
   const noteOf = (field) => page.locator(".field", { has: field }).locator(".link-note");
-  const nextOf = (field) => noteOf(field).getByRole("button", { name: "Show next" });
+  const nextOf = (field) => noteOf(field).getByRole("button", { name: "Next link" });
   const settings = linkOn(page, "Email settings");
   const unsubscribe = linkOn(page, "Unsubscribe");
   await email.getByText("Set my 2027 goal").click();
@@ -1650,7 +1840,7 @@ test("the section buttons stay in place after the last link is done", async ({ p
   await openEditor(page, "year-in-review");
   const count = page.locator("#link-check");
   for (let links = 0; links < 3; links += 1) {
-    await count.getByRole("button", { name: "Show next" }).click();
+    await count.getByRole("button", { name: /^(Show|Next) link$/ }).click();
     await page.keyboard.type("https://milepost.example/a");
   }
   await expect(count).toContainText("All links have an address");
@@ -1681,7 +1871,7 @@ test("a link with a warning still leads to the next one on a phone", async ({ pa
   const email = page.frameLocator("#template-frame");
   const link = page.getByLabel("Link", { exact: true });
   const note = page.locator(".link-note");
-  const next = note.getByRole("button", { name: "Show next" });
+  const next = note.getByRole("button", { name: "Next link" });
   await email.getByText("Set my 2027 goal").click();
   for (const [value, warning] of [
     ["milepost.example", "Add https:// so this link works."],
@@ -1719,7 +1909,7 @@ test("unfinished links in removed and duplicated sections are counted as the ema
   await expect(count).toHaveText("7 links need an address");
   await expect(email.getByText("Watch the demo")).toHaveCount(2);
   await page.locator("#next-link").click();
-  await page.getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("button", { name: "Remove row" }).click();
   await expect(count).toHaveText("6 links need an address");
 
   await openEditor(page, "supabase-confirm-signup");
@@ -1863,7 +2053,7 @@ test("the next email offers the brand, and one undo takes it back", async ({ pag
   await expect(email.getByText("Know someone who'd like Lumen?")).toBeVisible();
   await expect(email.getByText("Give and get")).toBeVisible();
   await expect(offer).toHaveText("Your name and color are in this email now.");
-  await expect(page.locator("#last-change")).toHaveText("Last: your brand");
+  await expect(page.locator("#last-change")).toHaveText("Your brand added");
   expect(await readDownload(page)).toContain("#6d28d9");
 
   await page.getByRole("button", { name: "Undo your brand" }).click();
@@ -2022,7 +2212,7 @@ test("leaving asks first when the browser can't save the edits", async ({ page }
   await openHeading(page);
   await page.getByLabel("Text", { exact: true }).fill("A good week");
   await expect(page.locator("#reset-all")).toHaveText("Reset all (1)");
-  await expect(page.locator("#last-change")).toHaveText("Last: text");
+  await expect(page.locator("#last-change")).toHaveText("Text changed");
   await page.locator("#back-link").click();
   await expect.poll(() => dialogs).toBe(1);
   await expect(page).toHaveURL(/preview\.html/);
@@ -2523,7 +2713,7 @@ test("a sentence is edited in one box, whichever word is clicked", async ({ page
   for (const words of ["No action needed.", "Privacy settings", "Using Acme after"]) {
     await email.getByText(words).last().click();
     await expect(box).toHaveText(sentence);
-    await expect(page.locator("#panel-title")).toHaveText("Text");
+    await expect(page.locator("#panel-title")).toHaveText("Paragraph");
   }
   await selectWords(box, "No action needed");
   await page.keyboard.type("Nothing to do");
@@ -2552,11 +2742,10 @@ test("a retyped sentence gets its link and bold words back", async ({ page }) =>
   await expect(page.getByLabel(/^Link on/)).toHaveCount(0);
   await expect(page.getByLabel("Link color hex value")).toHaveCount(0);
 
-  await expect(bold).toHaveAttribute("aria-disabled", "true");
-  await bold.click({ force: true });
-  await expect(page.getByText("Select some words first.")).toBeVisible();
+  await bold.click();
+  await expect(page.getByText("Select some words first")).toBeVisible();
   await selectWords(box, "Nothing to do.");
-  await expect(page.getByText("Select some words first.")).toBeHidden();
+  await expect(page.getByText("Select some words first")).toBeHidden();
   await bold.click();
   await expect(bold).toHaveAttribute("aria-pressed", "true");
   await selectWords(box, " settings");
@@ -2579,7 +2768,7 @@ test("a retyped sentence gets its link and bold words back", async ({ page }) =>
   await expect(link).toHaveAttribute("aria-pressed", "true");
   await link.click();
   await expect(linkOn(page, "terms")).toHaveCount(0);
-  await expect(page.locator("#last-change")).toHaveText("Last: link");
+  await expect(page.locator("#last-change")).toHaveText("Link changed");
   await page.getByRole("button", { name: "Undo link change" }).click();
   await expect(linkOn(page, "terms")).toHaveValue("https://acme.com/b");
   await page.getByRole("button", { name: "Reset text" }).click();
@@ -2625,10 +2814,6 @@ test("a link that was taken off or reset leaves no address for other words", asy
 test("a shortcut right after a selection covers all of it", async ({ page }) => {
   const box = await openSentence(page);
   await selectWords(box, "new");
-  await expect(page.getByRole("button", { name: "Link", exact: true })).toHaveAttribute(
-    "aria-disabled",
-    "false",
-  );
   // In one go, so the browser has not reported the selection yet.
   await box.evaluate((element) => {
     document.getSelection().modify("extend", "forward", "word");
@@ -2643,12 +2828,9 @@ test("words that are still selected can be made bold after Tab leaves the box", 
   const box = await openSentence(page);
   const bold = page.getByRole("button", { name: "Bold", exact: true });
   await selectWords(box, "new terms");
-  await expect(bold).toHaveAttribute("aria-disabled", "false");
   await page.keyboard.press("Shift+Tab");
-  await expect(bold).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Tab");
   await expect(box).toBeFocused();
-  await expect(bold).toHaveAttribute("aria-disabled", "false");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await expect(bold).toHaveAttribute("aria-pressed", "true");
@@ -2797,8 +2979,19 @@ const findLetter = (page, words, at = 0) =>
     [words, at],
   );
 
+// A picture that loads after a place in the email is found moves it away from the click.
+const waitForPictures = (page) =>
+  expect
+    .poll(() =>
+      page
+        .locator("#template-frame")
+        .evaluate((frame) => [...frame.contentDocument.images].every(({ complete }) => complete)),
+    )
+    .toBe(true);
+
 const clickLetter = async (page, words, { at = 0, clickCount = 1 } = {}) => {
   await waitForEditor(page);
+  await waitForPictures(page);
   const { x, y } = await findLetter(page, words, at);
   await page.mouse.click(x, y, { clickCount });
 };
@@ -2928,6 +3121,7 @@ test("a button and a heading take the caret too, and a picture leaves the focus 
   await expect(email.getByText("Open your dashboard")).toBeVisible();
 
   // Beside the words, but still on the button.
+  await waitForPictures(page);
   const button = await email.getByText("Open your dashboard").boundingBox();
   await page.mouse.click(button.x + button.width - 3, button.y + button.height / 2);
   expect(await readCaret(box)).toEqual(["Open your dashboard", ""]);
@@ -3268,16 +3462,16 @@ test("a brand color says which texts it makes hard to read, and fixes them", asy
   await expect(check).toBeHidden();
 
   await color.fill("#6d28d9");
-  await expect(check).toContainText("5 texts are hard to read");
+  await expect(check).toContainText("5 pieces of text are hard to read");
   await expect(note).toHaveCount(0);
-  await check.getByRole("button", { name: "Show next" }).click();
+  await check.getByRole("button", { name: "Show text" }).click();
   await expect(page.getByRole("textbox", { name: "Text", exact: true })).toHaveText("40%");
   await expect(note).toContainText("A lighter shade works better.");
 
   await note.getByRole("button", { name: "Fix this one" }).click();
-  await expect(check).toContainText("4 texts are hard to read");
+  await expect(check).toContainText("4 pieces of text are hard to read");
   await expect(note).toContainText("This text is easy to read now.");
-  await check.getByRole("button", { name: "Show next" }).click();
+  await check.getByRole("button", { name: "Next text" }).click();
   await expect(page.getByRole("textbox", { name: "Text", exact: true })).toHaveText("15% OFF");
   await expect(note.getByRole("button", { name: "Fix all 4 texts" })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -3288,7 +3482,7 @@ test("a brand color says which texts it makes hard to read, and fixes them", asy
   await expect(color).toHaveValue("#6d28d9");
 
   await page.getByRole("button", { name: "Undo text colors change" }).click();
-  await expect(check).toContainText("4 texts are hard to read");
+  await expect(check).toContainText("4 pieces of text are hard to read");
   await page.getByRole("button", { name: "Reset all" }).click();
   await expect(check).toBeHidden();
 });
@@ -3334,10 +3528,10 @@ test("what is hard to read is still there on the next visit", async ({ page }) =
   await openEditor(page, "supabase-confirm-signup");
   const check = page.locator("#read-check");
   await page.getByLabel("Brand color hex value").fill("#facc15");
-  await expect(check).toContainText("1 text is hard to read");
+  await expect(check).toContainText("1 piece of text is hard to read");
   await reloadEditor(page);
-  await expect(check).toContainText("1 text is hard to read");
-  await check.getByRole("button", { name: "Show next" }).click();
+  await expect(check).toContainText("1 piece of text is hard to read");
+  await check.getByRole("button", { name: "Show text" }).click();
   const note = page.locator("#element-fields .read-note:visible");
   await expect(note).toContainText("Dark text works better.");
   await note.getByRole("button", { name: "Fix it" }).click();
@@ -3376,7 +3570,7 @@ test("a dark logo that is put on a dark background too is counted there", async 
   await expect(offer).toHaveText(
     "Both logos are yours now. The other one is hard to read on its dark background.",
   );
-  await check.getByRole("button", { name: "Show next" }).click();
+  await check.getByRole("button", { name: "Show logo" }).click();
   await expect(link).toBeFocused();
   await expect(page.locator("#element-fields .read-note:visible")).toContainText(
     "This logo is hard to read here.",
