@@ -233,6 +233,7 @@ body {
 .panel-head .text-button {
   align-items: center;
   display: inline-flex;
+  font-size: 15px;
   gap: 4px;
   margin: 0 -6px 0 -8px;
 }
