@@ -26,7 +26,8 @@ body {
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  /* An email at its full size needs 658px, so in a narrow window the panel gives way. */
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 100vw - 660px, 360px);
   grid-template-rows: auto minmax(0, 1fr);
   height: 100vh;
   /* Phone browsers cover part of 100vh with their own bars, which would hide
@@ -302,6 +303,62 @@ body {
   margin: 0 0 14px;
 }
 
+/* Two colors share a row. Both have the same five lines: the label, the color, two for what
+   is wrong with it, and one for a box that needs the width of the row. */
+@media not all and (max-width: 60rem) {
+  @supports (grid-template-rows: subgrid) {
+    #element-fields:not([hidden]),
+    #brand-colors:not([hidden]) {
+      column-gap: 12px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .field:not(.is-color) {
+      grid-column: 1 / -1;
+      min-width: 0;
+    }
+
+    .field.is-color {
+      align-content: start;
+      display: grid;
+      grid-row: span 5;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: subgrid;
+    }
+
+    .is-color .read-note {
+      grid-row: 5;
+      position: relative;
+      width: calc(200% + 12px);
+    }
+
+    .is-color:nth-child(even of .is-color) .read-note {
+      margin-left: calc(-100% - 12px);
+    }
+
+    /* Points at the color that the box is about. */
+    .is-color .read-note::before {
+      background: inherit;
+      border: 1px solid;
+      border-color: inherit;
+      border-bottom: 0;
+      border-right: 0;
+      content: "";
+      height: 10px;
+      left: 12px;
+      position: absolute;
+      top: -6px;
+      transform: rotate(45deg);
+      width: 10px;
+    }
+
+    .is-color:nth-child(even of .is-color) .read-note::before {
+      left: calc(50% + 18px);
+    }
+  }
+}
+
 .field-head {
   align-items: center;
   display: flex;
@@ -465,11 +522,11 @@ body {
   width: 8px;
 }
 
-.check:has(button[hidden])::before {
+.check.is-done::before {
   background: #079455;
 }
 
-.check.is-unsure:has(button[hidden])::before {
+.check.is-unsure::before {
   background: #98a2b3;
 }
 
@@ -489,7 +546,7 @@ body {
   display: none;
 }
 
-/* The count above Download has the same "Show next". */
+/* The count above Download has the same button. */
 @media not all and (max-width: 60rem) {
   .link-note.is-count,
   .link-note .text-button,
@@ -606,12 +663,6 @@ body {
 .text-box-bar button[aria-pressed="true"] {
   background: #dbeafe;
   color: var(--accent-hover);
-}
-
-.text-box-bar button[aria-disabled="true"] {
-  background: none;
-  cursor: default;
-  opacity: 0.5;
 }
 
 .text-box-hint {
@@ -738,12 +789,11 @@ body {
   margin: 6px 0 8px;
 }
 
+/* Another font than Inter can be too wide for one row. */
 .section-buttons {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  grid-template-columns: 36px 36px;
 }
 
 .section-buttons .action-button[hidden] {
@@ -754,12 +804,34 @@ body {
   font: inherit;
   font-size: 13px;
   font-weight: 600;
+  flex: 1 1 0;
   height: 36px;
   padding: 0 8px;
+  white-space: nowrap;
+}
+
+.section-buttons .action-button:has(.icon) {
+  flex: 0 0 36px;
+  padding: 0;
 }
 
 .section-buttons .icon + span {
   display: none;
+}
+
+/* The panel is narrower here, with just enough room for "Remove section". */
+@media (min-width: 60rem) and (max-width: 63.75rem) {
+  .section-buttons {
+    gap: 6px;
+  }
+
+  .section-buttons .action-button {
+    padding: 0 4px;
+  }
+
+  .section-buttons .action-button:has(.icon) {
+    flex-basis: 32px;
+  }
 }
 
 .section-buttons .action-button:focus-visible {
@@ -793,12 +865,22 @@ body {
 
 .last-change {
   border-right: 1px solid var(--border);
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
   font-size: 12px;
+  height: 18px;
+  line-height: 18px;
   overflow: hidden;
   padding-right: 4px;
+  white-space: pre;
+}
+
+/* "Saved" is on the next line, out of sight, when there is no room for all of it. */
+.last-change span {
+  max-width: 100%;
+  overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Without Undo, there is nothing to divide. */
@@ -817,7 +899,7 @@ body {
   display: none;
 }
 
-/* The first change must not push "Show next" away from under the pointer, and put
+/* The first change must not push "Show link" away from under the pointer, and put
    "Reset all" there. */
 @media not all and (max-width: 60rem) {
   .checks:has(.check:not([hidden])) + .change-summary[hidden] {
@@ -1082,7 +1164,7 @@ body {
     display: none;
   }
 
-  /* A small screen needs the height for the field, which has its own "Show next". */
+  /* A small screen needs the height for the field, which has its own "Next link". */
   .customize-rail:is(.has-target, :not(.is-open)) .checks {
     display: none;
   }
@@ -1131,13 +1213,15 @@ body {
     margin: 0 0 2px;
   }
 
+  /* A second row would leave too little room for the field above. */
   .section-buttons {
-    display: flex;
+    flex-wrap: nowrap;
     gap: 6px;
     grid-column: 1 / -1;
   }
 
-  .section-buttons .action-button {
+  .section-buttons .action-button,
+  .section-buttons .action-button:has(.icon) {
     flex: 1 1 auto;
     padding: 0 2px;
   }
@@ -1148,6 +1232,21 @@ body {
 
   .section-buttons .icon + span {
     display: inline;
+  }
+}
+
+/* The words of all four buttons do not fit on a small phone. */
+@media (max-width: 23rem) and (min-height: 30rem) {
+  .section-buttons .action-button:has(.icon) {
+    flex: 0 0 36px;
+  }
+
+  .section-buttons .icon {
+    display: block;
+  }
+
+  .section-buttons .icon + span {
+    display: none;
   }
 }
 

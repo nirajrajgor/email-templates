@@ -6,6 +6,7 @@ import { applyDarkSimulation } from "./dark-mode.js";
 import { initElementPanel } from "./element-panel.js";
 import { createEditedEmail } from "../email/edited-email.js";
 import { createEmailView } from "./email-view.js";
+import { describeStep } from "../email/history.js";
 import { emailToText } from "../email/email-to-text.js";
 import { createLogoPixels } from "./logo-pixels.js";
 import { isSampleLogoLink } from "../email/new-logo.js";
@@ -410,7 +411,7 @@ let companyName = null;
 let customizer = null;
 const pluralize = (count) => `${count} ${count === 1 ? "change" : "changes"}`;
 
-// The row of the last change says once, for a moment, that the edits are saved.
+// The row of the last change also says once, for a moment, that the edits are saved.
 const SAVED_NOTE = "Saved in this browser";
 const SAVED_NOTE_TIME = 4000;
 // undefined until the first save, and null once the note is over.
@@ -420,10 +421,10 @@ let lastText = "";
 let isFromOtherTab = false;
 
 const showLastChange = () => {
-  const text = savedTimer ? SAVED_NOTE : lastText;
-  // "Last: text color" says enough, and the row has little room.
-  lastChange.textContent = text.replace(/ change$/, "");
-  lastChange.title = text;
+  const [change, saved] = lastChange.children;
+  change.textContent = lastText;
+  saved.textContent = savedTimer ? " · Saved" : "";
+  lastChange.title = savedTimer ? `${lastText}. ${SAVED_NOTE}` : lastText;
 };
 
 const endSavedNote = () => {
@@ -440,7 +441,7 @@ const syncChangeSummary = () => {
   // Changes without a step are from an earlier visit.
   const back = count ? "Your edits are back" : "";
   const restored = isFromOtherTab ? "Updated from your other tab" : back;
-  lastText = step ? `Last: ${step.name}` : restored;
+  lastText = step ? describeStep(step) : restored;
   const isKept = count > 0 && savedEdits.isSaved();
   const isFirstSave = Boolean(step) && isKept && savedTimer === undefined;
   if (isFirstSave) savedTimer = setTimeout(endSavedNote, SAVED_NOTE_TIME);
