@@ -123,3 +123,54 @@ test("the background counts as it is now", () => {
   email.setColor(email.colors[0], "#ffe08a");
   assert.equal(email.findOtherLogos(header, NONE).version, null);
 });
+
+test("every email with a sample logo has a logo to change, and one change covers it", () => {
+  for (const [file, html] of templates) {
+    const email = open(file.replace(".html", ""));
+    const { logos } = email.findLogos();
+    assert.equal(logos.length > 0, /\/acme(_white)?\.png/.test(html), file);
+    if (!logos.length) continue;
+    email.setLogo(` ${LINK} `);
+    const { logos: changed, brandCount } = email.findLogos();
+    const isLeft = ({ isDark }) => isDark !== logos[0].isDark;
+    changed.forEach((logo) => assert.equal(logo.src === LINK, !isLeft(logo), file));
+    assert.equal(findSamples(email).length, brandCount + changed.filter(isLeft).length, file);
+    email.setLogo("");
+    assert.equal(email.countChanges(), 0, file);
+  }
+});
+
+test("the logo setting takes along the logos with the same picture, and leaves others", () => {
+  const email = open("gift-card");
+  const [header, card] = findSamples(email);
+  const readLinks = () => [header, card].map((ref) => email.getEdit(`${ref}:src`));
+  email.setLogo(LINK);
+  assert.deepEqual(readLinks(), [LINK, undefined]);
+  email.copyLogo(header, [card]);
+  email.setLogo(NEW_LINK);
+  assert.deepEqual(readLinks(), [NEW_LINK, NEW_LINK]);
+  edit(email, card, "src", LINK);
+  email.setLogo("");
+  assert.deepEqual(readLinks(), [undefined, LINK]);
+  email.resetLogos();
+  assert.deepEqual(readLinks(), [undefined, undefined]);
+});
+
+test("without the first logo, the next one is the logo of the email", () => {
+  const email = open("gift-card");
+  const [header, card] = findSamples(email);
+  email.changeSection("remove", email.findSection(header), header);
+  email.setLogo(LINK);
+  assert.deepEqual(email.findLogos().logos.map(({ ref, link }) => [ref, link]), [[card, LINK]]);
+  email.changeSection("remove", email.findSection(card), card);
+  assert.deepEqual(email.findLogos().logos, []);
+});
+
+test("a logo is part of the brand once it has loaded", () => {
+  const email = open("gift-card");
+  email.setLogo(LINK);
+  assert.equal(email.getBrandParts().logo.to, "");
+  email.setPictureSize(LINK, { width: 200, height: 50 });
+  assert.deepEqual(email.getBrandParts().logo, { from: "", to: LINK, background: "#ffffff" });
+  assert.equal(open("better-auth-magic-link").getBrandParts().logo, undefined);
+});

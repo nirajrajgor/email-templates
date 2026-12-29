@@ -3318,3 +3318,170 @@ test("a dark logo that is put on a dark background too is counted there", async 
   await link.fill("https://open.example/light.svg");
   await expect(check).toContainText("Your changes are easy to read");
 });
+
+const openLogoSetting = async (page, context, template) => {
+  await serveLogos(context);
+  await page.goto(`preview.html?template=${template}`);
+  const setting = page.locator("#email-logo");
+  return {
+    setting,
+    link: page.getByLabel("Logo", { exact: true }),
+    thumb: setting.locator("img"),
+    note: setting.locator(".field-note"),
+    logos: page.frameLocator("#template-frame").locator('img[src*="/acme"], img[src*=".example"]'),
+  };
+};
+
+test("the logo can be changed, cleared, undone and reset in the email settings", async ({
+  page,
+  context,
+}) => {
+  const { setting, link, thumb, note, logos } = await openLogoSetting(page, context, "price-drop");
+  const reset = page.getByRole("button", { name: "Reset logo" });
+  await expect(thumb).toHaveAttribute("src", /acme\.png/);
+  await expect(link).toHaveValue("");
+  await expect(note).toBeHidden();
+  await expect(reset).toBeHidden();
+
+  await link.fill("https://open.example/dark.png");
+  await expect(logos.first()).toHaveAttribute("src", "https://open.example/dark.png");
+  await expect(thumb).toHaveAttribute("src", "https://open.example/dark.png");
+  await expect(link).toBeFocused();
+  await expect(setting.locator(".offer:visible, .customize-error:visible")).toHaveCount(0);
+  await expect.poll(() => readDownload(page)).toContain("https://open.example/dark.png");
+
+  // The field of the logo itself has the same link.
+  await logos.first().click();
+  await expect(page.getByLabel("Image link", { exact: true })).toHaveValue(/dark/);
+  await expect(setting).toBeHidden();
+  await openWholeEmail(page);
+  await expect(link).toHaveValue("https://open.example/dark.png");
+
+  // Changes within a second are one step for the undo.
+  await page.waitForTimeout(1000);
+  await link.fill("");
+  await expect(logos.first()).toHaveAttribute("src", /acme\.png/);
+  await expect(page.locator("#change-status")).toContainText("No changes");
+  await link.press("ControlOrMeta+z");
+  await expect(link).toHaveValue("https://open.example/dark.png");
+  await expect(link).toBeFocused();
+  await reset.press("Enter");
+  await expect(link).toHaveValue("");
+  await expect(link).toBeFocused();
+  await expect(reset).toBeHidden();
+  await page.getByRole("button", { name: "Undo logo reset" }).click();
+  await expect(link).toHaveValue("https://open.example/dark.png");
+
+  await page.reload();
+  await expect(link).toHaveValue("https://open.example/dark.png");
+  await expect(thumb).toHaveAttribute("src", "https://open.example/dark.png");
+});
+
+test("the logo setting says what is wrong with a link", async ({ page, context }) => {
+  const { setting, link, thumb } = await openLogoSetting(page, context, "login-alert");
+  await context.route("https://logo.example/**", (route) => route.fulfill({ status: 404 }));
+  const warning = setting.locator(".customize-error:visible");
+  await link.fill("open.example/dark.png");
+  await expect(warning).toHaveText("Add https:// so this link works.");
+  await expect(thumb).toBeHidden();
+  await link.fill("https://logo.example/missing.png");
+  await expect(warning).toHaveText("This picture didn't load. Check the address.");
+  await link.fill("https://open.example/dark.png");
+  await expect(setting.locator(".read-note")).toContainText("Paste the address of a light version.");
+  await link.fill("https://open.example/light.png");
+  await expect(setting.locator(".read-note")).toBeHidden();
+});
+
+test("the logo setting changes all logos of the company, and asks for another version", async ({
+  page,
+  context,
+}) => {
+  const { setting, link, note, logos } = await openLogoSetting(page, context, "shopping-deals");
+  await expect(note).toHaveText("Used in 2 places in this email.");
+  await link.fill("https://open.example/light.png");
+  await expect(note).toHaveText(
+    "Changed in 2 places. The 5 Acme logos left are placeholders for other brands.",
+  );
+  await expect(logos.last()).toHaveAttribute("src", "https://open.example/light.png");
+  await expect(logos.nth(1)).toHaveAttribute("src", /acme/);
+
+  await page.goto("preview.html?template=gift-card");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await link.fill("https://open.example/dark.png");
+  const offer = setting.locator(".logo-offer");
+  await expect(offer).toContainText("so a light version of yours shows best");
+  await expect(note).toBeHidden();
+  await offer.getByRole("button", { name: "Add a light one" }).click();
+  const imageLink = page.getByLabel("Image link", { exact: true });
+  await expect(imageLink).toBeFocused();
+  await imageLink.fill("https://open.example/light.png");
+  await expect(logos.last()).toHaveAttribute("src", "https://open.example/light.png");
+  await openWholeEmail(page);
+  await expect(offer).toBeHidden();
+  await expect(note).toHaveText("Changed in 2 places.");
+  await expect(link).toHaveValue("https://open.example/dark.png");
+  await page.getByRole("button", { name: "Reset logo" }).click();
+  await expect(logos.last()).toHaveAttribute("src", /acme_white/);
+  await expect(note).toHaveText("Used in 2 places in this email.");
+});
+
+test("a brand color moves no field while someone types it", async ({ page, context }) => {
+  const { setting, link } = await openLogoSetting(page, context, "purchase-confirmation");
+  const color = page.getByLabel("Brand color hex value");
+  await link.fill("https://open.example/light.png");
+  await expect(link).toHaveValue(/light/);
+  const before = await color.boundingBox();
+  await color.fill("#f5f5f5");
+  await expect(page.locator("#read-check")).toContainText("hard to read");
+  expect(await color.boundingBox()).toEqual(before);
+  await color.press("Tab");
+  await expect(setting.locator(".read-note")).toContainText("This logo is hard to read here.");
+});
+
+test("a warning about the logo leaves its link in view on a phone", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  const { setting, link } = await openLogoSetting(page, context, "login-alert");
+  await page.getByRole("button", { name: "Edit this email" }).click();
+  await link.fill("https://open.example/dark.png");
+  await expect(setting.locator(".read-note")).toBeInViewport({ ratio: 0.5 });
+  await expect(link).toBeInViewport({ ratio: 1 });
+});
+
+test("an email without a logo has no field for it", async ({ page, context }) => {
+  const { link } = await openLogoSetting(page, context, "better-auth-magic-link");
+  await expect(page.getByLabel("Company name", { exact: true })).toHaveValue("Acme");
+  await expect(link).toHaveCount(0);
+});
+
+test("the next email offers the logo with the brand", async ({ page, context }) => {
+  const { link, thumb, logos } = await openLogoSetting(page, context, "price-drop");
+  const offer = page.locator("#brand-offer");
+  await link.fill("https://open.example/dark.png");
+  await expect(thumb).toHaveAttribute("src", /dark/);
+  await expect(logos.first()).toHaveAttribute("src", /dark/);
+  await page.goto("preview.html?template=referral");
+  await expect(offer).toContainText("Use your logo here too?");
+  await page.getByRole("button", { name: "Use my logo" }).click();
+  await expect(offer).toHaveText("Your logo is in this email now.");
+  await expect(logos.first()).toHaveAttribute("src", "https://open.example/dark.png");
+  await page.waitForTimeout(500);
+  await expect(offer).toHaveText("Your logo is in this email now.");
+
+  await page.getByLabel("Company name", { exact: true }).fill("Lumen");
+  await page.goto("preview.html?template=birthday");
+  await expect(offer).toContainText("Use your brand here too?");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await expect(offer).toContainText("This email keeps Acme and its own logo.");
+  await page.goto("preview.html?template=back-in-stock");
+  await page.getByRole("button", { name: "Use my brand" }).click();
+  await expect(offer).toHaveText("Your name and logo are in this email now.");
+  await page.getByRole("button", { name: "Undo your brand" }).click();
+  await expect(logos.first()).toHaveAttribute("src", /acme/);
+  await expect(offer).toContainText("Use your brand here too?");
+
+  // A logo that was taken off its website is not offered.
+  await context.route("https://open.example/**", (route) => route.fulfill({ status: 404 }));
+  await page.goto("preview.html?template=webinar-invitation");
+  await expect(offer).toContainText("Use your company name here too?");
+  await expect(offer.locator("img")).toHaveCount(0);
+});

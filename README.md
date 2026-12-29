@@ -18,18 +18,19 @@ Browse templates for transactional, ecommerce, authentication, newsletter, and m
 
 ## Customize to Your Brand
 
-![A login code email open in the editor, with its company name, brand color and inbox preview in the side panel](public/editor-screenshot.jpg)
+![A login code email open in the editor, with its company name, logo, brand color and inbox preview in the side panel](public/editor-screenshot.jpg)
 
 Open a template and click anything in the email to change it. You don't need to write code.
 
 - **Text, links and images:** click a text in the email and type, and edit the rest in the side panel. Select words to make them bold or a link.
-- **Company name:** type it once to change it throughout the text, in templates that show one. Web and email addresses stay as they are, and a logo needs its own link.
+- **Company name:** type it once to change it throughout the text, in templates that show one. Web and email addresses stay as they are.
+- **Logo:** paste the link to your logo to put it in the email, if the template has one. It takes about the same space as the old one.
 - **Brand color:** set it once to recolor the email, if the template has one. The panel warns you when your color or logo is clearly hard to read.
 - **Sections:** move, duplicate or remove a section, or a single row of a list such as an order.
 - **Undo and reset:** undo one change at a time, or reset a field or the whole email.
 - **Export:** download or copy the HTML, or copy a plain-text version. All of them include your edits.
 
-Your edits are saved in your browser, so they are there when you come back. The next template you open offers the same company name and brand color.
+Your edits are saved in your browser, so they are there when you come back. The next template you open offers the same company name, logo and brand color.
 
 With a keyboard, press Tab to move through the email, Enter to edit an element, and Escape to go back to it.
 

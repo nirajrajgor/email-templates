@@ -42,7 +42,7 @@ import {
   upgradeEdits,
 } from "./email-sections.js";
 import { createHistory } from "./history.js";
-import { findOtherLogos } from "./other-logos.js";
+import { findLogos, findOtherLogos } from "./other-logos.js";
 import { checkReadability } from "./readability.js";
 import { isSameText } from "./rich-text.js";
 
@@ -199,6 +199,9 @@ export const createEditedEmail = ({
   const getHtml = (options) =>
     buildEmail(themedHtml, edits, layout, { ...options, pictures, logoName: getLogoName() });
 
+  const readLogoSource = () => ({ doc, containers, html: getHtml({ withIds: true }), edits });
+  const getLogos = () => findLogos(readLogoSource());
+
   const countAllChanges = () =>
     countChanges(doc, containers, layout, edits) +
     colors.filter(isRecolored).length +
@@ -238,10 +241,30 @@ export const createEditedEmail = ({
       return true;
     },
 
+    // The logos of the company, with the first one as the logo of the email. See findLogos.
+    findLogos: getLogos,
+    // Changes the logo of the email, and with it each one that shows the same picture. A
+    // sample logo on another background needs another version, so that one stays. An empty
+    // link brings back the sample.
+    setLogo: (value) => {
+      const link = value.trim();
+      const { logos } = getLogos();
+      const [main] = logos;
+      logos
+        .filter((logo) => logo.link === main.link && (main.link || logo.isDark === main.isDark))
+        .forEach(({ ref }) => {
+          if (link) markedEdits.set(`${ref}:src`, link);
+          else markedEdits.delete(`${ref}:src`);
+        });
+      fillEdits();
+    },
+    resetLogos: () => {
+      getLogos().logos.forEach(({ ref }) => markedEdits.delete(`${ref}:src`));
+      fillEdits();
+    },
     // The other logos of the company, for one with a new picture. oldLinks are the
     // pictures that it had before.
-    findOtherLogos: (ref, oldLinks) =>
-      findOtherLogos({ doc, containers, html: getHtml({ withIds: true }), edits, ref, oldLinks }),
+    findOtherLogos: (ref, oldLinks) => findOtherLogos({ ...readLogoSource(), ref, oldLinks }),
     // Puts the picture of one logo in others, with the description that people gave it.
     copyLogo: (ref, others) => {
       others.forEach((other) => {
@@ -286,13 +309,24 @@ export const createEditedEmail = ({
       applyTheme();
       fillEdits();
     },
-    // The name and the brand color, each with from and to, for an email that has them.
-    getBrandParts: () => ({
-      ...(namedTexts.size && { name: { ...name } }),
-      ...(colors.length && {
-        color: { from: colors[0].from.toLowerCase(), to: colors[0].to.toLowerCase() },
-      }),
-    }),
+    // The name, the brand color and the logo, each with from and to, for an email that has
+    // them. The logo also has the color behind it. It counts once it has loaded, so not while its link is half typed.
+    getBrandParts: () => {
+      const [logo] = getLogos().logos;
+      return {
+        ...(namedTexts.size && { name: { ...name } }),
+        ...(colors.length && {
+          color: { from: colors[0].from.toLowerCase(), to: colors[0].to.toLowerCase() },
+        }),
+        ...(logo && {
+          logo: {
+            from: "",
+            to: pictures.has(logo.link) ? logo.link : "",
+            background: logo.background,
+          },
+        }),
+      };
+    },
     // Call this when someone leaves the field.
     settleName: () => settleName(),
     countNamePlaces: () =>

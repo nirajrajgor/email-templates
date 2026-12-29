@@ -15,10 +15,11 @@ const COLOR = "#111111";
 
 // Opens an email, which starts with the name Acme and the color #111111.
 const setUp = (storage = createStorage()) => {
-  const open = (id, { name = "Acme", color = COLOR } = {}) => {
+  const open = (id, { name = "Acme", color = COLOR, background } = {}) => {
     const parts = {
       ...(name && { name: { from: name, to: name } }),
       ...(color && { color: { from: color, to: color } }),
+      ...(background && { logo: { from: "", to: "", background } }),
     };
     const memory = createBrandMemory({ id, getParts: () => parts, getStorage: () => storage });
     const set = (values) => {
@@ -143,4 +144,34 @@ test("storage that is off or can't be read offers nothing", () => {
     openNext("a").set({ name: "Lumen" });
     assert.deepEqual(openNext("b").findOffer(), { name: "Lumen" });
   });
+});
+
+test("a logo is offered to emails that have one, with the color it was on", () => {
+  const { open } = setUp();
+  const logo = "https://lumen.example/white.png";
+  open("a", { background: "#111827" }).set({ name: "Lumen", logo });
+  const other = open("b", { background: "#ffffff" });
+  assert.deepEqual(other.findOffer(), { name: "Lumen", logo });
+  assert.equal(other.getLogoBackground(), "#111827");
+  assert.deepEqual(open("c").findOffer(), { name: "Lumen" });
+
+  // An email without a logo leaves it as it was.
+  open("c").set({ name: "Lumen", color: "#222222" });
+  assert.deepEqual(other.findOffer(), { name: "Lumen", color: "#222222", logo });
+  assert.equal(other.getLogoBackground(), "#111827");
+
+  // The logo of the first brand doesn't belong to the second one.
+  open("d").set({ name: "Nova" });
+  assert.deepEqual(other.findOffer(), { name: "Nova" });
+});
+
+test("a brand that was declined before there were logos stays declined", () => {
+  const { storage, open } = setUp();
+  const brands = [{ id: "a", name: "Lumen", color: "#222222" }];
+  const declined = { b: '["Lumen","#222222"]' };
+  storage.setItem("email-templates:brand", JSON.stringify({ brands, declined }));
+  const email = open("b", { background: "#ffffff" });
+  assert.equal(email.findOffer(), null);
+  open("a", { background: "#ffffff" }).set({ logo: "https://lumen.example/logo.png" });
+  assert.equal(email.findOffer().logo, "https://lumen.example/logo.png");
 });

@@ -544,6 +544,8 @@ const pictureCheck = createPictureCheck({
     if (!email.setPictureSize(src, size)) return;
     // Nobody changed anything here, so this must not replace what another tab saved.
     if (isOwnSave && readSaved() === savedText) saveEdits();
+    // The next email can have a logo once it has loaded.
+    brandOffer?.sync();
     restartUpdateTimer(0);
   },
   onResult: () => elementPanel.showPictureResult(),
@@ -568,6 +570,7 @@ const elementPanel = initElementPanel({
     companyName.focus();
   },
   hasPictureFailed: pictureCheck.hasFailed,
+  hasPictureLoaded: pictureCheck.hasLoaded,
   isPictureUsable: pictureCheck.isUsable,
   getLogoPicture,
 });
@@ -731,12 +734,16 @@ const init = async () => {
   brandOffer = initBrandOffer({
     id,
     email,
-    onUse: ({ name, color }) => {
+    onUse: ({ name, color, logo, logoSize }) => {
       if (name) {
         email.setName(name);
         email.settleName();
       }
       if (color) email.setColor(email.colors[0], color);
+      if (logo) {
+        if (logoSize) email.setPictureSize(logo, logoSize);
+        email.setLogo(logo);
+      }
       refreshBrand();
       elementPanel.refresh();
       recordChange({ name: "your brand" });

@@ -1,19 +1,23 @@
-// The box at the top of the panel that offers the name and the color from another email.
+// The box at the top of the panel that offers the name, the logo and the color from
+// another email.
 
 import { createBrandMemory } from "./brand-memory.js";
+import { createLogoThumb } from "./logo-thumb.js";
 import { createButton, createElement } from "./offer-box.js";
 
-const FIELDS = "#company-name input, #brand-colors input";
+const FIELDS = "#company-name input, #email-logo input, #brand-colors input";
 
-const pick = ({ name, color }, both, onlyName, onlyColor) => {
-  if (name && color) return both;
-  return name ? onlyName : onlyColor;
-};
+const listWords = (words) => words.join(", ").replace(/, ([^,]*)$/, " and $1");
+const isWhole = (parts) => Object.values(parts).filter(Boolean).length > 1;
+const PARTS = { name: "company name", logo: "logo", color: "color" };
+const nameOnly = (parts) => PARTS[Object.keys(PARTS).find((key) => parts[key])];
 
 export const initBrandOffer = ({ id, email, onUse }) => {
   const container = document.getElementById("brand-offer");
   const memory = createBrandMemory({ id, getParts: email.getBrandParts });
-  // What was just chosen, until the next click in the email or another name or color.
+  // Logos that are not there anymore, so nobody can use them.
+  const brokenLogos = new Set();
+  // What was just chosen, until the next click in the email or another name, logo or color.
   let note = null;
   let shown = null;
   let isPointerDown = false;
@@ -36,20 +40,22 @@ export const initBrandOffer = ({ id, email, onUse }) => {
   };
 
   const use = (offer) => {
-    onUse(offer);
+    // With its size, the logo fits right away.
+    const { naturalWidth: width, naturalHeight: height } =
+      container.querySelector("img") ?? {};
+    onUse({ ...offer, logoSize: width && height ? { width, height } : null });
+    const { name, logo, color } = offer;
+    const parts = [name && "name", logo && "logo", color && "color"].filter(Boolean);
     showNote(
-      pick(
-        offer,
-        "Your name and color are in this email now.",
-        "Your company name is in this email now.",
-        "Your color is in this email now.",
-      ),
+      isWhole(offer)
+        ? `Your ${listWords(parts)} are in this email now.`
+        : `Your ${nameOnly(offer)} is in this email now.`,
     );
   };
 
-  const forget = (name) => {
+  const forget = (name, what) => {
     memory.forget();
-    showNote(`${name ?? "Your color"} is forgotten, and your emails stay as they are. The next name or color you set is remembered.`);
+    showNote(`${name ?? `Your ${what}`} is forgotten, and your emails stay as they are. The next name, logo or color you set is remembered.`);
   };
 
   const decline = (offer, parts) => {
@@ -58,10 +64,12 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     const name = memory.getName();
     const { from } = email.name;
     memory.decline();
-    const kept = pick(offer, `${from} and its own color`, from, "its own color");
+    const own = listWords(["logo", "color"].filter((key) => offer[key]));
+    const kept = [offer.name && from, own && `its own ${own}`].filter(Boolean).join(" and ");
+    const what = isWhole(offer) ? "brand" : nameOnly(offer);
     showNote(
       `This email keeps ${kept}. Other emails will still ask.`,
-      createButton("text-button", `Forget ${name ?? "this color"}`, () => forget(name)),
+      createButton("text-button", `Forget ${name ?? `this ${what}`}`, () => forget(name, what)),
     );
   };
 
@@ -69,6 +77,15 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     const parts = readParts();
     container.className = "offer";
     const brand = createElement("p", "brand-offer-brand");
+    if (offer.logo) {
+      const thumb = createLogoThumb();
+      thumb.sync({ src: offer.logo, background: memory.getLogoBackground() });
+      thumb.image.addEventListener("error", () => {
+        brokenLogos.add(offer.logo);
+        sync();
+      });
+      brand.append(thumb.root);
+    }
     if (offer.color) {
       const swatch = createElement("span", "brand-offer-swatch");
       swatch.style.background = offer.color;
@@ -81,12 +98,14 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     }
     if (offer.color) brand.append(createElement("span", "brand-offer-color", offer.color));
 
-    const what = pick(offer, "brand", "company name", "brand color");
+    const only = offer.color ? "brand color" : nameOnly(offer);
+    const what = isWhole(offer) ? "brand" : only;
+    const useOnly = offer.name ? "Use this name" : `Use my ${nameOnly(offer)}`;
     const buttons = createElement("div", "offer-buttons");
     buttons.append(
       createButton(
         "action-button primary",
-        pick(offer, "Use my brand", "Use this name", "Use my color"),
+        isWhole(offer) ? "Use my brand" : useOnly,
         () => use(offer),
       ),
       createButton("action-button secondary", "No thanks", () => decline(offer, parts)),
@@ -98,13 +117,19 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     );
   };
 
+  const findOffer = () => {
+    const { logo, ...rest } = memory.findOffer() ?? {};
+    if (logo && !brokenLogos.has(logo)) return { ...rest, logo };
+    return Object.keys(rest).length ? rest : null;
+  };
+
   const sync = () => {
     memory.sync();
     // The box is above these fields, so they would jump while someone types in them.
     if (document.activeElement?.matches(FIELDS)) return;
     const parts = readParts();
     if (note && note.parts !== parts) note = null;
-    const offer = note ? null : memory.findOffer();
+    const offer = note ? null : findOffer();
     // Drawing the same box again would drop the focus of what is in it.
     const next = JSON.stringify([note?.text, offer, parts]);
     if (next === shown) return;
