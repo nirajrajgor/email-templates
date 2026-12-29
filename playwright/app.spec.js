@@ -1744,6 +1744,15 @@ test.describe("on a touch screen", () => {
     await expect(page.locator("#section-note")).toContainText("tap its heading or total");
     await expect(page.locator("#customize-panel")).not.toContainText(/click/i);
   });
+
+  test("the way back to a lost link says tap", async ({ page }) => {
+    await openEditor(page, "supabase-magic-link");
+    const email = page.frameLocator("#template-frame");
+    await email.getByRole("link").first().tap();
+    await page.getByLabel("Link", { exact: true }).fill("https://myapp.example/login");
+    await email.getByText("{{ .ConfirmationURL }}").tap();
+    await expect(page.getByText("Tap the button to put it back.")).toBeVisible();
+  });
 });
 
 test("the section buttons fit on a small phone", async ({ page }) => {

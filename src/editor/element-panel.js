@@ -138,9 +138,10 @@ export const initElementPanel = ({
     const other = mismatches.get(key);
     // The two should not match when it is the other one that lost its placeholder.
     if (findLostPlaceholder(controls.get(key).source, other)) {
+      const press = hasMouse.matches ? "Click" : "Tap";
       return isLink
-        ? "The text that shows this link lost it. Click that text to put it back."
-        : "The button lost this link. Click the button to put it back.";
+        ? `The text that shows this link lost it. ${press} that text to put it back.`
+        : `The button lost this link. ${press} the button to put it back.`;
     }
     if (!isLink && !other) return "The button has no link.";
     // Either one can be the outdated one, so this does not say which to change.
