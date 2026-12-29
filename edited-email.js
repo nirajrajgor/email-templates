@@ -168,7 +168,9 @@ export const createEditedEmail = ({
     // Edits that were saved before the name could be changed have none.
     Object.assign(name, state.name ?? originalState.name);
     applyTheme();
-    upgradeEdits(fileDoc, state.edits, (text) => markName(text, name.from)).forEach(
+    // One edit to an element that is not in the file must not take the others with it.
+    const known = state.edits.filter(([key]) => fileDoc.nodes[parseKey(key).id]);
+    upgradeEdits(fileDoc, known, (text) => markName(text, name.from)).forEach(
       ([key, value]) => markedEdits.set(key, value),
     );
     settleName();
