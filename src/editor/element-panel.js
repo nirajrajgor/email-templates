@@ -13,10 +13,12 @@ import { countHardToRead, createReadNote } from "./read-note.js";
 import { listMarks, toText } from "../email/rich-text.js";
 import { createTextBox } from "./text-box.js";
 
-const HINT = "Click anything in the email to edit it here.";
 // With a mouse, a click on a text is enough to type. A tap is not, see startTyping.
-const TYPE_HINT = "Click any text in the email and type. Click anything else to edit it here.";
-const canType = window.matchMedia("(pointer: fine)");
+const hasMouse = window.matchMedia("(pointer: fine)");
+const describeStart = () =>
+  hasMouse.matches
+    ? "Click any text in the email and type. Click anything else to edit it here."
+    : "Tap anything in the email to edit it here.";
 
 // An embedded image is thousands of characters that nobody can edit.
 const showLink = (link) => (link.startsWith("data:") ? "" : link);
@@ -95,8 +97,10 @@ export const initElementPanel = ({
   // The key of the logo in the email settings, while those show. It is also the key of the
   // field that a click on that logo opens, and there is only one of the two at a time.
   let logoKey = null;
-  // The link that "Show next" goes on from, when that is not the selected element.
+  // The link that "Next link" goes on from, when that is not the selected element.
   let shownLink = null;
+  // Whether "Show text" or "Show logo" opened the selected element.
+  let isShownRead = false;
   // What checkReadability found.
   let readability = { found: [], unchecked: [] };
   // The color that was just fixed, and what to say about it, until something else is
@@ -132,11 +136,38 @@ export const initElementPanel = ({
       : `The button's link is ${other}. Both should match.`;
   };
 
-  const syncLinkCheck = (count) => {
+  // The button of a line about what is left to do. key is what the button would open.
+  const syncNext = (button, { noun, isAtOne, key }) => {
+    button.closest(".check").classList.toggle("is-done", key === undefined);
+    // It keeps its space, so nothing moves when the only one left is the one that is open.
+    button.style.visibility = key === undefined || isShown(key) ? "hidden" : "";
+    const text = `${isAtOne ? "Next" : "Show"} ${noun}`;
+    if (button.textContent !== text) button.textContent = text;
+  };
+
+  // A text can have more links, and only one of them was opened.
+  const findOpenLink = () => {
+    if (shownLink) return shownLink;
+    const links = (selected?.fields ?? []).filter(({ key }) =>
+      isLinkProperty(parseKey(key).property),
+    );
+    return links.length === 1 && links[0].mark === undefined ? links[0].key : null;
+  };
+  const isShown = (key) =>
+    isLinkProperty(parseKey(key).property)
+      ? key === findOpenLink()
+      : Boolean(selected?.fields.some((field) => field.key === key));
+
+  const syncLinkCheck = (unfinished) => {
+    const count = unfinished.length;
     // The line stays when the last link is done, or the field and the buttons below
     // would jump away from under the pointer. The next click in the email hides it.
     if (count) linkCheck.hidden = false;
-    nextLinkButton.hidden = !count;
+    syncNext(nextLinkButton, {
+      noun: "link",
+      isAtOne: findOpenLink() !== null,
+      key: unfinished[0],
+    });
     const need = count === 1 ? "link needs" : "links need";
     const text = count ? `${count} ${need} an address` : "All links have an address";
     if (linkCount.textContent !== text) linkCount.textContent = text;
@@ -147,7 +178,11 @@ export const initElementPanel = ({
     if (found.length) readCheck.hidden = false;
     // Nothing is left to say about an email that is back to how it was.
     else if (!email.countChanges()) readCheck.hidden = true;
-    nextReadButton.hidden = !found.length;
+    syncNext(nextReadButton, {
+      noun: found[0]?.kind ?? "text",
+      isAtOne: isShownRead || [...found, fixed].some((item) => item && isShown(item.key)),
+      key: found[0]?.key,
+    });
     const isUnsure = !found.length && unchecked.length > 0;
     readCheck.classList.toggle("is-unsure", isUnsure);
     let text = "Your changes are easy to read";
@@ -237,9 +272,9 @@ export const initElementPanel = ({
   const syncFields = ({ isUndo = false } = {}) => {
     holdLogoNotes(!isUndo && brandColors.contains(document.activeElement));
     const mismatches = email.findLinkMismatches();
-    const unfinished = email.findUnfinishedLinks(target);
+    const unfinished = email.findUnfinishedLinks(shownLink ?? target);
     readability = email.checkReadability(getLogoPicture, target);
-    syncLinkCheck(unfinished.length);
+    syncLinkCheck(unfinished);
     syncReadCheck();
     // What a bar goes by depends on the text that was just typed.
     const described = target === null ? null : email.describe(target);
@@ -297,7 +332,7 @@ export const initElementPanel = ({
     const button = document.createElement("button");
     button.type = "button";
     button.className = "text-button";
-    button.textContent = "Show next";
+    button.textContent = "Next link";
     button.addEventListener("click", () => openNextLink(key));
     root.append(text, button);
     return { root, text, button };
@@ -370,28 +405,52 @@ export const initElementPanel = ({
 
   const actionButton = (action) =>
     sectionButtons.querySelector(`[data-section-action="${action}"]`);
+  const removeButton = actionButton("remove");
+
+  // Someone who is about to remove a section sees all of it in red first. A finger does
+  // not hover, and nothing would take the red away again.
+  let isPointed = false;
+  const syncRemoval = () => {
+    const isAimed = isPointed || removeButton.matches(":focus-visible");
+    const canRemove = section && email.canChangeSection("remove", section);
+    view.markRemoval(isAimed && canRemove ? section.ref : null);
+  };
+  removeButton.addEventListener("pointerenter", ({ pointerType }) => {
+    isPointed = pointerType !== "touch";
+    syncRemoval();
+  });
+  removeButton.addEventListener("pointerleave", () => {
+    isPointed = false;
+    syncRemoval();
+  });
+  removeButton.addEventListener("focus", syncRemoval);
+  removeButton.addEventListener("blur", syncRemoval);
 
   // Why a button is missing or does nothing, where people would wonder.
   const explainSection = () => {
+    const press = hasMouse.matches ? "click" : "tap";
     if (isListBlock(section)) {
-      return "This is the whole section. To change one row of its list, click that row.";
+      return `This is the whole section. To change one row of its list, ${press} that row.`;
     }
     return (
       isRow(section) &&
       !email.canChangeSection("remove", section) &&
-      "The last row can't be removed. To remove the whole section, click its heading or total."
+      `The last row can't be removed. To remove the whole section, ${press} its heading or total.`
     );
   };
 
   const syncSection = () => {
     sectionControls.hidden = !section;
+    // A button that hides under the pointer gets no event for that.
+    if (!section) isPointed = false;
     // A removed section leaves nothing selected, so that is said above the whole email.
-    hint.textContent = `${section ? "" : sectionMessage} ${canType.matches ? TYPE_HINT : HINT}`.trim();
+    hint.textContent = `${section ? "" : sectionMessage} ${describeStart()}`.trim();
     if (!section) return;
 
     const name = nameSection(section);
     sectionLabel.textContent = name;
     sectionButtons.setAttribute("aria-label", name);
+    removeButton.textContent = `Remove ${name.toLowerCase()}`;
     actionButton("duplicate").hidden = isListBlock(section);
     // A disabled button would drop the keyboard focus after the last move.
     Object.keys(SECTION_ACTIONS).forEach((action) =>
@@ -479,7 +538,7 @@ export const initElementPanel = ({
       },
     });
     const wrapper = document.createElement("div");
-    wrapper.className = "field";
+    wrapper.className = field.kind === "color" ? "field is-color" : "field";
     wrapper.append(head);
 
     const onInput = (value, change) =>
@@ -645,6 +704,7 @@ export const initElementPanel = ({
     if (!selected && !section) target = null;
     sectionMessage = message;
     shownLink = null;
+    isShownRead = false;
     fixed = null;
     controls.forEach((_, key) => {
       if (key !== inboxPreviewKey && key !== logoKey) controls.delete(key);
@@ -656,6 +716,7 @@ export const initElementPanel = ({
     view.outline({ section: section?.ref ?? null, selected: selected?.id ?? null });
     syncFields();
     syncSection();
+    syncRemoval();
   };
 
   // Shows the current values after an undo, a brand color or a company name
@@ -746,6 +807,7 @@ export const initElementPanel = ({
 
   const focusLink = (key) => {
     shownLink = key;
+    syncFields();
     focusField(key);
   };
 
@@ -761,6 +823,8 @@ export const initElementPanel = ({
     const [{ ref, kind, key }] = readability.found;
     openElement(ref, { isKeyboard: false });
     view.scrollTo(selected?.id);
+    isShownRead = true;
+    syncFields();
     if (kind === "logo") return focusField(key);
     const { root, readNote } = controls.get(key);
     readNote.focus();

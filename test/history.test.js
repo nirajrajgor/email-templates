@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createHistory } from "../src/email/history.js";
+import { createHistory, describeStep } from "../src/email/history.js";
 
 const setUp = () => {
   const page = { value: "original", time: 0 };
@@ -70,4 +70,17 @@ test("typing something and deleting it again is no step", () => {
   change("one", { key: "text", wait: 100 });
   assert.equal(history.last().name, "one");
   assert.equal(undo(), "original");
+});
+
+test("a step is described as what happened", () => {
+  const names = {
+    "text color change": "Text color changed",
+    "company name reset": "Company name reset",
+    "move section": "Section moved",
+    "duplicate row": "Row duplicated",
+    "remove section": "Section removed",
+    "reset all": "All edits reset",
+    "your brand": "Your brand added",
+  };
+  Object.entries(names).forEach(([name, text]) => assert.equal(describeStep({ name }), text));
 });

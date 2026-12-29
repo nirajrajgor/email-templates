@@ -176,7 +176,6 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
     buttons.forEach(({ kind, button }) => {
       const range = findRange(kind);
       button.setAttribute("aria-pressed", String(Boolean(range?.isOn)));
-      button.setAttribute("aria-disabled", String(!range));
       if (range) hint.textContent = "";
     });
 
@@ -192,7 +191,7 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
     syncSelection();
     const range = findRange(kind);
     if (!range) {
-      hint.textContent = "Select some words first.";
+      hint.textContent = "Select some words first";
       return;
     }
     const { start, end, isKind, isOn } = range;

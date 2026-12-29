@@ -25,6 +25,8 @@ const HIGHLIGHT_CSS = `
   [data-edit-hover] { outline: 1px solid #2563eb !important; outline-offset: 2px; }
   [data-edit-selected] { outline: 2px solid #2563eb !important; outline-offset: 2px; scroll-margin: 16px; }
   [data-edit-id]:focus-visible { outline: ${RING_LINE}px solid #2563eb !important; outline-offset: ${RING_GAP}px !important; box-shadow: 0 0 0 ${RING_GAP}px #fff !important; scroll-margin: 16px; }
+  /* Over the section, so that it also shows where the section has a color of its own. */
+  #edit-removal { background: rgba(217, 45, 32, 0.16); box-shadow: inset 0 0 0 2px #d92d20; pointer-events: none; position: absolute; z-index: 2147483647; }
   [data-edit-inset]:focus-visible { outline-offset: -${RING_LINE}px !important; box-shadow: inset 0 0 0 ${RING_WIDTH}px #fff !important; }
 `;
 
@@ -61,6 +63,8 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
   let doc = null;
   // The refs with an outline.
   let outlined = { section: null, selected: null };
+  // The section that would be removed, while someone is about to.
+  let removalRef = null;
   // The element that has the keyboard focus in the email, or had it last.
   let focusedRef = null;
   // Whether that element shows its focus ring, which it has to keep in a redraw.
@@ -84,6 +88,25 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
     mark("data-edit-selected", selected);
     // An element that was pointed at can still have its outline.
     if (selected === null && section === null) mark("data-edit-hover", null);
+  };
+
+  const markRemoval = (ref) => {
+    removalRef = ref;
+    doc?.getElementById("edit-removal")?.remove();
+    const element = ref !== null && find(ref);
+    if (!element) return;
+    const { left, top, width, height } = element.getBoundingClientRect();
+    const { scrollX, scrollY } = doc.defaultView;
+    const cover = doc.createElement("div");
+    cover.id = "edit-removal";
+    Object.assign(cover.style, {
+      left: `${left + scrollX}px`,
+      top: `${top + scrollY}px`,
+      width: `${width}px`,
+      height: `${height}px`,
+    });
+    // Outside the body, whose own position would move it.
+    doc.documentElement.append(cover);
   };
 
   const scrollTo = (ref, block = "nearest") => find(ref)?.scrollIntoView({ block });
@@ -111,6 +134,7 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
   // Marks a new email the way the last one was marked.
   const showRedrawn = () => {
     outline(outlined);
+    markRemoval(removalRef);
     addTabStops();
     // Replacing the email drops the focus of the element that had it.
     if (focusedRef !== null && document.activeElement === frame) {
@@ -196,6 +220,8 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
 
     // Outlines the selected element and the section around it, each a ref or null.
     outline,
+    // Shows in red what the Remove button would take, or nothing for null.
+    markRemoval,
     scrollTo,
     // Shows an element without selecting it.
     point: (ref) => {

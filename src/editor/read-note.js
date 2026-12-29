@@ -9,12 +9,18 @@ const TONES = {
   dark: "Dark text works better.",
 };
 
+const NOUNS = {
+  text: ["piece of text", "pieces of text"],
+  logo: ["logo", "logos"],
+  other: ["thing", "things"],
+};
+
 export const countHardToRead = (found) => {
   const kinds = new Set(found.map(({ kind }) => kind));
-  const noun = kinds.size === 1 ? [...kinds][0] : "thing";
+  const [one, more] = NOUNS[kinds.size === 1 ? [...kinds][0] : "other"];
   return found.length === 1
-    ? `1 ${noun} is hard to read`
-    : `${found.length} ${noun}s are hard to read`;
+    ? `1 ${one} is hard to read`
+    : `${found.length} ${more} are hard to read`;
 };
 
 const describeLogo = ({ isDark, isOnDark }) => {
@@ -65,7 +71,7 @@ export const createReadNote = ({ key, onFix, onNext }) => {
     const note = createElement("p", "", text);
     note.tabIndex = -1;
     root.append(note);
-    if (found.length) root.append(createButton("text-button", "Show next", onNext));
+    if (found.length) root.append(createButton("text-button", `Next ${found[0].kind}`, onNext));
   };
 
   return {

@@ -606,7 +606,7 @@ const describeNode = (doc, node, edits) => {
   if (node.tag === "img") label = "Image";
   else if (link) label = background || link.outlook ? "Button" : "Link";
   else if (/^h[1-6]$/.test(node.tag)) label = "Heading";
-  else if (hasText) label = "Text";
+  else if (hasText) label = "Paragraph";
   return { id: node.id, label, fields };
 };
 

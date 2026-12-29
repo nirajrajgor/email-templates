@@ -325,7 +325,7 @@
               Duplicate
             </button>
             <button class="action-button secondary" type="button" data-section-action="remove">
-              Remove
+              Remove section
             </button>
           </div>
           <p class="field-note" id="section-note" role="status"></p>
@@ -342,16 +342,18 @@
         <div class="checks" id="checks">
           <div class="check" id="read-check" hidden>
             <span id="read-count" role="status"></span>
-            <button class="text-button" type="button" id="next-read">Show next</button>
+            <button class="text-button" type="button" id="next-read">Show text</button>
           </div>
           <div class="check" id="link-check" hidden>
             <span id="link-count" role="status"></span>
-            <button class="text-button" type="button" id="next-link">Show next</button>
+            <button class="text-button" type="button" id="next-link">Show link</button>
           </div>
         </div>
         <div class="change-summary" id="change-summary" hidden>
           <span class="sr-only" id="change-status" aria-live="polite"></span>
-          <span class="last-change" id="last-change" aria-hidden="true"></span>
+          <span class="last-change" id="last-change" aria-hidden="true">
+            <span></span><span></span>
+          </span>
           <button class="text-button" type="button" id="undo">Undo</button>
           <button class="text-button" type="button" id="reset-all">
             Reset all
