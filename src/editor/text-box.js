@@ -95,8 +95,8 @@ const trimSelection = (text, { start, end }) => {
 };
 
 // onInput gets the new runs, with a number that stays the same while someone types in
-// one place, or with the name of a button. onLink gets
-// the mark of a new link.
+// one place, or with the name of a button. onLink gets the mark of a link that is new, or
+// that someone wants to edit.
 export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
   const { kindOf, known } = field;
   const isLink = (mark) => kindOf(mark) === "link";
@@ -175,7 +175,11 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
   const syncButtons = () =>
     buttons.forEach(({ kind, button }) => {
       const range = findRange(kind);
-      button.setAttribute("aria-pressed", String(Boolean(range?.isOn)));
+      const isOn = Boolean(range?.isOn);
+      // Bold goes on and off. A link has an address that would be lost, so its button
+      // leads there, and another one takes the link off.
+      if (kind === "link") button.lastChild.textContent = isOn ? "Edit link" : "Link";
+      else button.setAttribute("aria-pressed", String(isOn));
       if (range) hint.textContent = "";
     });
 
@@ -195,6 +199,18 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
       return;
     }
     const { start, end, isKind, isOn } = range;
+    if (kind === "link") {
+      const links = listMarks(sliceRuns(runs, start, end)).filter(isKind);
+      // One link for all of the words would lose the addresses of the others.
+      if (links.length > 1) {
+        hint.textContent = "Select only one link";
+        return;
+      }
+      if (isOn) {
+        onLink(links[0]);
+        return;
+      }
+    }
     let added = null;
     if (isOn) {
       runs = removeMarks(runs, start, end, isKind);
@@ -315,6 +331,14 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
   return {
     root,
     input: box,
+    // Takes the whole link off, and leaves its words.
+    removeLink: (mark) => {
+      runs = removeMarks(runs, 0, toText(runs).length, (other) => other === mark);
+      typing = null;
+      draw();
+      onInput(runs, { name: "remove link" });
+      syncButtons();
+    },
     // Puts the caret in a place of the text, or selects the words from start to end.
     select: (place) => {
       box.focus({ preventScroll: true });

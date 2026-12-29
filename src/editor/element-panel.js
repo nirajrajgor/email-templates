@@ -542,7 +542,7 @@ export const initElementPanel = ({
   // done is what was done to the field, such as "bold" for some of its words.
   const reportEdit = ({ label, name: noun = label, key: fieldKey }, { name = "change", key, done } = {}) =>
     onChange({
-      name: `${(done ?? noun).toLowerCase()} ${name}`,
+      name: done === "remove link" ? done : `${(done ?? noun).toLowerCase()} ${name}`,
       key,
       // The inbox preview can be edited whatever is selected.
       target: fieldKey === inboxPreviewKey ? undefined : target,
@@ -571,6 +571,23 @@ export const initElementPanel = ({
     if (wasHidden) revealWarning(warning);
     if (wasReadable) revealWarning(readNote.root);
     if (wasKept) revealWarning(lostNote.root);
+  };
+
+  // The words of a link stay in the text above it, without the link.
+  const createRemoveLink = ({ mark }, labelId) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "text-button";
+    button.textContent = "Remove link";
+    button.setAttribute("aria-describedby", labelId);
+    button.addEventListener("click", ({ detail }) => {
+      const { box } = controls.get(selected.fields.find(({ kind }) => kind === "rich").key);
+      shownLink = null;
+      box.removeLink(mark);
+      // The button is gone, so a keyboard user would lose their place.
+      if (detail === 0) box.input.focus();
+    });
+    return button;
   };
 
   const renderField = (field) => {
@@ -622,6 +639,10 @@ export const initElementPanel = ({
     }
     input.id = inputId;
     if (!isRich) text.htmlFor = inputId;
+    if (field.mark !== undefined) {
+      text.id = `${inputId}-label`;
+      head.append(createRemoveLink(field, text.id));
+    }
 
     let warning = null;
     if (field.kind === "url" || field.kind === "text" || isRich) {
