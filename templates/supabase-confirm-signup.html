@@ -24,6 +24,21 @@
           width: 100% !important;
         }
       }
+
+      @media screen and (max-width: 479px) {
+        .email-gutter {
+          padding: 0 !important;
+        }
+        .email-card {
+          border-left: 0 !important;
+          border-right: 0 !important;
+          border-radius: 0 !important;
+        }
+        .content-cell {
+          padding-left: 20px !important;
+          padding-right: 20px !important;
+        }
+      }
     </style>
     <!--[if mso]>
       <style type="text/css">
@@ -85,6 +100,7 @@
     >
       <tr>
         <td
+          class="email-gutter"
           width="100%"
           align="center"
           style="width: 100%; padding: 40px 16px"
@@ -101,7 +117,7 @@
             border="0"
             width="100%"
             align="center"
-            class="email-shell"
+            class="email-shell email-card"
             style="
               width: 100%;
               max-width: 600px;
@@ -112,7 +128,7 @@
             bgcolor="#ffffff"
           >
             <tr>
-              <td style="padding: 24px 24px 0">
+              <td class="content-cell" style="padding: 24px 24px 0">
                 <h1
                   style="
                     margin: 0;
@@ -143,7 +159,7 @@
             </tr>
 
             <tr>
-              <td style="padding: 30px 24px 0">
+              <td class="content-cell" style="padding: 30px 24px 0">
                 <table
                   role="presentation"
                   cellpadding="0"
@@ -200,7 +216,7 @@
             </tr>
 
             <tr>
-              <td style="padding: 28px 24px 0">
+              <td class="content-cell" style="padding: 28px 24px 0">
                 <p
                   style="
                     margin: 0;
@@ -232,7 +248,7 @@
             </tr>
 
             <tr>
-              <td style="padding: 28px 24px 24px">
+              <td class="content-cell" style="padding: 28px 24px 24px">
                 <table
                   role="presentation"
                   cellpadding="0"

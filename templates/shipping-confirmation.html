@@ -42,6 +42,21 @@
         border-collapse: collapse;
       }
       @media screen and (max-width: 479px) {
+        .email-gutter {
+          padding: 0 !important;
+        }
+        .email-card,
+        .email-footer {
+          border-radius: 0 !important;
+        }
+        .content-cell {
+          padding-left: 20px !important;
+          padding-right: 20px !important;
+        }
+        .delivery-cell {
+          padding-left: 12px !important;
+          padding-right: 12px !important;
+        }
         .order-header-column {
           display: block !important;
           width: 100% !important;
@@ -64,6 +79,11 @@
           padding-right: 12px !important;
         }
       }
+      @media screen and (min-width: 480px) {
+        .email-gutter {
+          padding: 32px 16px !important;
+        }
+      }
     </style>
     <!--[if mso]>
       <noscript>
@@ -76,7 +96,7 @@
     <![endif]-->
     <meta name="robots" content="noindex, follow" />
   </head>
-  <body style="margin: 0; padding: 32px 16px; background-color: #eff6ff">
+  <body style="margin: 0; padding: 0; background-color: #eff6ff">
     <!-- Preheader (hidden) -->
     <div
       style="
@@ -95,6 +115,9 @@
       date.
     </div>
 
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #eff6ff">
+      <tr>
+        <td class="email-gutter" align="center" style="padding: 32px 0">
     <!-- Main Container -->
     <!--[if mso]>
     <table role="presentation" align="center" cellpadding="0" cellspacing="0" width="600" style="width: 600px;">
@@ -102,6 +125,7 @@
         <td style="padding: 0;">
     <![endif]-->
     <table
+      class="email-card"
       role="presentation"
       align="center"
       cellpadding="0"
@@ -123,7 +147,7 @@
     >
       <!-- Header -->
       <tr>
-        <td style="padding: 24px 32px">
+        <td class="content-cell" style="padding: 24px 32px">
           <table
             role="presentation"
             width="100%"
@@ -196,7 +220,7 @@
 
       <!-- Main Content -->
       <tr>
-        <td style="padding: 48px 32px">
+        <td class="content-cell" style="padding: 48px 32px">
           <table
             role="presentation"
             width="100%"
@@ -315,7 +339,7 @@
                   "
                 >
                   <tr>
-                    <td style="padding: 24px 24px 8px; text-align: center">
+                    <td class="delivery-cell" style="padding: 24px 24px 8px; text-align: center">
                       <p
                         style="
                           font-size: 13px;
@@ -334,7 +358,7 @@
                           color: #1a1a1a;
                         "
                       >
-                        Wed, June 25 – Fri, June 27
+                        Wed, June 25 – Fri,&nbsp;June&nbsp;27
                       </p>
                     </td>
                   </tr>
@@ -555,7 +579,7 @@
 
       <!-- Contact Options -->
       <tr>
-        <td style="padding: 48px 32px; background-color: #f8f8f8">
+        <td class="content-cell" style="padding: 48px 32px; background-color: #f8f8f8">
           <table
             role="presentation"
             width="100%"
@@ -599,7 +623,7 @@
 
       <!-- Free Shipping Section -->
       <tr>
-        <td style="padding: 48px 32px; text-align: center">
+        <td class="content-cell" style="padding: 48px 32px; text-align: center">
           <h2
             style="
               font-size: 24px;
@@ -640,7 +664,7 @@
 
       <!-- Footer -->
       <tr>
-        <td
+        <td class="content-cell email-footer"
           style="
             padding: 48px 32px;
             text-align: center;
@@ -725,5 +749,8 @@
       </tr>
     </table>
     <![endif]-->
+        </td>
+      </tr>
+    </table>
   </body>
 </html>

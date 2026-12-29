@@ -36,6 +36,21 @@
           white-space: nowrap !important;
         }
       }
+
+      @media screen and (max-width: 479px) {
+        .email-gutter {
+          padding: 0 !important;
+        }
+        .email-card {
+          border-left: 0 !important;
+          border-right: 0 !important;
+          border-radius: 0 !important;
+        }
+        .content-cell {
+          padding-left: 20px !important;
+          padding-right: 20px !important;
+        }
+      }
     </style>
     <!--[if mso]>
       <style type="text/css">
@@ -97,6 +112,7 @@
     >
       <tr>
         <td
+          class="email-gutter"
           width="100%"
           align="center"
           style="width: 100%; padding: 40px 16px"
@@ -113,7 +129,7 @@
             border="0"
             width="100%"
             align="center"
-            class="email-shell"
+            class="email-shell email-card"
             style="
               width: 100%;
               max-width: 520px;

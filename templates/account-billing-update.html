@@ -13,6 +13,22 @@
         }
       </style>
     <![endif]-->
+    <style type="text/css">
+      @media screen and (max-width: 479px) {
+        .email-gutter {
+          padding: 0 !important;
+        }
+        .email-card {
+          border-left: 0 !important;
+          border-right: 0 !important;
+          border-radius: 0 !important;
+        }
+        .content-cell {
+          padding-left: 20px !important;
+          padding-right: 20px !important;
+        }
+      }
+    </style>
     <meta name="robots" content="noindex, follow" />
   </head>
   <body style="margin: 0; padding: 0; background-color: #eef2f7">
@@ -38,9 +54,10 @@
       style="background-color: #eef2f7"
     >
       <tr>
-        <td align="center" style="padding: 12px 8px">
+        <td class="email-gutter" align="center" style="padding: 12px 8px">
           <!-- Container -->
           <table
+            class="email-card"
             role="presentation"
             cellpadding="0"
             cellspacing="0"
@@ -58,6 +75,7 @@
             <!-- Header -->
             <tr>
               <td
+                class="content-cell"
                 style="
                   padding: 28px 24px 24px 24px;
                   text-align: center;
@@ -97,7 +115,7 @@
 
             <!-- Main Content -->
             <tr>
-              <td style="padding: 24px 24px 0 24px">
+              <td class="content-cell" style="padding: 24px 24px 0 24px">
                 <p
                   style="
                     margin: 0 0 12px 0;
@@ -136,7 +154,7 @@
 
             <!-- Highlights -->
             <tr>
-              <td style="padding: 0 24px 16px 24px">
+              <td class="content-cell" style="padding: 0 24px 16px 24px">
                 <table
                   role="presentation"
                   cellpadding="0"
@@ -255,7 +273,7 @@
 
             <!-- Details Block -->
             <tr>
-              <td style="padding: 0 24px 16px 24px">
+              <td class="content-cell" style="padding: 0 24px 16px 24px">
                 <table
                   role="presentation"
                   cellpadding="0"
@@ -433,7 +451,7 @@
 
             <!-- Charges -->
             <tr>
-              <td style="padding: 0 24px 16px 24px">
+              <td class="content-cell" style="padding: 0 24px 16px 24px">
                 <table
                   role="presentation"
                   cellpadding="0"
@@ -588,7 +606,7 @@
 
             <!-- Next Steps -->
             <tr>
-              <td style="padding: 0 24px 24px 24px">
+              <td class="content-cell" style="padding: 0 24px 24px 24px">
                 <table
                   role="presentation"
                   cellpadding="0"
@@ -650,7 +668,7 @@
 
             <!-- CTA -->
             <tr>
-              <td style="padding: 0 24px 0 24px; text-align: center">
+              <td class="content-cell" style="padding: 0 24px 0 24px; text-align: center">
                 <!--[if mso]>
                   <v:roundrect
                     xmlns:v="urn:schemas-microsoft-com:vml"
@@ -728,7 +746,7 @@
 
             <!-- Divider -->
             <tr>
-              <td style="padding: 24px 24px 0 24px">
+              <td class="content-cell" style="padding: 24px 24px 0 24px">
                 <table
                   role="presentation"
                   cellpadding="0"
@@ -753,7 +771,7 @@
 
             <!-- Footer -->
             <tr>
-              <td style="padding: 24px 24px 32px 24px; text-align: center">
+              <td class="content-cell" style="padding: 24px 24px 32px 24px; text-align: center">
                 <p
                   style="
                     margin: 0 0 8px 0;

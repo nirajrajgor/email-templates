@@ -17,6 +17,21 @@
         text-decoration: none;
         font-weight: inherit;
       }
+
+      @media screen and (max-width: 479px) {
+        .email-gutter {
+          padding: 0 !important;
+        }
+        .email-card {
+          border-left: 0 !important;
+          border-right: 0 !important;
+          border-radius: 0 !important;
+        }
+        .content-cell {
+          padding-left: 20px !important;
+          padding-right: 20px !important;
+        }
+      }
     </style>
     <!--[if mso]>
       <style type="text/css">
@@ -64,9 +79,10 @@
       bgcolor="#0f172a"
     >
       <tr>
-        <td align="center" style="padding: 40px 16px">
+        <td class="email-gutter" align="center" style="padding: 40px 16px">
           <!-- Ticket/Card container -->
           <table
+            class="email-card"
             role="presentation"
             cellpadding="0"
             cellspacing="0"
@@ -136,7 +152,7 @@
 
             <!-- Single column content -->
             <tr>
-              <td style="padding: 28px 28px 28px 28px">
+              <td class="content-cell" style="padding: 28px 28px 28px 28px">
                 <table
                   role="presentation"
                   width="100%"
@@ -522,6 +538,7 @@
             <!-- Detachable stub footer -->
             <tr>
               <td
+                class="content-cell"
                 align="left"
                 style="
                   padding: 16px 28px;

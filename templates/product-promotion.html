@@ -56,6 +56,17 @@
       .footer-policy-link { padding: 8px 10px !important; }
       .footer-separator { display: none !important; }
     }
+
+      @media screen and (max-width: 479px) {
+        .email-gutter {
+          padding: 0 !important;
+        }
+        .sec-pad,
+        .stack-pad {
+          padding-left: 20px !important;
+          padding-right: 20px !important;
+        }
+      }
   </style>
   <meta name="robots" content="noindex, follow" />
 </head>
@@ -69,7 +80,7 @@
 
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-bg" style="background-color:#e8e6dc;">
       <tr>
-        <td align="center" style="padding:24px 12px;">
+        <td class="email-gutter" align="center" style="padding:24px 12px;">
 
           <!-- Main container -->
           <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="container card-bg" style="width:100%; max-width:600px; background-color:#faf8f0; box-sizing:border-box;">
