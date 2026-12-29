@@ -58,6 +58,17 @@
         .stat-value {
           font-size: 18px !important;
         }
+        .footer-end {
+          padding-bottom: 32px !important;
+        }
+        .email-gutter {
+          padding: 0 !important;
+        }
+        .email-card {
+          border-left: 0 !important;
+          border-right: 0 !important;
+          border-radius: 0 !important;
+        }
       }
     </style>
     <!--[if mso]>
@@ -70,7 +81,7 @@
       </noscript>
     <![endif]-->
   </head>
-  <body style="margin: 0; padding: 32px 16px; background-color: #f6f5f1">
+  <body style="margin: 0; padding: 0; background-color: #f6f5f1">
     <!-- Preheader (hidden) -->
     <div
       style="
@@ -89,12 +100,17 @@
       &zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;
     </div>
 
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f6f5f1">
+      <tr>
+        <td class="email-gutter" align="center" style="padding: 32px 16px">
+
     <!--[if mso]>
     <table role="presentation" align="center" cellpadding="0" cellspacing="0" width="600" style="width: 600px;">
       <tr>
         <td style="padding: 0;">
     <![endif]-->
     <table
+      class="email-card"
       role="presentation"
       align="center"
       cellpadding="0"
@@ -500,7 +516,7 @@
       </tr>
       <tr>
         <td
-          class="content-cell"
+          class="content-cell footer-end"
           align="center"
           style="
             padding: 14px 32px 0;
@@ -519,5 +535,8 @@
       </tr>
     </table>
     <![endif]-->
+        </td>
+      </tr>
+    </table>
   </body>
 </html>

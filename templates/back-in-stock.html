@@ -36,6 +36,21 @@
       table {
         border-collapse: collapse;
       }
+
+      @media screen and (max-width: 479px) {
+        .email-gutter {
+          padding: 0 !important;
+        }
+        .email-card {
+          border-left: 0 !important;
+          border-right: 0 !important;
+          border-radius: 0 !important;
+        }
+        .content-cell {
+          padding-left: 20px !important;
+          padding-right: 20px !important;
+        }
+      }
     </style>
     <!--[if mso]>
       <noscript>
@@ -47,7 +62,7 @@
       </noscript>
     <![endif]-->
   </head>
-  <body style="margin: 0; padding: 32px 16px; background-color: #f0fdf4">
+  <body style="margin: 0; padding: 0; background-color: #f0fdf4">
     <!-- Preheader (hidden) -->
     <div
       style="
@@ -66,12 +81,17 @@
       &zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;
     </div>
 
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f0fdf4">
+      <tr>
+        <td class="email-gutter" align="center" style="padding: 32px 16px">
+
     <!--[if mso]>
     <table role="presentation" align="center" cellpadding="0" cellspacing="0" width="600" style="width: 600px;">
       <tr>
         <td style="padding: 0;">
     <![endif]-->
     <table
+      class="email-card"
       role="presentation"
       align="center"
       cellpadding="0"
@@ -93,7 +113,7 @@
     >
       <!-- Header -->
       <tr>
-        <td style="padding: 24px 32px">
+        <td class="content-cell" style="padding: 24px 32px">
           <table
             role="presentation"
             width="100%"
@@ -150,7 +170,7 @@
 
       <!-- Intro -->
       <tr>
-        <td style="padding: 8px 32px 0">
+        <td class="content-cell" style="padding: 8px 32px 0">
           <h1
             style="
               font-size: 32px;
@@ -166,7 +186,7 @@
 
       <!-- Product image -->
       <tr>
-        <td style="padding: 28px 32px 0">
+        <td class="content-cell" style="padding: 28px 32px 0">
           <table
             role="presentation"
             width="100%"
@@ -203,7 +223,7 @@
 
       <!-- Product details + CTA -->
       <tr>
-        <td style="padding: 24px 32px 0">
+        <td class="content-cell" style="padding: 24px 32px 0">
           <table
             role="presentation"
             width="100%"
@@ -307,7 +327,7 @@
 
       <!-- Cross-sell -->
       <tr>
-        <td style="padding: 40px 32px 0">
+        <td class="content-cell" style="padding: 40px 32px 0">
           <p
             style="
               font-size: 12px;
@@ -442,7 +462,7 @@
 
       <!-- Help -->
       <tr>
-        <td style="padding: 32px 32px 0; text-align: center">
+        <td class="content-cell" style="padding: 32px 32px 0; text-align: center">
           <p style="font-size: 14px; color: #4a4a4a; line-height: 1.5">
             Questions about sizing or shipping?<br />
             Write us at
@@ -458,6 +478,7 @@
       <!-- Footer -->
       <tr>
         <td
+          class="content-cell"
           style="
             padding: 40px 32px 32px;
             text-align: center;
@@ -479,5 +500,8 @@
       </tr>
     </table>
     <![endif]-->
+        </td>
+      </tr>
+    </table>
   </body>
 </html>

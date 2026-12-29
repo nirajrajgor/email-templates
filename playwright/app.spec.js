@@ -1111,15 +1111,16 @@ test("Tab follows the order of the page, also through a duplicate", async ({ pag
   await openEditor(page, "order-cancelled");
   const email = page.frameLocator("#template-frame");
   await email.getByRole("heading", { name: "Order cancelled" }).click();
+  const id = await email.locator("[data-edit-selected]").getAttribute("data-edit-id");
   await page.getByRole("button", { name: "Duplicate" }).click();
   await page.getByRole("button", { name: "Move down" }).click();
   const headings = email.getByRole("heading", { name: "Order cancelled" });
   await expect(headings).toHaveCount(2);
-  await expect(email.locator("[data-edit-selected]")).toHaveAttribute("data-edit-id", "18~1");
+  await expect(email.locator("[data-edit-selected]")).toHaveAttribute("data-edit-id", `${id}~1`);
   await expect
     .poll(async () => {
       const stops = await readTabStops(email);
-      return stops.indexOf("18~1") - stops.indexOf("18");
+      return stops.indexOf(`${id}~1`) - stops.indexOf(id);
     })
     .toBeGreaterThan(2);
 
@@ -1145,6 +1146,7 @@ test("Escape returns to the email after a duplicate or a removal", async ({ page
   const email = page.frameLocator("#template-frame");
   const heading = email.locator("h1[tabindex]");
   const toggle = page.getByRole("button", { name: "Edit this email" });
+  const id = Number(await heading.getAttribute("data-edit-id"));
 
   await heading.focus();
   await page.keyboard.press("Enter");
@@ -1161,7 +1163,7 @@ test("Escape returns to the email after a duplicate or a removal", async ({ page
   await page.keyboard.press("Escape");
   await expect(toggle).toBeVisible();
   // The first Tab stop below the removed section.
-  await expect(email.locator("[data-edit-id='20'] :focus")).toHaveCount(1);
+  await expect(email.locator(`[data-edit-id="${id + 2}"] :focus`)).toHaveCount(1);
 
   // A duplicate can be removed before it is drawn.
   await heading.focus();

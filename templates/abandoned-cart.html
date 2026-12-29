@@ -13,8 +13,35 @@
         }
       </style>
     <![endif]-->
+    <style type="text/css">
+      @media screen and (max-width: 479px) {
+        .email-page {
+          min-height: 0 !important;
+          background: #ffffff !important;
+        }
+        .email-gutter {
+          padding: 0 !important;
+        }
+        .email-card {
+          border-left: 0 !important;
+          border-right: 0 !important;
+          border-radius: 0 !important;
+        }
+        .content-cell {
+          padding-left: 20px !important;
+          padding-right: 20px !important;
+        }
+        .cart-item {
+          padding-left: 10px !important;
+          padding-right: 10px !important;
+        }
+        .cart-price {
+          padding-left: 10px !important;
+        }
+      }
+    </style>
   </head>
-  <body style="margin: 0; padding: 0; background-color: #0ea5e9">
+  <body class="email-page" style="margin: 0; padding: 0; background-color: #0ea5e9">
     <!-- Preheader (hidden) -->
     <div
       style="
@@ -31,6 +58,7 @@
 
     <!-- Outer Wrapper -->
     <table
+      class="email-page"
       role="presentation"
       cellpadding="0"
       cellspacing="0"
@@ -39,9 +67,10 @@
       style="background-color: #ffffff; min-height: 100vh"
     >
       <tr>
-        <td align="center" style="padding: 40px 16px">
+        <td class="email-gutter" align="center" style="padding: 40px 16px">
           <!-- Container -->
           <table
+            class="email-card"
             role="presentation"
             cellpadding="0"
             cellspacing="0"
@@ -59,6 +88,7 @@
             <!-- Header -->
             <tr>
               <td
+                class="content-cell"
                 bgcolor="#0ea5e9"
                 style="
                   background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
@@ -110,7 +140,7 @@
 
             <!-- Main Copy -->
             <tr>
-              <td style="padding: 28px 36px 12px 36px; text-align: left">
+              <td class="content-cell" style="padding: 28px 36px 12px 36px; text-align: left">
                 <p
                   style="
                     margin: 0 0 12px 0;
@@ -141,7 +171,7 @@
 
             <!-- Cart Items List -->
             <tr>
-              <td style="padding: 12px 24px 0 24px">
+              <td class="content-cell" style="padding: 12px 24px 0 24px">
                 <table
                   role="presentation"
                   cellpadding="0"
@@ -157,7 +187,7 @@
                 >
                   <!-- Item 1 -->
                   <tr>
-                    <td style="padding: 16px">
+                    <td class="cart-item" style="padding: 16px">
                       <table
                         role="presentation"
                         cellpadding="0"
@@ -219,6 +249,7 @@
                             </p>
                           </td>
                           <td
+                            class="cart-price"
                             align="right"
                             valign="top"
                             style="
@@ -250,7 +281,7 @@
                   </tr>
                   <!-- Item 2 -->
                   <tr>
-                    <td style="padding: 16px">
+                    <td class="cart-item" style="padding: 16px">
                       <table
                         role="presentation"
                         cellpadding="0"
@@ -312,6 +343,7 @@
                             </p>
                           </td>
                           <td
+                            class="cart-price"
                             align="right"
                             valign="top"
                             style="
@@ -335,7 +367,7 @@
 
             <!-- Summary -->
             <tr>
-              <td style="padding: 16px 36px 0 36px">
+              <td class="content-cell" style="padding: 16px 36px 0 36px">
                 <table
                   role="presentation"
                   cellpadding="0"
@@ -455,7 +487,7 @@
 
             <!-- Incentive -->
             <tr>
-              <td style="padding: 20px 36px 0 36px">
+              <td class="content-cell" style="padding: 20px 36px 0 36px">
                 <table
                   role="presentation"
                   cellpadding="0"
@@ -505,7 +537,7 @@
 
             <!-- CTA Button -->
             <tr>
-              <td style="padding: 24px 36px 0 36px; text-align: center">
+              <td class="content-cell" style="padding: 24px 36px 0 36px; text-align: center">
                 <table
                   role="presentation"
                   cellpadding="0"
@@ -590,7 +622,7 @@
 
             <!-- Fallback Link -->
             <tr>
-              <td style="padding: 20px 36px 0 36px; text-align: center">
+              <td class="content-cell" style="padding: 20px 36px 0 36px; text-align: center">
                 <p
                   style="
                     margin: 0;
@@ -618,7 +650,7 @@
 
             <!-- Help + Footer -->
             <tr>
-              <td style="padding: 28px 36px 36px 36px">
+              <td class="content-cell" style="padding: 28px 36px 36px 36px">
                 <table
                   role="presentation"
                   cellpadding="0"

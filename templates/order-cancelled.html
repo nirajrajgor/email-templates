@@ -57,6 +57,14 @@
         .item-img-wide {
           width: 76px !important;
         }
+        .email-gutter {
+          padding: 0 !important;
+        }
+        .email-card {
+          border-left: 0 !important;
+          border-right: 0 !important;
+          border-radius: 0 !important;
+        }
       }
     </style>
     <!--[if mso]>
@@ -69,7 +77,7 @@
       </noscript>
     <![endif]-->
   </head>
-  <body style="margin: 0; padding: 32px 16px; background-color: #eef1ee">
+  <body style="margin: 0; padding: 0; background-color: #eef1ee">
     <!-- Preheader (hidden) -->
     <div
       style="
@@ -88,12 +96,17 @@
       &zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;
     </div>
 
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #eef1ee">
+      <tr>
+        <td class="email-gutter" align="center" style="padding: 32px 16px">
+
     <!--[if mso]>
     <table role="presentation" align="center" cellpadding="0" cellspacing="0" width="600" style="width: 600px;">
       <tr>
         <td style="padding: 0;">
     <![endif]-->
     <table
+      class="email-card"
       role="presentation"
       align="center"
       cellpadding="0"
@@ -574,5 +587,8 @@
       </tr>
     </table>
     <![endif]-->
+        </td>
+      </tr>
+    </table>
   </body>
 </html>
