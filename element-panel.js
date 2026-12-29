@@ -712,7 +712,7 @@ export const initElementPanel = ({
     showEmailButton.hidden = isEmail;
     rail.classList.toggle("has-target", !isEmail);
     // Writing the same title again would make a screen reader repeat it.
-    const label = isEmail ? "Email settings" : (selected?.label ?? nameSection(section));
+    const label = isEmail ? "Editor" : (selected?.label ?? nameSection(section));
     if (title.textContent !== label) title.textContent = label;
   };
 

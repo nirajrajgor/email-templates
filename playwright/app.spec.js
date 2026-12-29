@@ -43,7 +43,7 @@ const selectOption = async (page, menuButton, option) => {
 const openHeading = (page) =>
   page.frameLocator("#template-frame").locator("h1").first().click();
 const openWholeEmail = (page) =>
-  page.getByRole("button", { name: "Email settings" }).click();
+  page.getByRole("button", { name: "Editor" }).click();
 
 // The link has an address once the email has loaded.
 const readDownload = (page) =>
@@ -635,7 +635,7 @@ test("the page opens on the whole email, and changes can be undone", async ({
   const original = await readDownload(page);
 
   const settings = page.locator("#email-settings");
-  await expect(page.locator("#panel-title")).toHaveText("Email settings");
+  await expect(page.locator("#panel-title")).toHaveText("Editor");
   await expect(page.getByText("Click any text in the email and type. Click anything else to edit it here.")).toBeInViewport();
   await expect(brand).toBeVisible();
   await expect(email.locator("[data-edit-selected]")).toHaveCount(0);
@@ -664,7 +664,7 @@ test("the page opens on the whole email, and changes can be undone", async ({
   await page.getByRole("button", { name: /^Reset all/ }).click();
   await expect(summary).toContainText("No changes");
   await expect(brand).toHaveValue("#0f6b4f");
-  await expect(page.locator("#panel-title")).toHaveText("Email settings");
+  await expect(page.locator("#panel-title")).toHaveText("Editor");
   await expect.poll(() => readDownload(page)).toBe(original);
 
   // A click beside the email clears the outline for a clean look.
@@ -908,7 +908,7 @@ test("one undo steps back through every change, whatever is selected", async ({
     await undo.click();
     // The panel shows what was undone, so a brand color opens the whole email.
     await expect(page.locator("#panel-title")).toHaveText(
-      name === "brand color change" ? "Email settings" : "Text",
+      name === "brand color change" ? "Editor" : "Text",
     );
     await expect.poll(() => readDownload(page)).toBe(states.at(-1));
   }
@@ -1655,7 +1655,7 @@ test("the section buttons stay in place after the last link is done", async ({ p
   const stage = page.locator("#preview-stage");
   for (let clicks = 0; clicks < 2; clicks += 1) {
     await stage.click({ position: { x: 5, y: 200 } });
-    await expect(page.locator("#panel-title")).toHaveText("Email settings");
+    await expect(page.locator("#panel-title")).toHaveText("Editor");
     await expect(count).toContainText("3 links need an address");
   }
 });
@@ -2130,7 +2130,7 @@ test("saved edits that can't be read leave the original email", async ({ page })
   });
   for (const template of ["weekly-report", "gift-decor"]) {
     await page.goto(`preview.html?template=${template}`);
-    await expect(page.locator("#panel-title")).toHaveText("Email settings");
+    await expect(page.locator("#panel-title")).toHaveText("Editor");
     await expect(page.locator("#change-summary")).toBeHidden();
   }
 });
@@ -3332,7 +3332,7 @@ const openLogoSetting = async (page, context, template) => {
   };
 };
 
-test("the logo can be changed, cleared, undone and reset in the email settings", async ({
+test("the logo can be changed, cleared, undone and reset in the editor", async ({
   page,
   context,
 }) => {
