@@ -4,7 +4,7 @@
 import { COLLECTIONS } from "./collections.js";
 import { listingOf } from "./search-index.js";
 
-const FEATURED_PER_SECTION = 4;
+const FEATURED_PER_SECTION = 8;
 
 const escapeHtml = (text) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
