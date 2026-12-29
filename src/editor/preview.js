@@ -476,14 +476,29 @@ const restartUpdateTimer = (delay = 150) => {
     updateDownload();
   }, delay);
 };
-const updateSoon = ({ isUndo } = {}) => {
+
+// Everything beside the email that shows something of it, so a change can't miss a part.
+// - from: "name", "colors" or "panel" when the change was made there. That one shows it
+//   already, and drawing it again would disturb who is typing.
+// - target: what to select in the panel, or undefined to keep what is.
+const refreshAll = ({ from, target, isUndo = false } = {}) => {
+  stage.style.setProperty("--template-bg", email.getBackground());
+  // The note below the name counts its places, which every change can add to.
+  if (from === "name") companyName.sync();
+  else companyName.refresh();
+  if (from !== "colors") customizer.refresh();
+  if (isUndo) elementPanel.showUndone(target);
+  else if (from !== "panel") elementPanel.refresh(target);
+  syncChangeSummary();
+  brandOffer.sync({ isUndo });
+};
+
+const showChange = (how) => {
   // The release after a right click can go missing, and an edit means it is over.
   isHeld = false;
   isFromOtherTab = false;
   savedEdits.save();
-  syncChangeSummary();
-  companyName.sync();
-  brandOffer.sync({ isUndo });
+  refreshAll(how);
   restartUpdateTimer();
 };
 
@@ -498,9 +513,9 @@ const resumeUpdate = () => {
   if (updateTimer !== null) restartUpdateTimer();
 };
 
-const recordChange = (change) => {
+const recordChange = (change, how) => {
   email.record(change);
-  updateSoon();
+  showChange(how);
 };
 
 const pictureCheck = createPictureCheck({
@@ -509,7 +524,7 @@ const pictureCheck = createPictureCheck({
     if (!email.setPictureSize(src, size)) return;
     savedEdits.saveDetails();
     // The next email can have a logo once it has loaded.
-    brandOffer?.sync();
+    brandOffer.sync();
     restartUpdateTimer(0);
   },
   onResult: () => elementPanel.showPictureResult(),
@@ -536,7 +551,7 @@ const emailView = createEmailView({
 const elementPanel = initElementPanel({
   email,
   view: emailView,
-  onChange: recordChange,
+  onChange: (change) => recordChange(change, { from: "panel" }),
   onOpenName: () => {
     elementPanel.deselect();
     companyName.focus();
@@ -547,32 +562,19 @@ const elementPanel = initElementPanel({
   getLogoPicture,
 });
 
-const syncBackground = () =>
-  stage.style.setProperty("--template-bg", email.getBackground());
-
-// Shows the current name and colors after something else than their fields changed them.
-const refreshBrand = () => {
-  companyName.refresh();
-  customizer.refresh();
-  syncBackground();
-};
-
 // Another tab can have the same template open.
 const takeNewerEdits = ({ isOtherTab = false } = {}) => {
   if (!savedEdits.takeNewer()) return;
   isFromOtherTab = isOtherTab;
   const focused = document.activeElement;
   const { selectionStart, selectionEnd } = focused;
-  refreshBrand();
-  elementPanel.refresh();
+  refreshAll();
   // The fields were drawn again, and people go on typing where they were.
   const field = !focused.isConnected && document.getElementById(focused.id);
   if (field) {
     field.focus({ preventScroll: true });
     if (typeof selectionStart === "number") field.setSelectionRange(selectionStart, selectionEnd);
   }
-  syncChangeSummary();
-  brandOffer.sync();
   restartUpdateTimer();
 };
 
@@ -580,9 +582,7 @@ const undo = () => {
   const step = email.undo();
   if (!step) return;
   const focused = document.activeElement;
-  refreshBrand();
-  elementPanel.showUndone(step.target);
-  updateSoon({ isUndo: true });
+  showChange({ target: step.target, isUndo: true });
 
   // The fields were drawn again, and the button hides after the last step. Pressing
   // Enter once more must not start a download, so the focus goes beside it.
@@ -613,9 +613,7 @@ document.addEventListener("keydown", undoByKey);
 
 resetButton.addEventListener("click", () => {
   email.reset();
-  refreshBrand();
-  elementPanel.refresh(null);
-  recordChange({ name: "reset all" });
+  recordChange({ name: "reset all" }, { target: null });
   undoButton.focus();
 });
 
@@ -676,27 +674,18 @@ const init = async () => {
     return;
   }
   savedEdits.open(html);
-  syncBackground();
-  syncChangeSummary();
-  updateDownload();
-  elementPanel.refresh(null);
   renderFrame();
-  pictureCheck.update();
+  updateDownload();
 
   companyName = initCompanyName({
     email,
-    onChange: (change) => {
-      elementPanel.refresh();
-      recordChange(change);
-    },
+    onChange: (change) => recordChange(change, { from: "name" }),
   });
   customizer = initCustomizer({
     colors: email.colors,
     onInput: (color, value, change) => {
       email.setColor(color, value);
-      elementPanel.refresh();
-      syncBackground();
-      recordChange(change);
+      recordChange(change, { from: "colors" });
     },
   });
   brandOffer = initBrandOffer({
@@ -712,11 +701,11 @@ const init = async () => {
         if (logoSize) email.setPictureSize(logo, logoSize);
         email.setLogo(logo);
       }
-      refreshBrand();
-      elementPanel.refresh();
       recordChange({ name: "your brand" });
     },
   });
+  refreshAll({ target: null });
+  pictureCheck.update();
 
   window.addEventListener("storage", (event) => {
     if (savedEdits.isAbout(event)) takeNewerEdits({ isOtherTab: true });
