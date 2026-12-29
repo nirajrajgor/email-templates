@@ -51,6 +51,14 @@
         .order-header-nav {
           padding-top: 16px !important;
         }
+        .contact-option {
+          display: block !important;
+          width: 100% !important;
+          padding-bottom: 24px !important;
+        }
+        .contact-option:last-child {
+          padding-bottom: 0 !important;
+        }
         .header-link {
           padding-left: 12px !important;
           padding-right: 12px !important;
@@ -225,181 +233,63 @@
                   style="max-width: 600px; width: 100%; padding: 20px"
                 >
                   <tr>
-                    <!-- Order Confirmed -->
-                    <td
-                      align="center"
-                      style="width: 0%; text-align: center; max-width: 40px"
-                    >
-                      <table cellpadding="0" cellspacing="0" border="0">
+                    <td width="33%" align="center" valign="middle" style="width: 33.33%; text-align: center; vertical-align: middle">
+                      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width: 100%; table-layout: fixed">
                         <tr>
-                          <td style="padding: 0">
-                            <div
-                              style="
-                                width: 40px;
-                                height: 40px;
-                                background-color: #2563eb;
-                                border-radius: 50%;
-                                text-align: center;
-                                line-height: 34px;
-                              "
-                            >
-                              <img
-                                src="https://img.icons8.com/ios-filled/50/ffffff/checkmark.png"
-                                alt="Confirmed"
-                                width="20"
-                                height="20"
-                                style="
-                                  display: inline-block;
-                                  vertical-align: middle;
-                                "
-                              />
+                          <td width="50%" style="font-size: 0; line-height: 0">&nbsp;</td>
+                          <td width="44" align="center" style="width: 44px; padding: 0">
+                            <div style="width: 44px; height: 44px; line-height: 38px; background-color: #2563eb; border-radius: 50%; text-align: center">
+                              <img src="https://img.icons8.com/ios-filled/50/ffffff/checkmark.png" alt="Confirmed" width="20" height="20" style="display: inline-block; vertical-align: middle" />
                             </div>
                           </td>
-                        </tr>
-                        <tr>
-                          <td style="padding-top: 8px">
-                            <span
-                              style="
-                                font-family: Arial, sans-serif;
-                                font-size: 14px;
-                                color: #333333;
-                              "
-                              >Confirmed</span
-                            >
+                          <td width="50%" valign="middle" style="vertical-align: middle">
+                            <div style="width: 100%; border-top: 2px solid #2563eb; font-size: 0; line-height: 0">&nbsp;</div>
                           </td>
                         </tr>
                       </table>
                     </td>
-
-                    <!-- Divider Line between Confirmed and Shipped -->
-                    <td
-                      align="center"
-                      style="
-                        width: 10%;
-                        text-align: center;
-                        vertical-align: baseline;
-                      "
-                    >
-                      <div
-                        style="
-                          border-top: 2px solid #2563eb;
-                          width: 100%;
-                          height: 2px;
-                          margin-top: 20px;
-                        "
-                      ></div>
-                    </td>
-
-                    <!-- Shipped (active) -->
-                    <td
-                      align="center"
-                      style="width: 0%; text-align: center; max-width: 44px"
-                    >
-                      <table cellpadding="0" cellspacing="0" border="0">
+                    <td width="33%" align="center" valign="middle" style="width: 33.33%; text-align: center; vertical-align: middle">
+                      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width: 100%; table-layout: fixed">
                         <tr>
-                          <td style="padding: 0; text-align: center">
-                            <div
-                              style="
-                                width: 40px;
-                                height: 40px;
-                                background-color: #2563eb;
-                                border-radius: 50%;
-                                text-align: center;
-                                line-height: 34px;
-                              "
-                            >
-                              <img
-                                src="https://img.icons8.com/ios-filled/50/ffffff/truck.png"
-                                alt="Shipped"
-                                width="20"
-                                height="20"
-                                style="
-                                  display: inline-block;
-                                  vertical-align: middle;
-                                "
-                              />
+                          <td width="50%" valign="middle" style="vertical-align: middle">
+                            <div style="width: 100%; border-top: 2px solid #2563eb; font-size: 0; line-height: 0">&nbsp;</div>
+                          </td>
+                          <td width="44" align="center" style="width: 44px; padding: 0">
+                            <div style="width: 44px; height: 44px; line-height: 38px; background-color: #2563eb; border-radius: 50%; text-align: center">
+                              <img src="https://img.icons8.com/ios-filled/50/ffffff/truck.png" alt="Shipped" width="20" height="20" style="display: inline-block; vertical-align: middle" />
                             </div>
                           </td>
-                        </tr>
-                        <tr>
-                          <td style="padding-top: 8px">
-                            <span
-                              style="
-                                font-family: Arial, sans-serif;
-                                font-size: 14px;
-                                font-weight: 600;
-                                color: #2563eb;
-                              "
-                              >Shipped</span
-                            >
+                          <td width="50%" valign="middle" style="vertical-align: middle">
+                            <div style="width: 100%; border-top: 2px solid #cbd5e1; font-size: 0; line-height: 0">&nbsp;</div>
                           </td>
                         </tr>
                       </table>
                     </td>
-
-                    <!-- Divider Line between Shipped and Delivered -->
-                    <td
-                      align="center"
-                      style="
-                        width: 10%;
-                        text-align: center;
-                        vertical-align: baseline;
-                      "
-                    >
-                      <div
-                        style="
-                          border-top: 2px solid #cbd5e1;
-                          width: 100%;
-                          height: 2px;
-                          margin-top: 20px;
-                        "
-                      ></div>
-                    </td>
-
-                    <!-- Delivered (pending) -->
-                    <td
-                      align="center"
-                      style="width: 0%; text-align: center; max-width: 50px"
-                    >
-                      <table cellpadding="0" cellspacing="0" border="0">
+                    <td width="33%" align="center" valign="middle" style="width: 33.33%; text-align: center; vertical-align: middle">
+                      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width: 100%; table-layout: fixed">
                         <tr>
-                          <td style="padding: 0">
-                            <div
-                              style="
-                                width: 40px;
-                                height: 40px;
-                                border: 2px solid #cbd5e1;
-                                border-radius: 50%;
-                                text-align: center;
-                                line-height: 34px;
-                              "
-                            >
-                              <img
-                                src="https://img.icons8.com/ios-filled/50/cbd5e1/order-completed.png"
-                                alt="Delivered"
-                                width="20"
-                                height="20"
-                                style="
-                                  display: inline-block;
-                                  vertical-align: middle;
-                                "
-                              />
+                          <td width="50%" valign="middle" style="vertical-align: middle">
+                            <div style="width: 100%; border-top: 2px solid #cbd5e1; font-size: 0; line-height: 0">&nbsp;</div>
+                          </td>
+                          <td width="44" align="center" style="width: 44px; padding: 0">
+                            <div style="width: 40px; height: 40px; line-height: 34px; border: 2px solid #cbd5e1; border-radius: 50%; text-align: center">
+                              <img src="https://img.icons8.com/ios-filled/50/cbd5e1/order-completed.png" alt="Delivered" width="20" height="20" style="display: inline-block; vertical-align: middle" />
                             </div>
                           </td>
-                        </tr>
-                        <tr>
-                          <td style="padding-top: 8px">
-                            <span
-                              style="
-                                font-family: Arial, sans-serif;
-                                font-size: 14px;
-                                color: #94a3b8;
-                              "
-                              >Delivered</span
-                            >
-                          </td>
+                          <td width="50%" style="font-size: 0; line-height: 0">&nbsp;</td>
                         </tr>
                       </table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td width="33%" align="center" style="width: 33.33%; padding: 8px 4px 0">
+                      <span style="display: block; font-family: Arial, sans-serif; font-size: 14px; line-height: 18px; color: #333333; text-align: center">Confirmed</span>
+                    </td>
+                    <td width="33%" align="center" style="width: 33.33%; padding: 8px 4px 0">
+                      <span style="display: block; font-family: Arial, sans-serif; font-size: 14px; line-height: 18px; font-weight: 600; color: #2563eb; text-align: center">Shipped</span>
+                    </td>
+                    <td width="33%" align="center" style="width: 33.33%; padding: 8px 4px 0">
+                      <span style="display: block; font-family: Arial, sans-serif; font-size: 14px; line-height: 18px; color: #94a3b8; text-align: center">Delivered</span>
                     </td>
                   </tr>
                 </table>
@@ -672,7 +562,7 @@
             cellspacing="0"
           >
             <tr>
-              <td width="33%" style="text-align: center">
+              <td class="contact-option" width="33%" style="text-align: center">
                 <div style="font-size: 24px; margin-bottom: 8px">💬</div>
                 <h3
                   style="font-size: 16px; font-weight: 600; margin-bottom: 4px"
@@ -681,7 +571,7 @@
                 </h3>
                 <p style="font-size: 14px; color: #4a4a4a">acmeorder.com</p>
               </td>
-              <td width="33%" style="text-align: center">
+              <td class="contact-option" width="33%" style="text-align: center">
                 <div style="font-size: 24px; margin-bottom: 8px">📞</div>
                 <h3
                   style="font-size: 16px; font-weight: 600; margin-bottom: 4px"
@@ -690,7 +580,7 @@
                 </h3>
                 <p style="font-size: 14px; color: #4a4a4a">1 (999) 928-2938</p>
               </td>
-              <td width="33%" style="text-align: center">
+              <td class="contact-option" width="33%" style="text-align: center">
                 <div style="font-size: 24px; margin-bottom: 8px">✉️</div>
                 <h3
                   style="font-size: 16px; font-weight: 600; margin-bottom: 4px"
