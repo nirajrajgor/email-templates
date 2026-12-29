@@ -1720,6 +1720,104 @@ test("edits are still there on the next visit, for each template on its own", as
   expect(dialogs).toBe(0);
 });
 
+// Sets the name and the brand color in one email, and opens another.
+const openWithBrand = async (page, template) => {
+  await page.goto("preview.html?template=better-auth-verify-email");
+  await page.getByLabel("Company name", { exact: true }).fill("Lumen");
+  await page.getByLabel("Brand color hex value").fill("#6d28d9");
+  await page.goto(`preview.html?template=${template}`);
+};
+
+test("the next email offers the brand, and one undo takes it back", async ({ page }) => {
+  await page.goto("preview.html?template=referral");
+  const offer = page.locator("#brand-offer");
+  const name = page.getByLabel("Company name", { exact: true });
+  const color = page.getByLabel("Brand color hex value");
+  await expect(name).toHaveValue("Acme");
+  await expect(offer).toBeHidden();
+
+  await openWithBrand(page, "referral");
+  const email = page.frameLocator("#template-frame");
+  await expect(offer).toContainText("Use your brand here too?");
+  await expect(offer).toContainText("Lumen");
+  await email.getByRole("heading").first().click();
+  await page.getByLabel("Text", { exact: true }).fill("Give and get");
+
+  await page.getByRole("button", { name: "Use my brand" }).click();
+  await expect(name).toHaveValue("Lumen");
+  await expect(color).toHaveValue("#6d28d9");
+  await expect(email.getByText("Know someone who'd like Lumen?")).toBeVisible();
+  await expect(email.getByText("Give and get")).toBeVisible();
+  await expect(offer).toHaveText("Your name and color are in this email now.");
+  await expect(page.locator("#last-change")).toHaveText("Last: your brand");
+  expect(await readDownload(page)).toContain("#6d28d9");
+
+  await page.getByRole("button", { name: "Undo your brand" }).click();
+  await expect(name).toHaveValue("Acme");
+  await expect(color).toHaveValue("#d9431c");
+  await expect(email.getByText("Give and get")).toBeVisible();
+  await expect(offer).toContainText("Use your brand here too?");
+
+  await page.getByRole("button", { name: "Use my brand" }).click();
+  await email.getByText("Know someone who'd like Lumen?").click();
+  await expect(offer).toBeHidden();
+  await page.reload();
+  await expect(name).toHaveValue("Lumen");
+  await expect(offer).toBeHidden();
+});
+
+test("the brand can be turned down for one email, and forgotten for all", async ({ page }) => {
+  await openWithBrand(page, "referral");
+  const offer = page.locator("#brand-offer");
+  const color = page.getByLabel("Brand color hex value");
+  await page.getByRole("button", { name: "No thanks" }).press("Enter");
+  await expect(offer).toContainText("This email keeps Acme and its own color.");
+  await expect(page.locator("#brand-note")).toBeFocused();
+  await expect(page.locator("#change-summary")).toBeHidden();
+  await page.reload();
+  await expect(color).toHaveValue("#d9431c");
+  await expect(offer).toBeHidden();
+
+  await page.goto("preview.html?template=supabase-magic-link");
+  await expect(offer).toContainText("Use your brand color here too?");
+  await expect(offer).not.toContainText("Lumen");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Forget Lumen" }).click();
+  await expect(offer).toContainText("Lumen is forgotten");
+  await page.goto("preview.html?template=price-drop");
+  await expect(color).toHaveValue("#9f1239");
+  await expect(offer).toBeHidden();
+});
+
+test("the brand offer stays while someone types a name, and then goes", async ({ page }) => {
+  await openWithBrand(page, "referral");
+  const offer = page.locator("#brand-offer");
+  const name = page.getByLabel("Company name", { exact: true });
+  await name.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "No thanks" })).toBeFocused();
+  await name.fill("Nova");
+  await expect(page.locator("#company-name-note")).toContainText("Changed in");
+  await expect(offer).toBeVisible();
+
+  // The box goes when the field is left, but the button must still get the click.
+  await page.getByRole("button", { name: "Reset company name" }).click();
+  await expect(name).toHaveValue("Acme");
+  await expect(offer).toContainText("Lumen");
+
+  await name.fill("Nova");
+  await page.getByRole("textbox", { name: "Inbox preview" }).click();
+  await expect(offer).toBeHidden();
+  await page.goto("preview.html?template=price-drop");
+  await expect(offer).toContainText("Use your company name here too?");
+  await expect(offer).toContainText("Nova");
+
+  // After another name is typed, "No thanks" only closes the box.
+  await name.fill("Zed");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await expect(offer).toBeHidden();
+  await expect(name).toHaveValue("Zed");
+});
+
 test("a reset deletes the saved edits, and undoing it saves them again", async ({ page }) => {
   const text = page.getByLabel("Text", { exact: true });
   await page.goto("preview.html?template=weekly-report");

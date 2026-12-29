@@ -1,3 +1,4 @@
+import { initBrandOffer } from "./brand-offer.js";
 import { initCompanyName } from "./company-name.js";
 import { initCustomizer } from "./customizer.js";
 import { applyDarkSimulation } from "./dark-mode.js";
@@ -428,6 +429,7 @@ const updateDownload = () => {
   downloadLink.href = downloadBlobUrl;
 };
 
+let brandOffer = null;
 let companyName = null;
 let customizer = null;
 const pluralize = (count) => `${count} ${count === 1 ? "change" : "changes"}`;
@@ -479,6 +481,7 @@ const updateSoon = () => {
   saveEdits();
   syncChangeSummary();
   companyName.sync();
+  brandOffer.sync();
   restartUpdateTimer();
 };
 
@@ -511,7 +514,10 @@ const pictureCheck = createPictureCheck({
 const elementPanel = initElementPanel({
   email,
   onChange: recordChange,
-  onSelect: closeDropdowns,
+  onSelect: () => {
+    closeDropdowns();
+    brandOffer.clearNote();
+  },
   onOpenName: () => companyName.focus(),
   hasPictureFailed: pictureCheck.hasFailed,
 });
@@ -519,13 +525,18 @@ const elementPanel = initElementPanel({
 const syncBackground = () =>
   stage.style.setProperty("--template-bg", email.getBackground());
 
+// Shows the current name and colors after something else than their fields changed them.
+const refreshBrand = () => {
+  companyName.refresh();
+  customizer.refresh();
+  syncBackground();
+};
+
 const undo = () => {
   const step = email.undo();
   if (!step) return;
   const focused = document.activeElement;
-  companyName.refresh();
-  customizer.refresh();
-  syncBackground();
+  refreshBrand();
   elementPanel.showUndone(step.target);
   updateSoon();
 
@@ -558,9 +569,7 @@ document.addEventListener("keydown", undoByKey);
 
 resetButton.addEventListener("click", () => {
   email.reset();
-  companyName.refresh();
-  customizer.refresh();
-  syncBackground();
+  refreshBrand();
   // The newest file can have other elements than the one people edited.
   elementPanel.refresh(email.findMainRef());
   recordChange({ name: "reset all" });
@@ -569,7 +578,9 @@ resetButton.addEventListener("click", () => {
 
 // Clicking beside the email clears the outline, for a clean look at the email.
 stage.addEventListener("click", () => {
-  if (!dropdowns.some((menu) => menu.isOpen())) elementPanel.deselect();
+  if (dropdowns.some((menu) => menu.isOpen())) return;
+  elementPanel.deselect();
+  brandOffer?.clearNote();
 });
 
 // The last keystroke may still be waiting for the redraw, and a new logo for its size.
@@ -643,6 +654,20 @@ const init = async () => {
       elementPanel.refresh();
       syncBackground();
       recordChange(change);
+    },
+  });
+  brandOffer = initBrandOffer({
+    id,
+    email,
+    onUse: ({ name, color }) => {
+      if (name) {
+        email.setName(name);
+        email.settleName();
+      }
+      if (color) email.setColor(email.colors[0], color);
+      refreshBrand();
+      elementPanel.refresh();
+      recordChange({ name: "your brand" });
     },
   });
 };

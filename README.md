@@ -23,6 +23,8 @@ Open a template preview. The main heading is selected first. Click anything else
 
 When you are finished, download or copy the HTML at the bottom of the panel. You can copy the plain text there too. It is built from the email, so it includes your edits. Your edits are saved in your browser, so they are still there when you open the template again. Reset all deletes them.
 
+The next template you open offers the company name and brand color that you set last. **Use my brand** fills in both, and one Undo takes them back. **No thanks** keeps the template as it is, and there you can also make the browser forget your brand. A template where you already set a name or a color doesn't ask.
+
 ## Available Templates
 
 - [Ecommerce Order](https://nirajrajgor.github.io/email-templates/preview.html?template=ecommerce-order)

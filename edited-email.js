@@ -247,6 +247,13 @@ export const createEditedEmail = ({
       applyTheme();
       fillEdits();
     },
+    // The name and the brand color, each with from and to, for an email that has them.
+    getBrandParts: () => ({
+      ...(namedTexts.size && { name: { ...name } }),
+      ...(colors.length && {
+        color: { from: colors[0].from.toLowerCase(), to: colors[0].to.toLowerCase() },
+      }),
+    }),
     // Call this when someone leaves the field.
     settleName: () => settleName(),
     countNamePlaces: () =>
