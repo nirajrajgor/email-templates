@@ -89,3 +89,17 @@ export const relativeLuminance = ({ r, g, b }) => {
   };
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 };
+
+export const contrastOf = (a, b) => {
+  const [light, dark] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+};
+
+// Below this luminance, white is easier to read on a color than black.
+export const isDarkColor = (color) => relativeLuminance(color) < 0.179;
+
+// The color that shows when one that can be see-through is on top of another.
+export const blend = (top, below) => {
+  const mix = (channel) => Math.round(top[channel] * top.a + below[channel] * (1 - top.a));
+  return { r: mix("r"), g: mix("g"), b: mix("b"), a: 1 };
+};

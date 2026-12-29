@@ -23,7 +23,7 @@ export const previewTemplates = {
   "purchase-confirmation": {
     title: "Purchase Confirmation Emailer",
     background: "#f4f4f4",
-    brand: "#00bfa5",
+    brand: "#008270",
   },
   "product-confirmation": {
     title: "Product Confirmation Emailer",

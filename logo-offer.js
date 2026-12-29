@@ -17,8 +17,16 @@ const describe = ({ refs, isOld, place, version }) => {
   };
 };
 
-const describeDone = ({ count, brandCount }) => {
-  const done = `${count === 2 ? "Both" : `All ${count}`} logos are yours now.`;
+const describeDone = ({ count, brandCount }, hard) => {
+  const all = `${count === 2 ? "Both" : `All ${count}`} logos are yours now.`;
+  const [first] = hard;
+  const background = first?.isOnDark ? "dark" : "light";
+  const one = count === 2 ? "The other one" : "One of them";
+  const problem =
+    hard.length > 1
+      ? `${hard.length} of them are hard to read.`
+      : `${one} is hard to read on its ${background} background.`;
+  const done = first ? `${all} ${problem}` : all;
   if (!brandCount) return done;
   return brandCount === 1
     ? `${done} The Acme logo left is a placeholder for another brand.`
@@ -26,28 +34,31 @@ const describeDone = ({ count, brandCount }) => {
 };
 
 // pastLinks collects the pictures that this logo had. wanted is "light" or "dark" when
-// people came here to put in that version.
+// people came here to put in that version. isHeld is true while this logo is hard to read
+// itself, or nobody knows yet, and findHard returns what is wrong with another one.
 export const createLogoOffer = ({
   ref,
   email,
   isUsable,
+  isHeld,
+  findHard,
   pastLinks,
   wanted,
   onReplace,
   onShow,
   onAddVersion,
 }) => {
-  const root = createElement("div", "offer");
+  const root = createElement("div", "offer logo-offer");
   root.hidden = true;
   root.setAttribute("role", "status");
   // The link that was just put in the other logos too.
   let copied = null;
-  let doneNote = "";
+  let done = null;
   let drawn = "";
   let shownCount = 0;
 
   const renderNote = (text) => {
-    root.className = "offer is-note";
+    root.className = "offer logo-offer is-note";
     const note = createElement("p", "", text);
     note.tabIndex = -1;
     root.replaceChildren(note);
@@ -55,7 +66,7 @@ export const createLogoOffer = ({
 
   const replace = (offer) => {
     copied = email.getEdit(`${ref}:src`);
-    doneNote = describeDone(offer);
+    done = offer;
     onReplace(offer.refs);
     // The button that was pressed is gone, so a keyboard user would lose their place.
     root.querySelector("[tabindex]")?.focus();
@@ -65,7 +76,7 @@ export const createLogoOffer = ({
     const { refs, version } = offer;
     const { title, text } = describe(offer);
     const isOne = refs.length === 1;
-    root.className = "offer";
+    root.className = "offer logo-offer";
     const heading = createElement("p", "offer-title", title);
     heading.tabIndex = -1;
     const buttons = createElement("div", "offer-buttons");
@@ -92,12 +103,12 @@ export const createLogoOffer = ({
 
   const sync = () => {
     const link = email.getEdit(`${ref}:src`);
-    const isReady = Boolean(link) && isUsable(link);
+    const isReady = Boolean(link) && isUsable(link) && !isHeld();
     if (isReady) pastLinks.add(link);
     const offer = isReady ? email.findOtherLogos(ref, pastLinks) : null;
     let note = "";
     if (!offer && link !== undefined && link === copied) {
-      note = doneNote;
+      note = describeDone(done, done.refs.map(findHard).filter(Boolean));
     } else if (wanted && link === undefined) {
       note = `Paste the address of a ${wanted} version of your logo here.`;
     }
@@ -111,5 +122,5 @@ export const createLogoOffer = ({
     else root.replaceChildren();
   };
 
-  return { root, sync };
+  return { root, sync, wanted };
 };

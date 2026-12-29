@@ -6,6 +6,8 @@ import { applyDarkSimulation } from "./dark-mode.js";
 import { initElementPanel } from "./element-panel.js";
 import { createEditedEmail } from "./edited-email.js";
 import { emailToText } from "./email-to-text.js";
+import { createLogoPixels } from "./logo-pixels.js";
+import { isSampleLogoLink } from "./new-logo.js";
 import { createPictureCheck } from "./picture-check.js";
 import { previewTemplates } from "./preview-templates.js";
 import { editsKey, hasSavedEdits } from "./saved-edits.js";
@@ -509,6 +511,13 @@ const pictureCheck = createPictureCheck({
   onResult: () => elementPanel.showPictureResult(),
 });
 
+const logoPixels = createLogoPixels({ onResult: () => elementPanel.showPictureResult() });
+// The link can be half typed, or have a placeholder that only the email tool fills in.
+const getLogoPicture = (link) => {
+  if (isSampleLogoLink(link) || pictureCheck.hasLoaded(link)) return logoPixels.get(link);
+  return pictureCheck.isUsable(link) ? null : undefined;
+};
+
 const elementPanel = initElementPanel({
   email,
   onChange: recordChange,
@@ -519,6 +528,7 @@ const elementPanel = initElementPanel({
   onOpenName: () => companyName.focus(),
   hasPictureFailed: pictureCheck.hasFailed,
   isPictureUsable: pictureCheck.isUsable,
+  getLogoPicture,
 });
 
 const syncBackground = () =>
