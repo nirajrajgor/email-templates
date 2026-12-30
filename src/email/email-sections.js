@@ -594,15 +594,21 @@ export const findUnfinishedLinks = ({ html, nodes }, after = null) => {
     .map(keyOf);
 };
 
-// The length of the longest run that is still in the file's order. A section with
-// duplicates is in it once at most.
-const countInOrder = (indexes) => {
-  const lengths = [];
-  indexes.forEach((index, at) => {
-    const before = lengths.filter((_, other) => indexes[other] < index);
-    lengths[at] = Math.max(0, ...before) + 1;
+export const toPlaceKey = ({ container, index }) => `${container.id}:${index}`;
+
+// The longest run that is still in the file's order. A section with duplicates is in it
+// once at most. Two sections that changed places can both be the one that moved, so those
+// that people did not move themselves count first.
+const findInOrder = (indexes, isMovedByHand) => {
+  const score = (run) =>
+    run.length + run.filter((index) => !isMovedByHand(index)).length * indexes.length;
+  const pickBest = (runs) =>
+    runs.reduce((best, run) => (score(run) > score(best) ? run : best), []);
+  const runs = [];
+  indexes.forEach((index) => {
+    runs.push([...pickBest(runs.filter((run) => run.at(-1) < index)), index]);
   });
-  return Math.max(0, ...lengths);
+  return pickBest(runs);
 };
 
 // What was removed, duplicated or moved, by what the email shows. A duplicate takes the
@@ -610,8 +616,10 @@ const countInOrder = (indexes) => {
 // section around them is removed. Each change has its container, and:
 // - removed: the index of the item
 // - copied: the index of the item, with its copy number
-// - moved: how many sections are out of the file's order
-export const findSectionChanges = (containers, layout) =>
+// - moved: the entries of the sections that are out of the file's order
+//
+// moves has the sections that people moved, by toPlaceKey.
+export const findSectionChanges = (containers, layout, moves = new Set()) =>
   containers
     .filter(({ id }) => layout.has(id) && isPresent(containers, layout, id))
     .flatMap((container) => {
@@ -624,15 +632,34 @@ export const findSectionChanges = (containers, layout) =>
         sections.some(
           (other, place) => other.index === index && (!other.copy || (place < at && other.copy)),
         );
-      const count = new Set(indexes).size - countInOrder(indexes);
+      const inOrder = findInOrder(indexes, (index) => moves.has(toPlaceKey({ container, index })));
+      const moved = sections.filter(
+        ({ index }, at) => !inOrder.includes(index) && indexes.indexOf(index) === at,
+      );
       return [
-        ...(count ? [{ kind: "moved", container, count }] : []),
+        ...(moved.length ? [{ kind: "moved", container, moved }] : []),
         ...originalOrder(container)
           .filter((entry) => isSection(entry) && !isKept(entry))
           .map(({ index }) => ({ kind: "removed", container, index })),
         ...sections.filter(isExtra).map(({ index, copy }) => ({ kind: "copied", container, index, copy })),
       ];
     });
+
+// The moves that still say something: one that is back in its place would give its name to
+// the next move. A removed section can come back.
+export const findCurrentMoves = (containers, layout, moves) => {
+  const changes = findSectionChanges(containers, layout, moves);
+  const isGone = (key) =>
+    [...layout].some(
+      ([id, entries]) =>
+        key.startsWith(`${id}:`) &&
+        entries.every(({ index }) => toPlaceKey({ container: { id }, index }) !== key),
+    );
+  const moved = changes.flatMap(({ container, moved: entries = [] }) =>
+    entries.map(({ index }) => toPlaceKey({ container, index })),
+  );
+  return new Set([...moves].filter((key) => moved.includes(key) || isGone(key)));
+};
 
 // The layout with these sections in this order, and the lines and gaps that the file has
 // between them.
@@ -670,8 +697,6 @@ const findHome = (sections, index) => {
   const before = Math.max(...sections.map((entry) => entry.index).filter((other) => other < index));
   return sections.findLastIndex((entry) => entry.index === before) + 1;
 };
-
-export const toPlaceKey = ({ container, index }) => `${container.id}:${index}`;
 
 // For a section that is about to be removed from another place than its home, the index of
 // the section before it, or -1 for the first place. Otherwise null.

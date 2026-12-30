@@ -27,15 +27,20 @@ export const initChangeList = ({ email, onReset }) => {
   let shown = null;
 
   const createRow = ({ change, isDone }, index) => {
-    const { id, kind, label, detail } = change;
+    const { id, kind, label, words, detail } = change;
     const row = createElement("li", isDone ? "change is-done" : "change");
+    row.classList.toggle("is-moved", kind === "moved");
     row.dataset.changeId = id;
     const text = createElement("div", "change-text");
     text.id = `change-${index}`;
     text.tabIndex = -1;
-    const details = createElement("span", "change-detail", isDone ? describeDone(change) : detail);
-    if (!isDone) details.title = detail;
-    text.append(createElement("span", "change-label", label), " ", details);
+    // People look for the words that they changed, and most labels are the same.
+    const name = createElement("span", "change-name", words || label);
+    name.title = words || label;
+    const about = words ? label : detail;
+    const details = createElement("span", "change-detail", isDone ? describeDone(change) : about);
+    if (!isDone) details.title = about;
+    text.append(name, " ", details);
     row.append(text);
     if (!isDone) {
       const button = createButton("text-button", ACTIONS[kind] ?? "Reset", () => onReset(change));
@@ -88,7 +93,7 @@ export const initChangeList = ({ email, onReset }) => {
       resetAll.hidden = !count;
       note.hidden = rows.length > 0;
       note.textContent = `This is the original template.${email.lastStep() ? " Undo brings your changes back." : ""}`;
-      const next = JSON.stringify(rows.map(({ change, isDone }) => [change.id, change.label, change.detail, isDone]));
+      const next = JSON.stringify(rows.map(({ change, isDone }) => [change.id, change.label, change.words, change.detail, isDone]));
       if (next === shown) return;
       shown = next;
       render();

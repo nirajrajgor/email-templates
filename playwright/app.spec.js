@@ -1803,14 +1803,16 @@ test("Undo, the changes and what they say fit beside the title", async ({ page }
   await page.frameLocator("#template-frame").getByText("Using Acme after").click();
   await page.getByLabel("Background hex value").fill("#eeeeee");
   await expect(page.locator("#panel-title")).toHaveText("Paragraph");
-  await expect(page.locator("#last-change")).toHaveText("Saved");
-  expect(await right("#panel-title")).toBeLessThan(await left("#last-change"));
-  await expect(page.locator("#show-changes")).toBeHidden();
-  await expect(page.locator("#show-changes")).toBeVisible();
+  // There is no room for "Saved" here.
+  await expect(page.locator("#show-changes")).toHaveText("1 change");
+  await expect(page.locator("#last-change")).toBeHidden();
   expect(await right("#panel-title")).toBeLessThan(await left("#show-changes"));
 
   await openWholeEmail(page);
-  expect(await right("#panel-title")).toBeLessThan(await left("#show-changes"));
+  await expect(page.locator("#last-change")).toHaveText("Saved");
+  await expect(page.locator("#show-changes")).toBeVisible();
+  expect(await right("#panel-title")).toBeLessThan(await left("#last-change"));
+  expect(await right("#last-change")).toBeLessThan(await left("#show-changes"));
   expect(await right("#show-changes")).toBeLessThan(await left("#undo"));
 
   await page.setViewportSize({ width: 320, height: 640 });
@@ -1839,7 +1841,7 @@ test("one change can be taken back from the list, and the others stay", async ({
   await expect(page.locator("#undo")).toBeDisabled();
   await page.locator("#show-changes").click();
   await expect(title).toHaveText("3 changes");
-  await expect(rows).toHaveText([/^Your brand.*Lumen/, /^Heading.*Time to reorder\?/, /^Removed row.*Oat milk/]);
+  await expect(rows).toHaveText([/^Your brand.*Lumen/, /^Time to reorder\?.*Heading/, /^Oat milk.*Removed row/]);
 
   await row("Your brand").getByRole("button").click();
   await expect(title).toHaveText("2 changes");

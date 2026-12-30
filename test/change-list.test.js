@@ -29,7 +29,7 @@ const find = (email, pattern) => {
   return { ...element, text: element.fields.find(({ kind }) => kind === "rich") };
 };
 const act = (email, action, ref) => email.changeSection(action, email.findSection(ref), ref);
-const list = (email) => email.listChanges().map(({ label, detail }) => `${label}: ${detail}`);
+const list = (email) => email.listChanges().map(({ label, words, detail }) => `${label}: ${words || detail}`);
 const take = (email, label) =>
   email.resetChange(email.listChanges().find((item) => item.label === label));
 
@@ -169,9 +169,34 @@ test("a removed row comes back in the place that it was moved to", () => {
   const later = open("replenishment-reminder", toSaved(email));
   take(later, "Removed row");
   assert.equal(later.getHtml(), moved);
-  assert.deepEqual(list(later), ["Order of rows: 1 row moved"]);
-  take(later, "Order of rows");
+  assert.deepEqual(list(later), ["Moved row: Paper filters"]);
+  take(later, "Moved row");
   assert.equal(later.getHtml(), templates.get("replenishment-reminder.html"));
+});
+
+test("a move goes by the name of the one that people moved", () => {
+  const openNew = () => open("replenishment-reminder");
+  const ref = (email, pattern) => find(email, pattern).id;
+  // Either of the two that changed places can be the one that moved.
+  [["up", /Oat milk/, "Oat milk, barista"], ["down", /Dark roast/, "Dark roast beans"]].forEach(
+    ([action, pattern, name]) => {
+      const email = openNew();
+      act(email, action, ref(email, pattern));
+      assert.deepEqual(list(email), [`Moved row: ${name}`]);
+      assert.deepEqual(list(open("replenishment-reminder", toSaved(email))), [`Moved row: ${name}`]);
+    },
+  );
+  // One that went back to its place is not named after the next move.
+  const email = openNew();
+  act(email, "down", ref(email, /Dark roast/));
+  act(email, "up", ref(email, /Dark roast/));
+  assert.deepEqual(list(email), []);
+  act(email, "up", ref(email, /Oat milk/));
+  assert.deepEqual(list(email), ["Moved row: Oat milk, barista"]);
+  act(email, "up", ref(email, /Paper filters/));
+  assert.deepEqual(list(email), ["Moved rows: Oat milk, barista\nPaper filters"]);
+  act(email, "up", ref(email, /Paper filters/));
+  assert.deepEqual(list(email), ["Moved rows: Paper filters\nOat milk, barista"]);
 });
 
 test("a text that is empty now says so", () => {

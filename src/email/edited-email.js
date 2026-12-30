@@ -29,6 +29,7 @@ import {
   copyEdits,
   describeRef,
   duplicateSection,
+  findCurrentMoves,
   findMovedPlace,
   findLinkMismatches,
   findRefs,
@@ -94,6 +95,9 @@ export const createEditedEmail = ({
   let layout = new Map();
   // Where removed sections were, for those that had been moved. See findMovedPlace.
   let places = new Map();
+  // The sections that people moved, by toPlaceKey, so that the list names those, and not
+  // the ones that made room.
+  let moves = new Set();
   // The size of each new picture by its link. It says nothing about the email, so an
   // undo leaves it alone.
   let pictures = new Map();
@@ -174,6 +178,7 @@ export const createEditedEmail = ({
     edits: [...markedEdits],
     layout: [...layout],
     places: [...places],
+    moves: [...moves],
     fixes: [...fixes],
     colors: colors.map((color) => ({ ...color })),
     name: { ...name },
@@ -187,6 +192,7 @@ export const createEditedEmail = ({
     markedEdits.clear();
     layout = new Map(state.layout);
     places = new Map(state.places);
+    moves = new Set(state.moves);
     // Edits that were saved before there were any have none.
     fixes = new Map(state.fixes);
     colors.forEach((color, index) => Object.assign(color, state.colors[index]));
@@ -318,6 +324,7 @@ export const createEditedEmail = ({
         doc,
         containers,
         layout,
+        moves,
         edits,
         logoName: getLogoName(),
         inboxPreview: describeInboxPreview(doc, edits),
@@ -329,7 +336,7 @@ export const createEditedEmail = ({
   const rememberChanges = remember(findChanges);
   const listChanges = () =>
     doc
-      ? rememberChanges(doc, edits, layout, brandParts, fixes, JSON.stringify([name, colors]))
+      ? rememberChanges(doc, edits, layout, moves, brandParts, fixes, JSON.stringify([name, colors]))
       : [];
 
   const deleteEdits = (keys) => {
@@ -555,6 +562,8 @@ export const createEditedEmail = ({
         }
       }
       layout = next;
+      if (action === "up" || action === "down") moves = new Set(moves).add(toPlaceKey(section));
+      moves = findCurrentMoves(containers, layout, moves);
       if (action === "remove") return null;
       return action === "duplicate" ? toCopy(ref, copyCount) : ref;
     },
@@ -564,7 +573,10 @@ export const createEditedEmail = ({
     countChanges: () => listChanges().length,
     // Takes back one of those, and leaves the others as they are.
     resetChange: ({ id, parts, keys, color, section }) => {
-      if (section) layout = revertSectionChange(containers, layout, places, section);
+      if (section) {
+        layout = revertSectionChange(containers, layout, places, section);
+        moves = findCurrentMoves(containers, layout, moves);
+      }
       if (id === "name" || parts?.name) setName("");
       if (parts?.logo) {
         const { logos } = getLogos();

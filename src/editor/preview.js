@@ -38,6 +38,7 @@ const copyTextMenuItem = document.getElementById("copy-text-menu-item");
 const changeSummary = document.getElementById("change-summary");
 const changeStatus = document.getElementById("change-status");
 const lastChange = document.getElementById("last-change");
+const rail = document.getElementById("customize-panel");
 const undoButton = document.getElementById("undo");
 const resetButton = document.getElementById("reset-all");
 const changesButton = document.getElementById("show-changes");
@@ -417,10 +418,12 @@ let companyName = null;
 let customizer = null;
 const RESET_ALL = "reset all";
 
-// Beside Undo it says once, for a moment, that the edits are saved.
+// Beside the changes it says once, for a moment, that the edits are saved. With something
+// selected the title takes that room, so it waits until nothing is.
 const SAVED_NOTE = "Saved in this browser";
 const SAVED_NOTE_TIME = 4000;
-// undefined until the first save, and null once the note is over.
+let isSavedNoteDue = false;
+// undefined until the note shows, and null once it is over.
 let savedTimer;
 // What else there is to say there, when the email itself can't show it.
 let message = "";
@@ -432,12 +435,19 @@ let hasUndone = false;
 const showLastChange = () => {
   lastChange.textContent = savedTimer ? "Saved" : message;
   lastChange.title = savedTimer ? SAVED_NOTE : message;
-  lastChange.classList.toggle("is-saved", Boolean(savedTimer));
 };
 
 const endSavedNote = () => {
   clearTimeout(savedTimer);
   savedTimer = null;
+  showLastChange();
+};
+
+const startSavedNote = () => {
+  const isSaved = email.countChanges() > 0 && savedEdits.isSaved();
+  if (!isSavedNoteDue || !isSaved || rail.matches(".has-target")) return;
+  isSavedNoteDue = false;
+  savedTimer = setTimeout(endSavedNote, SAVED_NOTE_TIME);
   showLastChange();
 };
 
@@ -455,10 +465,11 @@ const syncChangeSummary = () => {
   // The button for the changes goes away with the last one, and this takes its place.
   message = step && (count || step.name !== RESET_ALL) ? "" : (shortText[lastText] ?? lastText);
   const isKept = count > 0 && savedEdits.isSaved();
-  const isFirstSave = Boolean(step) && isKept && savedTimer === undefined;
-  if (isFirstSave) savedTimer = setTimeout(endSavedNote, SAVED_NOTE_TIME);
+  const isFirstSave = Boolean(step) && isKept && savedTimer === undefined && !isSavedNoteDue;
+  if (isFirstSave) isSavedNoteDue = true;
   if (savedTimer && !isKept) endSavedNote();
   showLastChange();
+  startSavedNote();
   const included = count ? `${describeCount(count)} included` : describeCount(0);
   changeStatus.textContent = [included, lastText, isFirstSave && SAVED_NOTE]
     .filter(Boolean)
@@ -608,6 +619,7 @@ const elementPanel = initElementPanel({
     recordChange(change, { from: "panel" });
     renderTypedSoon();
   },
+  onView: startSavedNote,
   onOpenName: () => {
     elementPanel.deselect();
     companyName.focus();

@@ -1040,7 +1040,7 @@ body {
   outline: var(--focus-ring);
 }
 
-.change-label,
+.change-name,
 .change-detail {
   display: block;
   overflow: hidden;
@@ -1048,17 +1048,26 @@ body {
   white-space: nowrap;
 }
 
-.change-label {
+.change-name {
   color: var(--text);
   font-weight: 600;
 }
 
+/* It can have several names, with one on each line. */
+.is-moved .change-name {
+  white-space: pre-line;
+}
+
+.is-moved .change-text {
+  padding: 8px 0;
+}
+
 .change-detail,
-.is-done .change-label {
+.is-done .change-name {
   color: var(--muted);
 }
 
-.is-done .change-label {
+.is-done .change-name {
   font-weight: 500;
 }
 
@@ -1110,7 +1119,7 @@ body {
 }
 
 /* With something selected, the title is longer, and this is about the whole email. */
-.has-target .last-change:not(.is-saved) {
+.has-target .last-change {
   display: none;
 }
 
@@ -1121,14 +1130,8 @@ body {
   }
 }
 
-/* The first change is just made then, so there is little to take back yet. */
-@media (min-width: 60.01rem) {
-  .has-target .last-change.is-saved + #show-changes {
-    display: none;
-  }
-}
-
-/* The panel is narrower here, and the arrow alone goes back too. */
+/* The panel is narrower here, and the arrow alone goes back too. The arrow beside the
+   changes goes away, because another font than Inter can be wider. */
 @media (min-width: 60.01rem) and (max-width: 71rem) {
   .has-target:not(.has-list) .crumb {
     clip-path: inset(50%);
@@ -1138,7 +1141,8 @@ body {
     width: 1px;
   }
 
-  .has-target:not(.has-list) .text-button:not([hidden]) + .panel-title::before {
+  .has-target:not(.has-list) .text-button:not([hidden]) + .panel-title::before,
+  .has-target #show-changes .icon {
     display: none;
   }
 }

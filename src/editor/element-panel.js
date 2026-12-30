@@ -69,6 +69,7 @@ export const initElementPanel = ({
   view,
   changeList,
   onChange,
+  onView,
   onOpenName,
   hasPictureFailed,
   hasPictureLoaded,
@@ -807,6 +808,7 @@ export const initElementPanel = ({
     const name = isEmail ? "Editor" : (selected?.label ?? nameSection(section));
     const label = isListOpen ? describeCount(email.countChanges()) : name;
     if (title.textContent !== label) title.textContent = label;
+    onView();
   };
 
   const select = (ref, message = "") => {
