@@ -6,9 +6,9 @@
     <meta name="robots" content="noindex, follow">
     <link rel="icon" type="image/svg+xml" href="./logo.svg">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-    <script type="module" crossorigin="" src="/email-templates/assets/preview-D4zH_IiM.js"></script>
+    <script type="module" crossorigin="" src="/email-templates/assets/preview-C1V_XoRE.js"></script>
     <link rel="modulepreload" crossorigin="" href="/email-templates/assets/saved-edits-DSzoxmS9.js">
-    <link rel="stylesheet" crossorigin="" href="/email-templates/assets/preview-DNGboTU5.css">
+    <link rel="stylesheet" crossorigin="" href="/email-templates/assets/preview-BEcT_VS_.css">
   </head>
   <body>
     <nav class="preview-toolbar" aria-label="Template preview controls">
@@ -120,6 +120,18 @@
           <path d="M6 12L10 8L14 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
         </svg>
       </button>
+      <!-- At the top right: beside the title, or on a phone in the bar that opens the panel. -->
+      <div class="change-summary" id="change-summary" hidden="">
+        <span class="sr-only" id="change-status" aria-live="polite"></span>
+        <span class="last-change" id="last-change" aria-hidden="true"></span>
+        <button class="text-button" type="button" id="reset-all">Reset all</button>
+        <button class="text-button" type="button" id="undo">
+          <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M7.5 4L4 7.5L7.5 11M4.5 7.5H12a4 4 0 0 1 0 8H8.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+          Undo
+        </button>
+      </div>
       <div class="rail-body" id="rail-body">
         <div class="panel-head" id="panel-head">
           <button class="text-button" type="button" id="show-email" hidden="">
@@ -164,27 +176,26 @@
           <p class="field-note" id="section-note" role="status"></p>
         </div>
       </div>
-      <!-- Takes the focus after the last undo, where Enter must do nothing. -->
-      <div class="rail-footer" id="rail-footer" role="group" aria-label="Changes and export" tabindex="-1">
+      <div class="rail-footer" id="rail-footer" role="group" aria-label="Checks and export">
         <div class="checks" id="checks">
           <div class="check" id="read-check" hidden="">
             <span id="read-count" role="status"></span>
-            <button class="text-button" type="button" id="next-read">Show text</button>
+            <button type="button" id="next-read" aria-describedby="read-count">
+              <span class="sr-only">Show text</span>
+              <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M8 5L13 10L8 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </button>
           </div>
           <div class="check" id="link-check" hidden="">
             <span id="link-count" role="status"></span>
-            <button class="text-button" type="button" id="next-link">Show link</button>
+            <button type="button" id="next-link" aria-describedby="link-count">
+              <span class="sr-only">Show link</span>
+              <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M8 5L13 10L8 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </button>
           </div>
-        </div>
-        <div class="change-summary" id="change-summary" hidden="">
-          <span class="sr-only" id="change-status" aria-live="polite"></span>
-          <span class="last-change" id="last-change" aria-hidden="true">
-            <span></span><span></span>
-          </span>
-          <button class="text-button" type="button" id="undo">Undo</button>
-          <button class="text-button" type="button" id="reset-all">
-            Reset all
-          </button>
         </div>
         <div class="export-buttons">
           <a class="action-button primary" id="download-link" download="">Download HTML</a>
