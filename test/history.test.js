@@ -81,7 +81,7 @@ test("a step is described as what happened", () => {
     "remove section": "Section removed",
     "reset all": "All changes taken back",
     "your brand": "Your brand added",
-    "your brand reset": "Your brand reset",
+    "your brand reset": "Your brand taken out",
     "bring back row": "Row is back",
     "remove copy": "Copy removed",
   };

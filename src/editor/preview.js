@@ -44,6 +44,7 @@ const logoCheck = document.getElementById("logo-check");
 const logoCount = document.getElementById("logo-count");
 const getNote = document.getElementById("get-note");
 const GET_NOTE = getNote.textContent;
+const removeBrandButton = document.getElementById("remove-brand");
 const addLinksButton = document.getElementById("add-links");
 const changeStatus = document.getElementById("change-status");
 const lastChange = document.getElementById("last-change");
@@ -430,6 +431,7 @@ const syncSteps = () => {
     const text = isNamed ? name.to : logo?.to ? "Your logo" : color?.to ?? "";
     brand = { text, color: color && color.from !== color.to ? color.to : undefined };
   }
+  removeBrandButton.hidden = !isBrandDone;
   const isLogoOld = hasOldLogo();
   if (isLogoOld) brand = { text: "Logo to add", isToDo: true };
   steps.sync({
@@ -662,6 +664,16 @@ document.getElementById("change-logo").addEventListener("click", () => {
 addLinksButton.addEventListener("click", ({ detail }) =>
   steps.open("links", { isKeyboard: detail === 0 }),
 );
+
+// Everything in this step goes back to how it was, as one change that Undo takes back.
+removeBrandButton.addEventListener("click", () => {
+  email.listChanges().filter(isBrandChange).forEach(email.resetChange);
+  recordChange({ name: "your brand reset" });
+  // They just took it out, so asking to use it again would be odd.
+  brandOffer.dismiss();
+  // The button is gone, so a keyboard user would lose their place.
+  document.querySelector("#step-brand .step-head").focus({ preventScroll: true });
+});
 
 const readBrandChanges = () => JSON.stringify(email.listChanges().filter(isBrandChange));
 

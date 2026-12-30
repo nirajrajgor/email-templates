@@ -364,6 +364,11 @@ body {
   margin-bottom: 0;
 }
 
+#remove-brand {
+  color: #b42318;
+  margin: 8px 0 -6px -6px;
+}
+
 .step-note.is-small {
   color: var(--muted);
   font-size: 12px;

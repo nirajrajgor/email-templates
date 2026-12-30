@@ -2368,6 +2368,48 @@ test("the closed brand step has a button that uses the brand", async ({ page }) 
   await expect(use).toHaveText("Use my color");
 });
 
+test("one button takes the brand out of an email, and Undo puts it back", async ({ page }) => {
+  await openEditor(page, "price-drop");
+  const remove = page.getByRole("button", { name: "Take my brand out" });
+  await expect(remove).toBeHidden();
+  const original = await readDownload(page);
+
+  // Set by hand, all three parts go at once, and the rest stays.
+  const name = page.getByLabel("Company name", { exact: true });
+  const color = page.getByLabel("Brand color hex value");
+  const logo = page.getByPlaceholder("Paste your logo's link");
+  await name.fill("Lumen");
+  await expect(remove).toBeVisible();
+  await color.fill("#6d28d9");
+  await logo.fill("https://lumen.example/logo.png");
+  await expect.poll(() => readDownload(page)).toContain("https://lumen.example/logo.png");
+  const branded = await readDownload(page);
+  // The second click lands on the step that moved up.
+  await remove.dblclick();
+  await expect(page.locator("#step-brand")).toHaveClass(/is-open/);
+  await expect(name).toHaveValue("Acme");
+  await expect(logo).toHaveValue("");
+  await expect(remove).toBeHidden();
+  await expectChanges(page, 0);
+  await expect(page.locator("#change-status")).toContainText("Your brand taken out");
+  await expect.poll(() => readDownload(page)).toBe(original);
+  await page.locator("#undo").click();
+  await expect.poll(() => readDownload(page)).toBe(branded);
+
+  // The same goes for a brand from another email, which stays at hand.
+  await openEditor(page, "referral");
+  await openHeading(page);
+  await page.getByLabel("Text", { exact: true }).fill("Give and get");
+  await openBrand(page);
+  await page.getByRole("button", { name: "Use my brand" }).click();
+  await remove.click();
+  await expect(name).toHaveValue("Acme");
+  await expect(page.locator("#brand-offer")).toHaveClass(/is-line/);
+  await expectChanges(page, 1);
+  await page.getByRole("button", { name: "Use my brand" }).click();
+  await expect(name).toHaveValue("Lumen");
+});
+
 test("a long brand name is cut short in the closed step", async ({ page }) => {
   await openEditor(page, "better-auth-verify-email");
   await page
