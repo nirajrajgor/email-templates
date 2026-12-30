@@ -86,7 +86,7 @@ const openInbox = async (page) => {
   await page.locator("#inbox-more").evaluate((more) => (more.open = true));
 };
 
-// "Take back all" is in the list of changes.
+// "Reset all" is in the list of changes.
 const resetAll = async (page) => {
   await page.locator("#show-changes").click();
   await page.locator("#reset-all").click();
@@ -570,7 +570,7 @@ test("a reset can be undone, also after another change", async ({ page }) => {
   const edited = await readDownload(page);
 
   await resetAll(page);
-  await expect(summary).toContainText("No changes. All changes taken back");
+  await expect(summary).toContainText("No changes. All changes reset");
   await expect(page.locator("#show-changes")).toBeHidden();
   await expect(brand).toHaveValue(original);
   await expect.poll(() => readDownload(page)).not.toContain("#7c3aed");
@@ -1905,11 +1905,11 @@ test("the changes, what is said about them and Undo fit on one line", async ({ p
 
   await page.setViewportSize({ width: 961, height: 720 });
   await resetAll(page);
-  await expect(page.locator("#last-change")).toHaveText("All changes taken back");
+  await expect(page.locator("#last-change")).toHaveText("All changes reset");
   await expectOneLine(["#last-change", "#undo"], 961);
 });
 
-test("one change can be taken back from the list, and the others stay", async ({ page }) => {
+test("one change can be reset from the list, and the others stay", async ({ page }) => {
   await openWithBrand(page, "replenishment-reminder");
   const email = page.frameLocator("#template-frame");
   const rows = page.locator("#change-rows > li");
@@ -1930,15 +1930,15 @@ test("one change can be taken back from the list, and the others stay", async ({
 
   await row("Your brand").getByRole("button").click();
   await expectChanges(page, 2);
-  await expect(row("Your brand")).toContainText("Taken out of this email");
+  await expect(row("Your brand")).toContainText("Removed from this email");
   await expect(row("Your brand").getByRole("button")).toHaveCount(0);
   await expect(email.getByText("ordered from Acme")).toBeVisible();
   await expect(email.locator("h1")).toHaveText("Time to reorder?");
 
-  await row("Removed row").getByRole("button", { name: "Bring back" }).click();
+  await row("Removed row").getByRole("button", { name: "Restore" }).click();
   await expect(email.getByText("Oat milk, barista")).toBeVisible();
   await expectChanges(page, 1);
-  await page.getByRole("button", { name: "Undo bring back row" }).click();
+  await page.getByRole("button", { name: "Undo restore row" }).click();
   await expect(email.getByText("Oat milk, barista")).toHaveCount(0);
   await expect(row("Removed row").getByRole("button")).toBeVisible();
   await expectChanges(page, 2);
@@ -2369,9 +2369,9 @@ test("the closed brand step has a button that uses the brand", async ({ page }) 
   await expect(use).toHaveText("Use my color");
 });
 
-test("one button takes the brand out of an email, and Undo puts it back", async ({ page }) => {
+test("one button removes the brand from an email, and Undo puts it back", async ({ page }) => {
   await openEditor(page, "price-drop");
-  const remove = page.getByRole("button", { name: "Take my brand out" });
+  const remove = page.getByRole("button", { name: "Remove brand" });
   await expect(remove).toBeHidden();
   const original = await readDownload(page);
 
@@ -2392,7 +2392,7 @@ test("one button takes the brand out of an email, and Undo puts it back", async 
   await expect(logo).toHaveValue("");
   await expect(remove).toBeHidden();
   await expectChanges(page, 0);
-  await expect(page.locator("#change-status")).toContainText("Your brand taken out");
+  await expect(page.locator("#change-status")).toContainText("Brand removed");
   await expect.poll(() => readDownload(page)).toBe(original);
   await page.locator("#undo").click();
   await expect.poll(() => readDownload(page)).toBe(branded);
@@ -2459,7 +2459,7 @@ test("someone who comes back sees their changes from last time", async ({ page }
   await expect(note).toBeHidden();
 
   await page.locator("#show-changes").click();
-  await page.getByRole("button", { name: "Take back all" }).click();
+  await page.getByRole("button", { name: "Reset all" }).click();
   await reloadEditor(page);
   await expect(note).toBeHidden();
 });

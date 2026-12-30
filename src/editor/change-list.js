@@ -3,14 +3,14 @@
 
 import { createButton, createElement } from "./offer-box.js";
 
-const ACTIONS = { removed: "Bring back", copied: "Remove copy", moved: "Move back" };
+const ACTIONS = { removed: "Restore", copied: "Remove copy", moved: "Move back" };
 const DONE = {
-  removed: "Back in the email",
+  removed: "Restored",
   copied: "Copy removed",
   moved: "Moved back",
   edited: "Back to the original",
 };
-const describeDone = ({ id, kind }) => (id === "brand" ? "Taken out of this email" : DONE[kind]);
+const describeDone = ({ id, kind }) => (id === "brand" ? "Removed from this email" : DONE[kind]);
 
 export const describeCount = (count) =>
   count ? `${count} ${count === 1 ? "change" : "changes"}` : "No changes";
@@ -52,7 +52,7 @@ export const initChangeList = ({ email, onReset }) => {
     text.append(name, " ", details);
     row.append(text);
     if (!isDone) {
-      const button = createButton("text-button", ACTIONS[kind] ?? "Take back", () => onReset(change));
+      const button = createButton("text-button", ACTIONS[kind] ?? "Reset", () => onReset(change));
       button.setAttribute("aria-describedby", text.id);
       row.append(button);
     }

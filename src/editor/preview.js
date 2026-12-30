@@ -391,7 +391,7 @@ const syncChangeSummary = () => {
   changeCount.textContent = describeCount(count);
   savedNote.textContent = isSaved ? " saved" : ", not saved";
   savedNote.classList.toggle("is-warning", !isSaved);
-  changesButton.title = "See your changes, and take back any of them";
+  changesButton.title = "See your changes, and reset any of them";
   // Beside the count there is room for a few words.
   let note = isFromOtherTab ? "From another tab" : "";
   if (!count && !note) note = step?.name === RESET_ALL ? lastText : "Changes save by themselves";
@@ -567,8 +567,9 @@ const emailView = createEmailView({
 });
 
 // What a step in the list of changes is called. See describeStep.
-const nameReset = ({ kind, noun, label }) => {
-  if (kind === "removed") return `bring back ${noun}`;
+const nameReset = ({ id, kind, noun, label }) => {
+  if (id === "brand") return "remove brand";
+  if (kind === "removed") return `restore ${noun}`;
   if (kind === "copied") return "remove copy";
   return `${kind === "moved" ? noun : label.toLowerCase()} reset`;
 };
@@ -666,7 +667,7 @@ addLinksButton.addEventListener("click", ({ detail }) =>
 // Everything in this step goes back to how it was, as one change that Undo takes back.
 removeBrandButton.addEventListener("click", () => {
   email.listChanges().filter(isBrandChange).forEach(email.resetChange);
-  recordChange({ name: "your brand reset" });
+  recordChange({ name: "remove brand" });
   // They just took it out, so asking to use it again would be odd.
   brandOffer.dismiss();
   // The button is gone, so a keyboard user would lose their place.
