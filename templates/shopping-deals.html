@@ -26,8 +26,17 @@
         .offer-image {
           margin: 0 auto !important;
         }
-        .discover-title {
-          font-size: 32px !important;
+        .shopping-hero-column {
+          padding: 20px !important;
+        }
+        .shopping-hero-image {
+          padding: 0 !important;
+        }
+        .offer-card {
+          padding: 20px !important;
+        }
+        .offer-name {
+          font-size: 20px !important;
         }
         .category-title {
           font-size: 16px !important;
@@ -45,11 +54,55 @@
         }
         .footer-nav-link {
           font-size: 14px !important;
-          padding: 10px 6px !important;
+          padding: 10px 4px !important;
         }
         .hero-gutter {
           padding-left: 0 !important;
           padding-right: 0 !important;
+        }
+      }
+      @media screen and (min-width: 480px) {
+        .side-by-side,
+        .footer-nav {
+          display: table !important;
+        }
+        .side-by-side {
+          width: 100% !important;
+        }
+        .shopping-hero-column,
+        .category-column,
+        .post-column,
+        .footer-nav-link {
+          display: table-cell !important;
+          max-width: none !important;
+        }
+        .shopping-hero-column {
+          width: 40% !important;
+          padding: 20px !important;
+        }
+        .shopping-hero-image {
+          width: 60% !important;
+          padding: 0 !important;
+        }
+        .category-column {
+          width: 33.33% !important;
+          vertical-align: middle !important;
+        }
+        .post-column {
+          width: 50% !important;
+        }
+        .footer-nav-link {
+          text-align: left !important;
+          vertical-align: middle !important;
+        }
+        .offer-card {
+          padding: 20px !important;
+        }
+        .offer-name {
+          font-size: 20px !important;
+        }
+        .discover-title {
+          font-size: 52px !important;
         }
       }
     </style>
@@ -59,6 +112,15 @@
         table,
         td {
           font-family: "Segoe UI", Arial, sans-serif !important;
+        }
+        .offer-card {
+          padding: 20px !important;
+        }
+        .offer-name {
+          font-size: 20px !important;
+        }
+        .discover-title {
+          font-size: 52px !important;
         }
       </style>
     <![endif]-->
@@ -101,70 +163,69 @@
             <!-- Main Content Section -->
             <tr>
               <td>
-                <table cellpadding="0" cellspacing="0" border="0" width="100%">
-                  <tr>
-                    <!-- Left Content (Text) -->
-                    <td
-                      class="shopping-hero-column"
-                      width="40%"
-                      style="padding: 20px; vertical-align: middle"
+                <div class="side-by-side" style="font-size: 0; text-align: center">
+                  <!--[if mso]><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="40%" valign="middle" style="padding: 20px"><![endif]-->
+                  <!-- Left Content (Text) -->
+                  <div
+                    class="shopping-hero-column"
+                    style="display: inline-block; max-width: 100%; padding: 20px 10px; text-align: left; vertical-align: middle; box-sizing: border-box; font-size: 16px"
+                  >
+                    <h1
+                      style="
+                        font-family: Arial, sans-serif;
+                        color: #ffffff;
+                        font-size: 24px;
+                        margin: 0;
+                        padding: 0;
+                      "
                     >
-                      <h1
-                        style="
-                          font-family: Arial, sans-serif;
-                          color: #ffffff;
-                          font-size: 24px;
-                          margin: 0;
-                          padding: 0;
-                        "
-                      >
-                        CYBER MONDAY
-                      </h1>
-                      <div
-                        class="deal-amount"
-                        style="
-                          font-family: Arial, sans-serif;
-                          color: #7cff64;
-                          font-size: 110px;
-                          font-weight: bold;
-                          line-height: 1;
-                        "
-                      >
-                        40%
-                      </div>
-                      <div
-                        class="deal-amount"
-                        style="
-                          font-family: Arial, sans-serif;
-                          color: #ffffff;
-                          font-size: 110px;
-                          font-weight: bold;
-                          margin-top: -20px;
-                          line-height: 1;
-                        "
-                      >
-                        OFF
-                      </div>
-                    </td>
-                    <!-- Right Content (Image) -->
-                    <td
-                      class="shopping-hero-column"
-                      width="60%"
-                      style="vertical-align: top"
+                      CYBER MONDAY
+                    </h1>
+                    <div
+                      class="deal-amount"
+                      style="
+                        font-family: Arial, sans-serif;
+                        color: #7cff64;
+                        font-size: 110px;
+                        font-weight: bold;
+                        line-height: 1;
+                      "
                     >
-                      <img
-                        src="https://nirajrajgor.github.io/email-templates/shoe-graphic.png"
-                        alt="Nike Sports Shoe"
-                        style="
-                          display: block;
-                          width: 100%;
-                          max-width: 300px;
-                          height: auto;
-                        "
-                      />
-                    </td>
-                  </tr>
-                </table>
+                      40%
+                    </div>
+                    <div
+                      class="deal-amount"
+                      style="
+                        font-family: Arial, sans-serif;
+                        color: #ffffff;
+                        font-size: 110px;
+                        font-weight: bold;
+                        margin-top: -20px;
+                        line-height: 1;
+                      "
+                    >
+                      OFF
+                    </div>
+                  </div>
+                  <!--[if mso]></td><td width="60%" valign="top"><![endif]-->
+                  <!-- Right Content (Image) -->
+                  <div
+                    class="shopping-hero-column shopping-hero-image"
+                    style="display: inline-block; width: 100%; max-width: 300px; text-align: left; vertical-align: top; box-sizing: border-box; font-size: 16px"
+                  >
+                    <img
+                      src="https://nirajrajgor.github.io/email-templates/shoe-graphic.png"
+                      alt="Nike Sports Shoe"
+                      style="
+                        display: block;
+                        width: 100%;
+                        max-width: 300px;
+                        height: auto;
+                      "
+                    />
+                  </div>
+                  <!--[if mso]></td></tr></table><![endif]-->
+                </div>
               </td>
             </tr>
 
@@ -214,10 +275,11 @@
                     <!-- First Row -->
                     <td class="offer-column" width="50%" style="padding: 5px">
                       <div
+                        class="offer-card"
                         style="
                           background-color: #2a2a2a;
                           border-radius: 12px;
-                          padding: 20px;
+                          padding: 20px 12px;
                         "
                       >
                         <p
@@ -245,10 +307,11 @@
                           "
                         />
                         <h3
+                          class="offer-name"
                           style="
                             font-family: Arial, sans-serif;
                             color: #ffffff;
-                            font-size: 20px;
+                            font-size: 17px;
                             margin: 10px 0 5px 0;
                           "
                         >
@@ -268,10 +331,11 @@
                     </td>
                     <td class="offer-column" width="50%" style="padding: 5px">
                       <div
+                        class="offer-card"
                         style="
                           background-color: #2a2a2a;
                           border-radius: 12px;
-                          padding: 20px;
+                          padding: 20px 12px;
                         "
                       >
                         <p
@@ -298,10 +362,11 @@
                           "
                         />
                         <h3
+                          class="offer-name"
                           style="
                             font-family: Arial, sans-serif;
                             color: #ffffff;
-                            font-size: 20px;
+                            font-size: 17px;
                             margin: 10px 0 5px 0;
                           "
                         >
@@ -324,10 +389,11 @@
                   <tr>
                     <td class="offer-column" width="50%" style="padding: 5px">
                       <div
+                        class="offer-card"
                         style="
                           background-color: #2a2a2a;
                           border-radius: 12px;
-                          padding: 20px;
+                          padding: 20px 12px;
                         "
                       >
                         <p
@@ -354,10 +420,11 @@
                           "
                         />
                         <h3
+                          class="offer-name"
                           style="
                             font-family: Arial, sans-serif;
                             color: #ffffff;
-                            font-size: 20px;
+                            font-size: 17px;
                             margin: 10px 0 5px 0;
                           "
                         >
@@ -377,10 +444,11 @@
                     </td>
                     <td class="offer-column" width="50%" style="padding: 5px">
                       <div
+                        class="offer-card"
                         style="
                           background-color: #2a2a2a;
                           border-radius: 12px;
-                          padding: 20px;
+                          padding: 20px 12px;
                         "
                       >
                         <p
@@ -407,10 +475,11 @@
                           "
                         />
                         <h3
+                          class="offer-name"
                           style="
                             font-family: Arial, sans-serif;
                             color: #ffffff;
-                            font-size: 20px;
+                            font-size: 17px;
                             margin: 10px 0 5px 0;
                           "
                         >
@@ -610,118 +679,122 @@
           </h2>
 
           <!-- Categories Grid -->
-          <table
-            cellpadding="0"
-            cellspacing="0"
-            border="0"
-            width="100%"
-          >
-            <tr>
-              <!-- Three equal columns for categories -->
-              <td class="category-column" width="33.33%" style="padding: 5px">
-                <table cellpadding="0" cellspacing="0" border="0" width="100%">
-                  <tr>
-                    <td style="background-color: #f5f5f5; border-radius: 8px">
-                      <h3
-                        class="category-title"
-                        style="
-                          font-family: Arial, sans-serif;
-                          color: #666666;
-                          font-size: 20px;
-                          margin: 0 0 60px 0;
-                          text-align: left;
-                          padding: 20px 20px 0;
-                        "
-                      >
-                        RUNNING
-                      </h3>
-                      <img
-                        class="category-image"
-                        src="https://nirajrajgor.github.io/email-templates/shoe-ai-gen.png"
-                        alt="Running Shoe"
-                        style="
-                          display: block;
-                          width: 100%;
-                          max-width: 160px;
-                          height: auto;
-                          margin: 0 auto;
-                        "
-                      />
-                    </td>
-                  </tr>
-                </table>
-              </td>
-
-              <td class="category-column" width="33.33%" style="padding: 5px">
-                <table cellpadding="0" cellspacing="0" border="0" width="100%">
-                  <tr>
-                    <td style="background-color: #f5f5f5; border-radius: 8px">
-                      <h3
-                        class="category-title"
-                        style="
-                          font-family: Arial, sans-serif;
-                          color: #666666;
-                          font-size: 20px;
-                          margin: 0 0 60px 0;
-                          text-align: left;
-                          padding: 20px 20px 0;
-                        "
-                      >
-                        LIFESTYLE
-                      </h3>
-                      <img
-                        class="category-image"
-                        src="https://nirajrajgor.github.io/email-templates/shoe-ai-gen.png"
-                        alt="Lifestyle Shoe"
-                        style="
-                          display: block;
-                          width: 100%;
-                          max-width: 160px;
-                          height: auto;
-                          margin: 0 auto;
-                        "
-                      />
-                    </td>
-                  </tr>
-                </table>
-              </td>
-
-              <td class="category-column" width="33.33%" style="padding: 5px">
-                <table cellpadding="0" cellspacing="0" border="0" width="100%">
-                  <tr>
-                    <td style="background-color: #f5f5f5; border-radius: 8px">
-                      <h3
-                        class="category-title"
-                        style="
-                          font-family: Arial, sans-serif;
-                          color: #666666;
-                          font-size: 20px;
-                          margin: 0 0 60px 0;
-                          text-align: left;
-                          font-weight: bold;
-                          padding: 20px 20px 0;
-                        "
-                      >
-                        TRAINER
-                      </h3>
-                      <img
-                        class="category-image"
-                        src="https://nirajrajgor.github.io/email-templates/shoe-ai-gen.png"
-                        alt="Trainer Shoe"
-                        style="
-                          display: block;
-                          width: 100%;
-                          max-width: 160px;
-                          height: auto;
-                          margin: 0 auto;
-                        "
-                      />
-                    </td>
-                  </tr>
-                </table>
-              </td>
-            </tr>
-          </table>
+          <div class="side-by-side" style="font-size: 0; text-align: center">
+            <!--[if mso]><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="33.33%" valign="top" style="padding: 5px"><![endif]-->
+            <!-- Three equal columns for categories -->
+            <div
+              class="category-column"
+              style="display: inline-block; width: 100%; max-width: 186.66px; padding: 5px; text-align: left; vertical-align: top; box-sizing: border-box; font-size: 16px"
+            >
+              <table cellpadding="0" cellspacing="0" border="0" width="100%">
+                <tr>
+                  <td style="background-color: #f5f5f5; border-radius: 8px">
+                    <h3
+                      class="category-title"
+                      style="
+                        font-family: Arial, sans-serif;
+                        color: #666666;
+                        font-size: 20px;
+                        margin: 0 0 60px 0;
+                        text-align: left;
+                        padding: 20px 20px 0;
+                      "
+                    >
+                      RUNNING
+                    </h3>
+                    <img
+                      class="category-image"
+                      src="https://nirajrajgor.github.io/email-templates/shoe-ai-gen.png"
+                      alt="Running Shoe"
+                      style="
+                        display: block;
+                        width: 100%;
+                        max-width: 160px;
+                        height: auto;
+                        margin: 0 auto;
+                      "
+                    />
+                  </td>
+                </tr>
+              </table>
+            </div>
+            <!--[if mso]></td><td width="33.33%" valign="top" style="padding: 5px"><![endif]-->
+            <div
+              class="category-column"
+              style="display: inline-block; width: 100%; max-width: 186.66px; padding: 5px; text-align: left; vertical-align: top; box-sizing: border-box; font-size: 16px"
+            >
+              <table cellpadding="0" cellspacing="0" border="0" width="100%">
+                <tr>
+                  <td style="background-color: #f5f5f5; border-radius: 8px">
+                    <h3
+                      class="category-title"
+                      style="
+                        font-family: Arial, sans-serif;
+                        color: #666666;
+                        font-size: 20px;
+                        margin: 0 0 60px 0;
+                        text-align: left;
+                        padding: 20px 20px 0;
+                      "
+                    >
+                      LIFESTYLE
+                    </h3>
+                    <img
+                      class="category-image"
+                      src="https://nirajrajgor.github.io/email-templates/shoe-ai-gen.png"
+                      alt="Lifestyle Shoe"
+                      style="
+                        display: block;
+                        width: 100%;
+                        max-width: 160px;
+                        height: auto;
+                        margin: 0 auto;
+                      "
+                    />
+                  </td>
+                </tr>
+              </table>
+            </div>
+            <!--[if mso]></td><td width="33.33%" valign="top" style="padding: 5px"><![endif]-->
+            <div
+              class="category-column"
+              style="display: inline-block; width: 100%; max-width: 186.66px; padding: 5px; text-align: left; vertical-align: top; box-sizing: border-box; font-size: 16px"
+            >
+              <table cellpadding="0" cellspacing="0" border="0" width="100%">
+                <tr>
+                  <td style="background-color: #f5f5f5; border-radius: 8px">
+                    <h3
+                      class="category-title"
+                      style="
+                        font-family: Arial, sans-serif;
+                        color: #666666;
+                        font-size: 20px;
+                        margin: 0 0 60px 0;
+                        text-align: left;
+                        font-weight: bold;
+                        padding: 20px 20px 0;
+                      "
+                    >
+                      TRAINER
+                    </h3>
+                    <img
+                      class="category-image"
+                      src="https://nirajrajgor.github.io/email-templates/shoe-ai-gen.png"
+                      alt="Trainer Shoe"
+                      style="
+                        display: block;
+                        width: 100%;
+                        max-width: 160px;
+                        height: auto;
+                        margin: 0 auto;
+                      "
+                    />
+                  </td>
+                </tr>
+              </table>
+            </div>
+            <!--[if mso]></td></tr></table><![endif]-->
+          </div>
 
           <!-- View All Button -->
           <div style="margin-top: 40px">
@@ -772,174 +845,165 @@
           </h2>
 
           <!-- Posts Container -->
-          <table
-            cellpadding="0"
-            cellspacing="0"
-            border="0"
-            width="100%"
-          >
-            <tr>
-              <!-- Left Post -->
-              <td
-                class="post-column"
-                width="50%"
-                align="left"
-                style="padding: 5px; vertical-align: top"
-              >
-                <table cellpadding="0" cellspacing="0" border="0" width="100%">
-                  <tr>
-                    <td
+          <div class="side-by-side" style="font-size: 0; text-align: center">
+            <!--[if mso]><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="50%" valign="top" style="padding: 5px"><![endif]-->
+            <!-- Left Post -->
+            <div
+              class="post-column"
+              style="display: inline-block; width: 100%; max-width: 280px; padding: 5px; text-align: left; vertical-align: top; box-sizing: border-box; font-size: 16px"
+            >
+              <table cellpadding="0" cellspacing="0" border="0" width="100%">
+                <tr>
+                  <td
+                    style="
+                      background-color: #27272c;
+                      border-radius: 8px;
+                      padding: 15px;
+                    "
+                  >
+                    <!-- Post Image -->
+                    <img
+                      src="https://nirajrajgor.github.io/email-templates/shoe-ai-gen.png"
+                      alt="Upcoming Release Sneakers"
                       style="
-                        background-color: #27272c;
-                        border-radius: 8px;
-                        padding: 15px;
+                        display: block;
+                        width: 100%;
+                        height: auto;
+                        border-radius: 4px;
+                      "
+                    />
+
+                    <!-- Post Title -->
+                    <h3
+                      style="
+                        font-family: Arial, sans-serif;
+                        color: #ffffff;
+                        font-size: 24px;
+                        margin: 20px 0 10px 0;
+                        line-height: 1.2;
                       "
                     >
-                      <!-- Post Image -->
-                      <img
-                        src="https://nirajrajgor.github.io/email-templates/shoe-ai-gen.png"
-                        alt="Upcoming Release Sneakers"
-                        style="
-                          display: block;
-                          width: 100%;
-                          height: auto;
-                          border-radius: 4px;
-                        "
-                      />
+                      Upcoming Release Sneak Peek
+                    </h3>
 
-                      <!-- Post Title -->
-                      <h3
-                        style="
-                          font-family: Arial, sans-serif;
-                          color: #ffffff;
-                          font-size: 24px;
-                          margin: 20px 0 10px 0;
-                          line-height: 1.2;
-                        "
-                      >
-                        Upcoming Release Sneak Peek
-                      </h3>
-
-                      <!-- Post Description -->
-                      <p
-                        style="
-                          font-family: Arial, sans-serif;
-                          color: #a0a0a0;
-                          font-size: 14px;
-                          line-height: 1.4;
-                          margin: 0 0 20px 0;
-                        "
-                      >
-                        Be among the first to see next year's essential
-                        sneakers! We're offering you an exclusive look at the
-                        new styles...
-                      </p>
-
-                      <!-- Read More Button -->
-                      <div
-                        style="
-                          border: 1px solid #ffffff;
-                          padding: 12px 25px;
-                          text-align: center;
-                          display: inline-block;
-                        "
-                      >
-                        <a
-                          href="#"
-                          style="
-                            font-family: Arial, sans-serif;
-                            color: #ffffff;
-                            font-size: 14px;
-                            text-decoration: none;
-                            text-transform: uppercase;
-                            display: inline-block;
-                          "
-                        >
-                          Read More
-                        </a>
-                      </div>
-                    </td>
-                  </tr>
-                </table>
-              </td>
-
-              <!-- Right Post -->
-              <td
-                class="post-column post-column-2"
-                width="50%"
-                align="left"
-                style="padding: 5px; vertical-align: top"
-              >
-                <table cellpadding="0" cellspacing="0" border="0" width="100%">
-                  <tr>
-                    <td
+                    <!-- Post Description -->
+                    <p
                       style="
-                        background-color: #27272c;
-                        border-radius: 8px;
-                        padding: 15px;
+                        font-family: Arial, sans-serif;
+                        color: #a0a0a0;
+                        font-size: 14px;
+                        line-height: 1.4;
+                        margin: 0 0 20px 0;
                       "
                     >
-                      <!-- Post Image -->
-                      <img
-                        src="https://nirajrajgor.github.io/email-templates/shoe-ai-gen.png"
-                        alt="Most Wanted Sneakers"
-                        style="
-                          display: block;
-                          width: 100%;
-                          height: auto;
-                          border-radius: 4px;
-                        "
-                      />
+                      Be among the first to see next year's essential
+                      sneakers! We're offering you an exclusive look at the
+                      new styles...
+                    </p>
 
-                      <!-- Post Title -->
-                      <h3
-                        style="
-                          font-family: Arial, sans-serif;
-                          color: #ffffff;
-                          font-size: 24px;
-                          margin: 20px 0 10px 0;
-                          line-height: 1.2;
-                        "
-                      >
-                        This Week's Most Wanted Picks
-                      </h3>
-
-                      <!-- Post Description -->
-                      <p
-                        style="
-                          font-family: Arial, sans-serif;
-                          color: #a0a0a0;
-                          font-size: 14px;
-                          line-height: 1.4;
-                          margin: 0 0 20px 0;
-                        "
-                      >
-                        Discover the styles our community loves this December.
-                        Including user reviews and tips...
-                      </p>
-
-                      <!-- Read More Button -->
+                    <!-- Read More Button -->
+                    <div
+                      style="
+                        border: 1px solid #ffffff;
+                        padding: 12px 25px;
+                        text-align: center;
+                        display: inline-block;
+                      "
+                    >
                       <a
                         href="#"
                         style="
-                          display: inline-block;
-                          border: 1px solid #ffffff;
-                          padding: 12px 25px;
                           font-family: Arial, sans-serif;
                           color: #ffffff;
                           font-size: 14px;
                           text-decoration: none;
                           text-transform: uppercase;
+                          display: inline-block;
                         "
                       >
                         Read More
                       </a>
-                    </td>
-                  </tr>
-                </table>
-              </td>
-            </tr>
-          </table>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </div>
+            <!--[if mso]></td><td width="50%" valign="top" style="padding: 5px"><![endif]-->
+            <!-- Right Post -->
+            <div
+              class="post-column post-column-2"
+              style="display: inline-block; width: 100%; max-width: 280px; padding: 5px; text-align: left; vertical-align: top; box-sizing: border-box; font-size: 16px"
+            >
+              <table cellpadding="0" cellspacing="0" border="0" width="100%">
+                <tr>
+                  <td
+                    style="
+                      background-color: #27272c;
+                      border-radius: 8px;
+                      padding: 15px;
+                    "
+                  >
+                    <!-- Post Image -->
+                    <img
+                      src="https://nirajrajgor.github.io/email-templates/shoe-ai-gen.png"
+                      alt="Most Wanted Sneakers"
+                      style="
+                        display: block;
+                        width: 100%;
+                        height: auto;
+                        border-radius: 4px;
+                      "
+                    />
+
+                    <!-- Post Title -->
+                    <h3
+                      style="
+                        font-family: Arial, sans-serif;
+                        color: #ffffff;
+                        font-size: 24px;
+                        margin: 20px 0 10px 0;
+                        line-height: 1.2;
+                      "
+                    >
+                      This Week's Most Wanted Picks
+                    </h3>
+
+                    <!-- Post Description -->
+                    <p
+                      style="
+                        font-family: Arial, sans-serif;
+                        color: #a0a0a0;
+                        font-size: 14px;
+                        line-height: 1.4;
+                        margin: 0 0 20px 0;
+                      "
+                    >
+                      Discover the styles our community loves this December.
+                      Including user reviews and tips...
+                    </p>
+
+                    <!-- Read More Button -->
+                    <a
+                      href="#"
+                      style="
+                        display: inline-block;
+                        border: 1px solid #ffffff;
+                        padding: 12px 25px;
+                        font-family: Arial, sans-serif;
+                        color: #ffffff;
+                        font-size: 14px;
+                        text-decoration: none;
+                        text-transform: uppercase;
+                      "
+                    >
+                      Read More
+                    </a>
+                  </td>
+                </tr>
+              </table>
+            </div>
+            <!--[if mso]></td></tr></table><![endif]-->
+          </div>
         </td>
       </tr>
       <!-- Discover Section -->
@@ -980,7 +1044,7 @@
                   style="
                     font-family: Arial, sans-serif;
                     color: #1e1e1e;
-                    font-size: 52px;
+                    font-size: 32px;
                     line-height: 1.2;
                     margin: 0 0 15px 0;
                     text-transform: uppercase;
@@ -1079,75 +1143,60 @@
           />
 
           <!-- Navigation Links -->
-          <table
-            cellpadding="0"
-            cellspacing="0"
-            border="0"
-            style="margin-bottom: 30px"
-          >
-            <tr>
-              <td>
-                <a
-                  class="footer-nav-link"
-                  href="#"
-                  style="
-                    font-family: Arial, sans-serif;
-                    color: #a6a6a6;
-                    font-size: 20px;
-                    display: inline-block;
-                    padding: 0 15px;
-                    text-decoration: underline;
-                  "
-                  >VIEW ALL</a
-                >
-              </td>
-              <td>
-                <a
-                  class="footer-nav-link"
-                  href="#"
-                  style="
-                    font-family: Arial, sans-serif;
-                    color: #a6a6a6;
-                    font-size: 20px;
-                    display: inline-block;
-                    padding: 0 15px;
-                    text-decoration: underline;
-                  "
-                  >NEW ARRIVALS</a
-                >
-              </td>
-              <td>
-                <a
-                  class="footer-nav-link"
-                  href="#"
-                  style="
-                    font-family: Arial, sans-serif;
-                    color: #a6a6a6;
-                    font-size: 20px;
-                    display: inline-block;
-                    padding: 0 15px;
-                    text-decoration: underline;
-                  "
-                  >OFFERS</a
-                >
-              </td>
-              <td>
-                <a
-                  class="footer-nav-link"
-                  href="#"
-                  style="
-                    font-family: Arial, sans-serif;
-                    color: #a6a6a6;
-                    font-size: 20px;
-                    display: inline-block;
-                    padding: 0 15px;
-                    text-decoration: underline;
-                  "
-                  >BRANDS</a
-                >
-              </td>
-            </tr>
-          </table>
+          <div class="footer-nav" style="margin: 0 auto 30px; font-size: 0; text-align: center">
+            <a
+              class="footer-nav-link"
+              href="#"
+              style="
+                font-family: Arial, sans-serif;
+                color: #a6a6a6;
+                font-size: 20px;
+                display: inline-block;
+                padding: 0 15px;
+                text-decoration: underline;
+              "
+              >VIEW ALL</a
+            >
+            <a
+              class="footer-nav-link"
+              href="#"
+              style="
+                font-family: Arial, sans-serif;
+                color: #a6a6a6;
+                font-size: 20px;
+                display: inline-block;
+                padding: 0 15px;
+                text-decoration: underline;
+              "
+              >NEW ARRIVALS</a
+            >
+            <a
+              class="footer-nav-link"
+              href="#"
+              style="
+                font-family: Arial, sans-serif;
+                color: #a6a6a6;
+                font-size: 20px;
+                display: inline-block;
+                padding: 0 15px;
+                text-decoration: underline;
+              "
+              >OFFERS</a
+            >
+            <a
+              class="footer-nav-link"
+              href="#"
+              style="
+                font-family: Arial, sans-serif;
+                color: #a6a6a6;
+                font-size: 20px;
+                display: inline-block;
+                padding: 0 15px;
+                text-decoration: underline;
+              "
+              >BRANDS</a
+            >
+          </div>
 
           <!-- Social Media Icons -->
           <table
