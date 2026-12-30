@@ -6,6 +6,7 @@
 // focus are put back after each one.
 
 import { findClickedPlace, readPress } from "./click-place.js";
+import { markTyping, TYPING_CSS } from "./typing-mark.js";
 
 // The keyboard focus ring: a blue line with a white one inside it, which keeps
 // it visible on a blue button or a dark card.
@@ -16,6 +17,11 @@ const RING_WIDTH = RING_LINE + RING_GAP;
 // Without the pointer cursor, Safari on iPhone ignores taps on plain text.
 const HIGHLIGHT_CSS = `
   [data-edit-id] { cursor: pointer; }
+  /* A click on these is enough to type, with a mouse. */
+  @media (pointer: fine) {
+    [data-edit-text] { cursor: text; }
+    [data-edit-text][data-edit-hover]:not([data-edit-selected]) { box-shadow: inset 0 0 0 9999px rgba(37, 99, 235, 0.09) !important; }
+  }
   /* A drag would take the link along, instead of selecting its words. */
   a { -webkit-user-drag: none; }
   [data-edit-empty] { outline: 1px dashed #98a2b3; outline-offset: 2px; }
@@ -28,6 +34,7 @@ const HIGHLIGHT_CSS = `
   /* Over the section, so that it also shows where the section has a color of its own. */
   #edit-removal { background: rgba(217, 45, 32, 0.16); box-shadow: inset 0 0 0 2px #d92d20; pointer-events: none; position: absolute; z-index: 2147483647; }
   [data-edit-inset]:focus-visible { outline-offset: -${RING_LINE}px !important; box-shadow: inset 0 0 0 ${RING_WIDTH}px #fff !important; }
+  ${TYPING_CSS}
 `;
 
 // Whether a focus ring around the element would be cut off, by the edge of the
@@ -65,6 +72,8 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
   let outlined = { section: null, selected: null };
   // The section that would be removed, while someone is about to.
   let removalRef = null;
+  // The text that someone types in, and where: { ref, text, start, end }.
+  let typing = null;
   // The element that has the keyboard focus in the email, or had it last.
   let focusedRef = null;
   // Whether that element shows its focus ring, which it has to keep in a redraw.
@@ -109,6 +118,10 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
     doc.documentElement.append(cover);
   };
 
+  const syncTyping = () => {
+    if (doc) markTyping(doc, typing && find(typing.ref), typing ?? undefined);
+  };
+
   const scrollTo = (ref, block = "nearest") => find(ref)?.scrollIntoView({ block });
 
   const findHovered = (element) => {
@@ -116,11 +129,13 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
     return ref && (email.describe(ref)?.id ?? null);
   };
 
-  // Everything a click can pick becomes a Tab stop, in the order of the email.
+  // Everything a click can pick becomes a Tab stop, in the order of the email. The texts
+  // also get the pointer of a text.
   const addTabStops = () => {
     doc.querySelectorAll("[data-edit-id]").forEach((node) => {
       const ref = node.dataset.editId;
       const element = email.describe(ref);
+      if (element?.fields.some(({ kind }) => kind === "rich")) node.dataset.editText = "";
       if (element?.id !== ref) {
         // A link in a sentence opens with the sentence.
         if (node.tagName === "A") node.tabIndex = -1;
@@ -136,6 +151,7 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
     outline(outlined);
     markRemoval(removalRef);
     addTabStops();
+    syncTyping();
     // Replacing the email drops the focus of the element that had it.
     if (focusedRef !== null && document.activeElement === frame) {
       find(focusedRef)?.focus({ preventScroll: true, focusVisible: hasRing || undefined });
@@ -203,6 +219,9 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
       mark("data-edit-hover", pointerType === "touch" ? null : findHovered(target)),
     );
     doc.addEventListener("mouseleave", () => mark("data-edit-hover", null));
+    // A picture that loads can move the text away from the caret.
+    ["load", "error"].forEach((type) => doc.addEventListener(type, syncTyping, true));
+    doc.defaultView.addEventListener("resize", syncTyping);
   };
 
   return {
@@ -222,6 +241,26 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
     outline,
     // Shows in red what the Remove button would take, or nothing for null.
     markRemoval,
+    isTyping: () => typing !== null,
+    // Takes the text that someone types in from a newer version of the email. Returns
+    // whether it is in both. Call showRedrawn after it.
+    replaceTyped: (next) => {
+      const element = typing && find(typing.ref);
+      const newer = element && next.querySelector(`[data-edit-id="${typing.ref}"]`);
+      if (newer) element.replaceWith(newer);
+      return Boolean(newer);
+    },
+    // Shows the caret or the selected words of the box in the panel, or nothing for null.
+    showTyping: (next) => {
+      typing = next;
+      // The words that a double-click selected are selected in the box now, and stay
+      // selected here only as long as they are there.
+      const selection = doc?.getSelection();
+      if (typing && !selection.isCollapsed) {
+        selection.collapse(selection.anchorNode, selection.anchorOffset);
+      }
+      syncTyping();
+    },
     scrollTo,
     // Shows an element without selecting it.
     point: (ref) => {

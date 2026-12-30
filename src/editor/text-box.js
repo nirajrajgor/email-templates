@@ -96,8 +96,9 @@ const trimSelection = (text, { start, end }) => {
 
 // onInput gets the new runs, with a number that stays the same while someone types in
 // one place, or with the name of a button. onLink gets the mark of a link that is new, or
-// that someone wants to edit.
-export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
+// that someone wants to edit. onSelect gets the text with the selection in it, as { text,
+// start, end }, or null once the focus is elsewhere.
+export const createTextBox = ({ field, id, labelId, onInput, onLink, onSelect }) => {
   const { kindOf, known } = field;
   const isLink = (mark) => kindOf(mark) === "link";
   let runs = field.value;
@@ -187,8 +188,10 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
   const syncSelection = () => {
     const next = root.contains(document.activeElement) && readSelection(box);
     if (!next) return;
+    const isSame = selection?.start === next.start && selection.end === next.end;
     selection = next;
     followCaret(next);
+    if (!isSame) onSelect({ text: toText(runs), ...next });
   };
 
   const toggle = (kind) => {
@@ -250,7 +253,9 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
     const used = listMarks(runs);
     typing = { at, marks: marks.filter((mark) => used.includes(mark)) };
     lastCaret = { id, at, text: toText(runs) };
-    return { start: at, end: at };
+    selection = { start: at, end: at };
+    onSelect({ text: toText(runs), ...selection });
+    return selection;
   };
 
   const followCaret = ({ start, end }) => {
@@ -309,6 +314,7 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
   root.addEventListener("focusout", (event) => {
     if (root.contains(event.relatedTarget)) return;
     selection = null;
+    onSelect(null);
     hint.textContent = "";
     syncButtons();
   });

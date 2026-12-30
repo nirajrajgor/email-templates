@@ -239,7 +239,10 @@ test("dark mode never shows a light email after an edit", async ({ page }) => {
   await openHeading(page);
   await page.locator("#element-fields [role=textbox]").first().fill("Edited");
   await expect(body).toContainText("Edited");
-  expect(await page.evaluate(() => window.wasDark)).toEqual([true]);
+  // The text is drawn first, and then the whole email.
+  await expect(body.locator("h1")).toHaveAttribute("data-dark-sim-original");
+  await expect.poll(() => page.evaluate(() => window.wasDark)).toEqual([true]);
+  await expect(body.locator("h1")).toHaveAttribute("data-dark-sim-original");
   expect(await readDownload(page)).not.toContain("data-dark-sim");
 
   await selectOption(page, "#dark-menu-button", '[data-dark-mode="none"]');
@@ -470,10 +473,13 @@ test("a click or key press during a redraw still selects", async ({ page }) => {
 
   // Longer than the wait before a redraw, which then has to wait for the release.
   await text.fill("Edited");
+  const pressed = await other.elementHandle();
+  const isThere = () => pressed.evaluate((element) => element.isConnected);
   await page.mouse.down();
   await page.waitForTimeout(300);
-  await expect(heading).not.toHaveText("Edited");
+  expect(await isThere()).toBe(true);
   await page.mouse.up();
+  await expect.poll(isThere).toBe(false);
   await expect(text).toHaveText("Top pages");
   await expect(heading).toHaveText("Edited");
 
@@ -652,7 +658,7 @@ test("the page opens on the whole email, and changes can be undone", async ({
 
   const settings = page.locator("#email-settings");
   await expect(page.locator("#panel-title")).toHaveText("Editor");
-  await expect(page.getByText("Click any text in the email and type. Click anything else to edit it here.")).toBeInViewport();
+  await expect(page.getByText("Click anything in the email to edit it.")).toBeInViewport();
   await expect(brand).toBeVisible();
   await expect(email.locator("[data-edit-selected]")).toHaveCount(0);
 
@@ -686,7 +692,7 @@ test("the page opens on the whole email, and changes can be undone", async ({
   // A click beside the email clears the outline for a clean look.
   await page.locator("#preview-stage").click({ position: { x: 4, y: 200 } });
   await expect(email.locator("[data-edit-selected]")).toHaveCount(0);
-  await expect(page.getByText("Click any text in the email and type. Click anything else to edit it here.")).toBeVisible();
+  await expect(page.getByText("Click anything in the email to edit it.")).toBeVisible();
 });
 
 test("sections can be moved, duplicated and removed", async ({ page, context }) => {
@@ -3280,6 +3286,152 @@ test("a button and a heading take the caret too, and a picture leaves the focus 
   expect(await page.evaluate(() => document.activeElement.closest("#customize-panel"))).toBeNull();
 });
 
+// What the email shows of the typing: where the caret is, against the letters around it, or
+// the words that are selected.
+const readTyping = (page) =>
+  page.locator("#template-frame").evaluate((frame) => {
+    const doc = frame.contentDocument;
+    const caret = doc.getElementById("edit-caret")?.getBoundingClientRect();
+    const words = [...(doc.defaultView.CSS.highlights.get("typing") ?? [])].map(String);
+    return { caret: caret && { x: caret.left + 1, y: caret.top + caret.height / 2 }, words };
+  });
+// The left edge of a letter in the email, in the same pixels.
+const readLetter = (page, words, at = 0) =>
+  page.locator("#template-frame").evaluate(
+    (frame, [text, offset]) => {
+      const doc = frame.contentDocument;
+      const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const index = walker.currentNode.data.indexOf(text);
+        if (index < 0) continue;
+        const range = doc.createRange();
+        range.setStart(walker.currentNode, index + offset);
+        range.setEnd(walker.currentNode, index + offset + 1);
+        const { left, right, top, height } = range.getBoundingClientRect();
+        return { left, right, y: top + height / 2 };
+      }
+      return null;
+    },
+    [words, at],
+  );
+const expectCaret = async (page, words, at, side = "left") => {
+  await expect
+    .poll(async () => {
+      const [{ caret }, letter] = [await readTyping(page), await readLetter(page, words, at)];
+      if (!caret || !letter) return null;
+      return Math.abs(caret.x - letter[side]) < 2 && Math.abs(caret.y - letter.y) < 4;
+    })
+    .toBe(true);
+};
+
+test("the email shows the caret and the selected words, and they follow the typing", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openEditor(page, "policy-update");
+  const box = page.getByLabel("Text", { exact: true });
+  expect(await readTyping(page)).toEqual({ words: [] });
+
+  await clickLetter(page, "Using Acme after", { at: 11 });
+  await expectCaret(page, "Using Acme after", 11);
+  await page.keyboard.type("long ");
+  await expectCaret(page, "Using Acme long after", 16);
+  await page.keyboard.press("ArrowLeft");
+  await expectCaret(page, "Using Acme long after", 15);
+  // The caret stays when the whole email is drawn again.
+  await waitForRedraw(page);
+  await expectCaret(page, "Using Acme long after", 15);
+
+  await clickLetter(page, "needed", { at: 3, clickCount: 2 });
+  expect(await readTyping(page)).toEqual({ words: ["needed"] });
+  await page.keyboard.type("required");
+  await expectCaret(page, "required", 7, "right");
+  expect((await readTyping(page)).words).toEqual([]);
+
+  // Where a line wraps, the caret is before the letter that was clicked.
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("word ".repeat(30) + "last");
+  await waitForRedraw(page);
+  const wrapped = await page.locator("#template-frame").evaluate((frame) => {
+    const doc = frame.contentDocument;
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    while (!walker.nextNode().data.includes("word word"));
+    const node = walker.currentNode;
+    const topOf = (index) => {
+      const range = doc.createRange();
+      range.setStart(node, index);
+      range.setEnd(node, index + 1);
+      return range.getBoundingClientRect().top;
+    };
+    const first = node.data.indexOf("word");
+    let index = first;
+    while (topOf(index) === topOf(first)) index += 5;
+    return index - first;
+  });
+  await clickLetter(page, "word word", { at: wrapped });
+  await expectCaret(page, "word word", wrapped);
+
+  // Nothing is left once the focus is elsewhere, or nothing is selected.
+  await page.locator('#element-fields .color-row input[type="text"]').first().focus();
+  expect(await readTyping(page)).toEqual({ words: [] });
+  await box.focus();
+  await expect.poll(async () => Boolean((await readTyping(page)).caret)).toBe(true);
+  await openWholeEmail(page);
+  expect(await readTyping(page)).toEqual({ words: [] });
+  expect(await readDownload(page)).not.toMatch(/edit-caret|data-edit/);
+});
+
+test("the caret has a place after spaces, on a new line and in an empty text", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openEditor(page, "replenishment-reminder");
+  await clickLetter(page, "Running low?", { at: 3 });
+  await page.keyboard.press("End");
+  await expectCaret(page, "Running low?", 11, "right");
+  const end = await readLetter(page, "Running low?", 11);
+  await page.keyboard.type("  ");
+  await expect.poll(async () => (await readTyping(page)).caret.x).toBeGreaterThan(end.right + 8);
+
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await readTyping(page)).caret.y).toBeGreaterThan(end.y + 20);
+  await page.keyboard.type("Monday");
+  await expectCaret(page, "Monday", 6, "right");
+
+  const first = await readLetter(page, "Running low?");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
+  await expect
+    .poll(async () => {
+      const { x, y } = (await readTyping(page)).caret;
+      return Math.abs(x - first.left) < 2 && Math.abs(y - first.y) < 4;
+    })
+    .toBe(true);
+  await page.keyboard.type("New");
+  await expectCaret(page, "New", 2, "right");
+
+  // On a button, the caret has the color of its words.
+  await clickLetter(page, "Reorder all", { at: 4 });
+  await expectCaret(page, "Reorder all", 4);
+  await expect(page.frameLocator("#template-frame").locator("#edit-caret")).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+});
+
+test("the pointer shows which parts of the email are text", async ({ page }) => {
+  await openEditor(page, "policy-update");
+  const email = page.frameLocator("#template-frame");
+  await expect(email.locator("h1")).toHaveCSS("cursor", "text");
+  await expect(email.getByRole("link", { name: "Privacy settings" })).toHaveCSS("cursor", "text");
+  await expect(email.getByRole("link", { name: "Review the changes" })).toHaveCSS("cursor", "text");
+  await expect(email.locator("img[data-edit-id]").first()).toHaveCSS("cursor", "pointer");
+
+  await email.locator("h1").hover();
+  await expect(email.locator("h1")).toHaveCSS("box-shadow", /9999px/);
+  // The tint would change how a color looks that someone is choosing.
+  await email.locator("h1").click();
+  await expect(email.locator("h1")).not.toHaveCSS("box-shadow", /9999px/);
+});
+
 test("a click far down a long text shows the caret in the box", async ({ page }) => {
   await openEditor(page, "music-event-promotion");
   const box = page.getByLabel("Text", { exact: true });
@@ -3310,6 +3462,12 @@ test.describe("on a touch screen", () => {
     const box = page.getByLabel("Text", { exact: true });
     await expect(box).toHaveText("Top pages");
     await expect(box).not.toBeFocused();
+
+    // Safari on iPhone ignores a tap on a text without this pointer.
+    await expect(text).toHaveCSS("cursor", "pointer");
+    await box.tap();
+    await page.keyboard.type("!");
+    expect(await readTyping(page)).toEqual({ words: [] });
   });
 
   test("one tap goes back to the editor after typing, and leaves no outline", async ({ page }) => {

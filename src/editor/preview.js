@@ -114,10 +114,14 @@ const replaceEmail = (doc, html) => {
   settle();
 };
 
+const readShownHtml = () => {
+  const html = email.getHtml({ withIds: true });
+  return stripsEmbeddedCss(viewportMode) ? removeStyleBlocks(html) : html;
+};
+
 const renderFrame = () => {
   if (!email.isLoaded()) return;
-  const html = email.getHtml({ withIds: true });
-  const shown = stripsEmbeddedCss(viewportMode) ? removeStyleBlocks(html) : html;
+  const shown = readShownHtml();
   if (attachedDocument && attachedDocument === frame.contentDocument) {
     replaceEmail(attachedDocument, shown);
     return;
@@ -478,6 +482,22 @@ const restartUpdateTimer = (delay = 150) => {
   }, delay);
 };
 
+// The redraw waits for a pause, but the caret in the email has to move along with the words.
+// So the text that someone types in is drawn right away, and the rest of the email later.
+let typedRequest;
+const renderTyped = () => {
+  const isWaiting = updateTimer !== null && !isHeld;
+  if (!isWaiting || !attachedDocument || attachedDocument !== frame.contentDocument) return;
+  const next = new DOMParser().parseFromString(readShownHtml(), "text/html");
+  if (!emailView.replaceTyped(next)) return;
+  syncFrameDarkSimulation();
+  emailView.showRedrawn();
+};
+const renderTypedSoon = () => {
+  cancelAnimationFrame(typedRequest);
+  if (emailView.isTyping()) typedRequest = requestAnimationFrame(renderTyped);
+};
+
 // Everything beside the email that shows something of it, so a change can't miss a part.
 // - from: "name", "colors" or "panel" when the change was made there. That one shows it
 //   already, and drawing it again would disturb who is typing.
@@ -552,7 +572,10 @@ const emailView = createEmailView({
 const elementPanel = initElementPanel({
   email,
   view: emailView,
-  onChange: (change) => recordChange(change, { from: "panel" }),
+  onChange: (change) => {
+    recordChange(change, { from: "panel" });
+    renderTypedSoon();
+  },
   onOpenName: () => {
     elementPanel.deselect();
     companyName.focus();

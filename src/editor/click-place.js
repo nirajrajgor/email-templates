@@ -1,6 +1,7 @@
-// Where in a text someone clicked in the email, for the box that edits that text.
+// Where in a text someone clicked in the email, for the box that edits that text. And the
+// other way around: where the email shows a place in that text.
 
-import { findShownPlace, findWord } from "../email/rich-text.js";
+import { countShown, findShownPlace, findWord } from "../email/rich-text.js";
 
 // The characters of an element as the page has them, with "\n" only for a line break.
 const read = (node) =>
@@ -73,4 +74,66 @@ export const findClickedPlace = (root, click, text, press) => {
   if (!isDrag || !from || !isIn(from[0])) return { start: place, end: place };
   const other = toPlace(from);
   return { start: Math.min(place, other), end: Math.max(place, other) };
+};
+
+// Each place in the text nodes of an element and behind its line breaks, with how many of
+// the characters from read are before it.
+const listPoints = (root) => {
+  const points = [];
+  let count = 0;
+  const walk = (node) =>
+    node.childNodes.forEach((child, index) => {
+      if (child.nodeType === Node.TEXT_NODE) {
+        for (let offset = 0; offset <= child.length; offset += 1) {
+          points.push({ node: child, offset, count: count + offset });
+        }
+        count += child.length;
+      } else if (child.nodeName === "BR") {
+        count += 1;
+        points.push({ node, offset: index + 1, count });
+      } else {
+        walk(child);
+      }
+    });
+  walk(root);
+  return points;
+};
+
+// Returns the range in the email that shows a selection in the text of the box, or null for
+// a text without characters. root and text are the same as in findClickedPlace.
+export const findShownRange = (root, text, { start, end }) => {
+  const points = listPoints(root);
+  if (!points.length) return null;
+  const shown = read(root);
+  const counts = countShown(shown);
+  const toPlace = ({ count }) => findShownPlace(text, shown, count);
+  // The file can have a line break and many spaces in one place, and the page shows nothing
+  // for most of them. Only beside a character that shows is the place where people see it.
+  const isBesideShown = ({ node, offset, count }) =>
+    node.nodeType === Node.TEXT_NODE &&
+    ((offset > 0 && counts[count] > counts[count - 1]) ||
+      (offset < node.length && counts[count + 1] > counts[count]));
+
+  const findPointAt = (place) => {
+    let [low, high] = [0, points.length - 1];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (toPlace(points[middle]) < place) low = middle + 1;
+      else high = middle;
+    }
+    const wanted = toPlace(points[low]);
+    // A space at the end of the text is not shown, so the place is before it.
+    if (wanted < place) return points.findLast(isBesideShown) ?? points[low];
+    for (let index = low; index < points.length; index += 1) {
+      if (toPlace(points[index]) !== wanted) break;
+      if (isBesideShown(points[index])) return points[index];
+    }
+    return points[low];
+  };
+
+  const range = root.ownerDocument.createRange();
+  const [from, to] = [findPointAt(start), findPointAt(end)];
+  range.setStart(from.node, from.offset);
+  range.setEnd(to.node, to.offset);
+  return range;
 };

@@ -19,7 +19,7 @@ import { createTextBox } from "./text-box.js";
 const hasMouse = window.matchMedia("(pointer: fine)");
 const describeStart = () =>
   hasMouse.matches
-    ? "Click any text in the email and type. Click anything else to edit it here."
+    ? "Click anything in the email to edit it."
     : "Tap anything in the email to edit it here.";
 
 // An embedded image is thousands of characters that nobody can edit.
@@ -625,6 +625,8 @@ export const initElementPanel = ({
         labelId: text.id,
         onInput,
         onLink: (mark) => focusLink(selected.fields.find((other) => other.mark === mark).key),
+        onSelect: (place) =>
+          view.showTyping(place && hasMouse.matches ? { ref: selected.id, ...place } : null),
       });
       ({ input } = box);
       text.addEventListener("click", () => input.focus());
@@ -794,6 +796,8 @@ export const initElementPanel = ({
     fieldList.replaceChildren(...(selected?.fields ?? []).map(renderField));
     wantedLogo = null;
     view.outline({ section: section?.ref ?? null, selected: selected?.id ?? null });
+    // The box that had the caret is gone.
+    view.showTyping(null);
     syncFields();
     syncSection();
     syncRemoval();
