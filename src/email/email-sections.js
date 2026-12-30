@@ -692,24 +692,37 @@ const arrangeSections = (layout, container, sections) => {
 const listSections = (layout, container) =>
   orderOf(container, layout).filter((entry) => isMovable(kindAt(container, entry)));
 
-// Where a removed section comes back: behind the one that it follows in the file.
-const findHome = (sections, index) => {
-  const before = Math.max(...sections.map((entry) => entry.index).filter((other) => other < index));
-  return sections.findLastIndex((entry) => entry.index === before) + 1;
-};
-
-// For a section that is about to be removed from another place than its home, the index of
-// the section before it, or -1 for the first place. Otherwise null.
-export const findMovedPlace = (layout, { container, index, copy }) => {
+// For a section that is about to be removed, the index of the section before it, or -1 for
+// the first place.
+export const findPlaceBefore = (layout, { container, index, copy }) => {
   const sections = listSections(layout, container);
   const at = sections.findIndex((entry) => entry.index === index && entry.copy === copy);
-  if (at < 0 || findHome(sections.toSpliced(at, 1), index) === at) return null;
   return sections[at - 1]?.index ?? -1;
 };
 
+// Where a removed section comes back: in the place that people moved it to, or else between
+// its neighbors in the file that nobody moved. Those can have others between them, and then
+// it goes back behind the same one if it can.
+const findReturn = (sections, container, index, { places, moves }) => {
+  const isMovedByHand = (other) => moves.has(toPlaceKey({ container, index: other }));
+  const indexes = sections.map((entry) => entry.index);
+  const before = places.get(toPlaceKey({ container, index }));
+  const place = before === -1 ? 0 : indexes.lastIndexOf(before) + 1 || null;
+  if (place !== null && isMovedByHand(index)) return place;
+  const stayed = indexes.filter((other) => !isMovedByHand(other));
+  const inOrder = findInOrder(stayed, () => false);
+  const last = inOrder.findLast((other) => other < index);
+  const next = inOrder.find((other) => other > index);
+  const start = last === undefined ? 0 : indexes.lastIndexOf(last) + 1;
+  const end = next === undefined ? indexes.length : indexes.indexOf(next);
+  if (place !== null && start <= place && place <= end) return place;
+  return last === undefined ? end : start;
+};
+
 // Takes back one change of findSectionChanges, and returns the new layout. places has what
-// findMovedPlace returned for the sections that were removed, by toPlaceKey.
-export const revertSectionChange = (containers, layout, places, { kind, container, index, copy }) => {
+// findPlaceBefore returned for the sections that were removed, and moves those that people
+// moved, both by toPlaceKey.
+export const revertSectionChange = (containers, layout, history, { kind, container, index, copy }) => {
   const sections = listSections(layout, container);
   if (kind === "copied") {
     return removeSection(layout, findSection(containers, layout, joinRef(container.items[index].first, copy)));
@@ -718,9 +731,7 @@ export const revertSectionChange = (containers, layout, places, { kind, containe
     sections.sort((a, b) => a.index - b.index || a.copy - b.copy);
     return arrangeSections(layout, container, sections);
   }
-  const before = places.get(toPlaceKey({ container, index }));
-  const behind = sections.findLastIndex((entry) => entry.index === before) + 1;
-  const at = behind || before === -1 ? behind : findHome(sections, index);
+  const at = findReturn(sections, container, index, history);
   return arrangeSections(layout, container, sections.toSpliced(at, 0, { index, copy: 0 }));
 };
 

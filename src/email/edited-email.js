@@ -30,8 +30,8 @@ import {
   describeRef,
   duplicateSection,
   findCurrentMoves,
-  findMovedPlace,
   findLinkMismatches,
+  findPlaceBefore,
   findRefs,
   findSection,
   findSections,
@@ -93,7 +93,7 @@ export const createEditedEmail = ({
   // are only right for that one, so another brand color takes them away.
   let fixes = new Map();
   let layout = new Map();
-  // Where removed sections were, for those that had been moved. See findMovedPlace.
+  // Where removed sections were. See findPlaceBefore.
   let places = new Map();
   // The sections that people moved, by toPlaceKey, so that the list names those, and not
   // the ones that made room.
@@ -557,7 +557,7 @@ export const createEditedEmail = ({
         if (!findRefs(containers, next, id).length) {
           if (section.copy) moveEdits(markedEdits, section);
           fillEdits();
-          const place = findMovedPlace(layout, section);
+          const place = findPlaceBefore(layout, section);
           places = new Map(places).set(toPlaceKey(section), place);
         }
       }
@@ -574,7 +574,12 @@ export const createEditedEmail = ({
     // Takes back one of those, and leaves the others as they are.
     resetChange: ({ id, parts, keys, color, section }) => {
       if (section) {
-        layout = revertSectionChange(containers, layout, places, section);
+        layout = revertSectionChange(containers, layout, { places, moves }, section);
+        // The whole list is in the file's order again, and what comes back there is too.
+        if (section.kind === "moved") {
+          const id = `${section.container.id}:`;
+          moves = new Set([...moves].filter((key) => !key.startsWith(id)));
+        }
         moves = findCurrentMoves(containers, layout, moves);
       }
       if (id === "name" || parts?.name) setName("");
