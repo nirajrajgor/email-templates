@@ -16,7 +16,6 @@ export const initSteps = ({ onOpen, onShow }) => {
     head: root.querySelector(".step-head"),
     body: root.querySelector(".step-body"),
     name: root.querySelector(".step-name").textContent,
-    done: root.querySelector(".step-done"),
     status: root.querySelector(".step-status"),
   }));
   let openId = null;
@@ -93,14 +92,11 @@ export const initSteps = ({ onOpen, onShow }) => {
     current: () => openId,
     show,
     open,
-    // Takes what there is to say about each step by its id: { isDone, text, color, isToDo,
-    // isHidden }.
+    // Takes what there is to say about each step by its id: { text, color, isToDo, isHidden }.
     sync: (states) => {
-      steps.forEach(({ id, root, done, status }) => {
-        const { isDone = false, text = "", color, isToDo = false, isHidden = false } = states[id] ?? {};
+      steps.forEach(({ id, root, status }) => {
+        const { text = "", color, isToDo = false, isHidden = false } = states[id] ?? {};
         root.hidden = isHidden;
-        root.classList.toggle("is-done", isDone);
-        done.hidden = !isDone;
         status.classList.toggle("is-to-do", isToDo);
         const next = JSON.stringify([text, color]);
         if (status.dataset.shown === next) return;

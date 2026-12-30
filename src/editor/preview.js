@@ -44,6 +44,7 @@ const logoCheck = document.getElementById("logo-check");
 const logoCount = document.getElementById("logo-count");
 const getNote = document.getElementById("get-note");
 const GET_NOTE = getNote.textContent;
+const removeBrandButton = document.getElementById("remove-brand");
 const addLinksButton = document.getElementById("add-links");
 const changeStatus = document.getElementById("change-status");
 const lastChange = document.getElementById("last-change");
@@ -390,7 +391,7 @@ const syncChangeSummary = () => {
   changeCount.textContent = describeCount(count);
   savedNote.textContent = isSaved ? " saved" : ", not saved";
   savedNote.classList.toggle("is-warning", !isSaved);
-  changesButton.title = "See your changes, and take back any of them";
+  changesButton.title = "See your changes, and reset any of them";
   // Beside the count there is room for a few words.
   let note = isFromOtherTab ? "From another tab" : "";
   if (!count && !note) note = step?.name === RESET_ALL ? lastText : "Changes save by themselves";
@@ -415,11 +416,11 @@ const hasOldLogo = () =>
   email.findOldNames().has("logo") &&
   email.findLogos().logos.some(({ link }) => link === undefined);
 
-let hasCheckedView = false;
 const syncSteps = () => {
   const changes = email.listChanges();
   const links = email.listLinks();
   const toDo = links.filter(({ isUnfinished }) => isUnfinished).length;
+  const edits = changes.filter((change) => !isBrandChange(change) && !isLinkChange(change)).length;
   const { name, color, logo } = email.getBrandParts();
   const isBrandDone = changes.some((change) => isBrandChange(change) && change.id !== "fixes");
   const isCurrent = (id) => steps.current() === id;
@@ -430,18 +431,18 @@ const syncSteps = () => {
     const text = isNamed ? name.to : logo?.to ? "Your logo" : color?.to ?? "";
     brand = { text, color: color && color.from !== color.to ? color.to : undefined };
   }
+  removeBrandButton.hidden = !isBrandDone;
   const isLogoOld = hasOldLogo();
   if (isLogoOld) brand = { text: "Logo to add", isToDo: true };
   steps.sync({
-    brand: { isDone: isBrandDone && !isLogoOld, ...(isCurrent("brand") ? {} : brand) },
-    edit: { isDone: changes.some((change) => !isBrandChange(change) && !isLinkChange(change)) },
+    brand: isCurrent("brand") ? {} : brand,
+    edit: { text: isCurrent("edit") || !edits ? "" : `${edits} ${edits === 1 ? "edit" : "edits"}` },
     links: {
       isHidden: !links.length,
-      isDone: !toDo,
       isToDo: toDo > 0,
       text: toDo ? `${toDo} to add` : "All added",
     },
-    view: { isDone: hasCheckedView, text: isCurrent("view") ? "" : describeView() },
+    view: { text: isCurrent("view") ? "" : describeView() },
   });
 
   logoCheck.hidden = !isLogoOld;
@@ -566,8 +567,9 @@ const emailView = createEmailView({
 });
 
 // What a step in the list of changes is called. See describeStep.
-const nameReset = ({ kind, noun, label }) => {
-  if (kind === "removed") return `bring back ${noun}`;
+const nameReset = ({ id, kind, noun, label }) => {
+  if (id === "brand") return "remove brand";
+  if (kind === "removed") return `restore ${noun}`;
   if (kind === "copied") return "remove copy";
   return `${kind === "moved" ? noun : label.toLowerCase()} reset`;
 };
@@ -596,7 +598,6 @@ const openStep = (id, from) => {
   brandOffer?.clearNote();
   elementPanel.deselect();
   if (id === "view" && from !== "view") {
-    hasCheckedView = true;
     if (viewportMode === "desktop" && darkMode === "none") setViewportMode("mobile");
   }
   if (id !== "view" && id !== from) {
@@ -662,6 +663,16 @@ document.getElementById("change-logo").addEventListener("click", () => {
 addLinksButton.addEventListener("click", ({ detail }) =>
   steps.open("links", { isKeyboard: detail === 0 }),
 );
+
+// Everything in this step goes back to how it was, as one change that Undo takes back.
+removeBrandButton.addEventListener("click", () => {
+  email.listChanges().filter(isBrandChange).forEach(email.resetChange);
+  recordChange({ name: "remove brand" });
+  // They just took it out, so asking to use it again would be odd.
+  brandOffer.dismiss();
+  // The button is gone, so a keyboard user would lose their place.
+  document.querySelector("#step-brand .step-head").focus({ preventScroll: true });
+});
 
 const readBrandChanges = () => JSON.stringify(email.listChanges().filter(isBrandChange));
 
