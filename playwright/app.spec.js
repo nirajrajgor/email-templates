@@ -1589,7 +1589,7 @@ test("download and copy stay in reach on a phone", async ({ page }) => {
 
   await openStep(page, "get");
   for (const id of ["copy-html", "copy-text", "download-link"]) {
-    await expect(page.locator(`#${id}`)).toBeInViewport({ ratio: 0.95 });
+    await expect(page.locator(`#${id}`)).toBeInViewport({ ratio: 1 });
   }
 });
 

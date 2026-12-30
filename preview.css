@@ -423,8 +423,10 @@ body {
   outline: var(--focus-ring);
 }
 
+/* The name of an integration makes the first one too wide for a small phone. */
 .copy-buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -1630,6 +1632,13 @@ body {
 
   .section-buttons .icon + span {
     display: inline;
+  }
+}
+
+/* Beside the number of changes there is only room for the arrow of Undo. */
+@media (max-width: 23rem) {
+  #undo span {
+    display: none;
   }
 }
 

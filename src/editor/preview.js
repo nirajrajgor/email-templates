@@ -320,6 +320,8 @@ const getFileContent = async (file) => {
 const copyToClipboard = async (button, getContent) => {
   if (button.getAttribute("aria-disabled") === "true") return;
   const original = button.textContent;
+  // The other button would move beside a narrower one.
+  button.style.minWidth = `${button.offsetWidth}px`;
   // A disabled button would drop the keyboard focus.
   button.setAttribute("aria-disabled", "true");
   try {
@@ -332,6 +334,7 @@ const copyToClipboard = async (button, getContent) => {
   }
   setTimeout(() => {
     button.textContent = original;
+    button.style.minWidth = "";
     button.removeAttribute("aria-disabled");
   }, 1400);
 };
