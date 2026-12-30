@@ -19,7 +19,7 @@ import { createTextBox } from "./text-box.js";
 const hasMouse = window.matchMedia("(pointer: fine)");
 const describeStart = () =>
   hasMouse.matches
-    ? "Click any text in the email and type. Click anything else to edit it here."
+    ? "Click anything in the email to edit it."
     : "Tap anything in the email to edit it here.";
 
 // An embedded image is thousands of characters that nobody can edit.
@@ -150,13 +150,16 @@ export const initElementPanel = ({
       : `The button's link is ${other}. Both should match.`;
   };
 
-  // The button of a line about what is left to do. key is what the button would open.
+  // The button of a line about what is left to do, which covers the whole line. key is what
+  // the button would open.
   const syncNext = (button, { noun, isAtOne, key }) => {
     button.closest(".check").classList.toggle("is-done", key === undefined);
     // It keeps its space, so nothing moves when the only one left is the one that is open.
     button.style.visibility = key === undefined || isShown(key) ? "hidden" : "";
     const text = `${isAtOne ? "Next" : "Show"} ${noun}`;
-    if (button.textContent !== text) button.textContent = text;
+    const label = button.querySelector("span");
+    if (label.textContent !== text) label.textContent = text;
+    button.title = text;
   };
 
   // A text can have more links, and only one of them was opened.
@@ -339,7 +342,7 @@ export const initElementPanel = ({
   // On a phone the section buttons are hidden while someone types, and come back when they
   // press something else. Everything above moves up then, so that has to wait.
   fieldList.addEventListener("focusout", ({ target: left }) => {
-    if (!left.closest(".text-box")) return;
+    if (!left.closest('.text-box, .read-note, input[type="text"], textarea')) return;
     scroller.classList.add("is-leaving-text");
     afterPress(() => {
       scroller.classList.remove("is-leaving-text");
@@ -527,7 +530,9 @@ export const initElementPanel = ({
   };
 
   // Holding Enter would press the button again, or the one that gets the focus.
-  [sectionControls, document.getElementById("rail-footer")].forEach((element) =>
+  const footer = document.getElementById("rail-footer");
+  const changeSummary = document.getElementById("change-summary");
+  [sectionControls, footer, changeSummary].forEach((element) =>
     element.addEventListener("keydown", (event) => {
       if (event.repeat && isOpenKey(event)) event.preventDefault();
     }),
@@ -625,6 +630,9 @@ export const initElementPanel = ({
         labelId: text.id,
         onInput,
         onLink: (mark) => focusLink(selected.fields.find((other) => other.mark === mark).key),
+        onSelect: (place) =>
+          view.showTyping(place && hasMouse.matches ? { ref: selected.id, ...place } : null),
+        findLinePlace: (...place) => view.findLinePlace(selected.id, ...place),
       });
       ({ input } = box);
       text.addEventListener("click", () => input.focus());
@@ -794,6 +802,8 @@ export const initElementPanel = ({
     fieldList.replaceChildren(...(selected?.fields ?? []).map(renderField));
     wantedLogo = null;
     view.outline({ section: section?.ref ?? null, selected: selected?.id ?? null });
+    // The box that had the caret is gone.
+    view.showTyping(null);
     syncFields();
     syncSection();
     syncRemoval();
@@ -899,7 +909,31 @@ export const initElementPanel = ({
     view.scrollTo(selected?.id);
     focusLink(key);
   };
-  nextLinkButton.addEventListener("click", () => openNextLink());
+
+  // A warning can come up right where someone just pressed something else, and a second
+  // press in the same place must not open it.
+  const STRAY_TIME = 500;
+  const STRAY_DISTANCE = 24;
+  const checks = document.getElementById("checks");
+  let pressedElsewhere = null;
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (event.detail && !checks.contains(event.target)) pressedElsewhere = event;
+    },
+    true,
+  );
+  const isStray = ({ detail, timeStamp, clientX, clientY }) =>
+    detail > 0 &&
+    pressedElsewhere !== null &&
+    timeStamp - pressedElsewhere.timeStamp < STRAY_TIME &&
+    Math.hypot(clientX - pressedElsewhere.clientX, clientY - pressedElsewhere.clientY) <
+      STRAY_DISTANCE;
+  const onCheck = (button, open) =>
+    button.addEventListener("click", (event) => {
+      if (!isStray(event)) open();
+    });
+  onCheck(nextLinkButton, () => openNextLink());
 
   const openNextRead = () => {
     const [{ ref, kind, key }] = readability.found;
@@ -912,7 +946,7 @@ export const initElementPanel = ({
     readNote.focus();
     root.scrollIntoView({ block: "nearest" });
   };
-  nextReadButton.addEventListener("click", openNextRead);
+  onCheck(nextReadButton, openNextRead);
 
   return {
     open: openElement,

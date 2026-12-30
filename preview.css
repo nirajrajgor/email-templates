@@ -202,6 +202,7 @@ body {
   grid-column: 2;
   grid-row: 1 / 3;
   min-height: 0;
+  position: relative;
 }
 
 .rail-toggle {
@@ -229,6 +230,22 @@ body {
   gap: 8px;
   min-height: 28px;
   padding: 12px 16px 0;
+}
+
+/* Undo is beside it, so it stays there while the fields scroll. */
+@media not all and (max-width: 60rem) {
+  .panel-head {
+    background: var(--surface);
+    padding-bottom: 4px;
+    margin-bottom: -4px;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  .rail-body {
+    scroll-padding-top: 48px;
+  }
 }
 
 .panel-head .text-button {
@@ -266,11 +283,6 @@ body {
   border-top: 1px solid var(--border);
   flex: 0 0 auto;
   padding: 12px 16px 24px;
-}
-
-.rail-footer:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: -3px;
 }
 
 .export-buttons {
@@ -377,6 +389,27 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* One Reset at a time: that of the field that someone points at or is in. */
+.field-head .reset-button {
+  color: #475467;
+}
+
+.field-head .reset-button:hover {
+  color: var(--text);
+}
+
+.field:not(:hover, :focus-within) .reset-button {
+  opacity: 0;
+}
+
+/* A tap where it would be must not reset the field before it shows. */
+@media (hover: none) {
+  .field:not(:focus-within) .reset-button {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 .field-label {
@@ -535,7 +568,7 @@ body {
 
 /* What is left to do: links that go nowhere, and what is hard to read. */
 .checks {
-  margin: -4px 0 8px;
+  margin: -6px -8px 8px;
 }
 
 .checks:not(:has(.check:not([hidden]))) {
@@ -544,10 +577,14 @@ body {
 
 .check {
   align-items: center;
+  border-radius: 6px;
   color: #344054;
   display: flex;
   font-size: 13px;
   gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  position: relative;
 }
 
 .check[hidden] {
@@ -571,8 +608,38 @@ body {
   background: #98a2b3;
 }
 
-.check span {
+.check > span {
   flex: 1;
+}
+
+/* The arrow stands for the whole line, which is one large button. */
+.check button {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  padding: 0;
+}
+
+.check button::after {
+  border-radius: 6px;
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+.check:has(button:hover) {
+  background: #f2f4f7;
+}
+
+.check button:focus-visible {
+  outline: none;
+}
+
+.check button:focus-visible::after {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .link-note {
@@ -888,11 +955,46 @@ body {
 
 .change-summary {
   align-items: center;
-  color: #344054;
   display: flex;
-  font-size: 13px;
-  gap: 2px;
-  margin: -4px 0 8px;
+  gap: 6px;
+  height: 28px;
+  justify-content: flex-end;
+  /* The rest of the line is for the title. */
+  max-width: calc(100% - 76px);
+  position: absolute;
+  right: 16px;
+  top: 12px;
+  z-index: 2;
+}
+
+.change-summary .text-button {
+  color: #475467;
+  margin: 0;
+}
+
+.change-summary .text-button:hover {
+  color: var(--text);
+}
+
+#undo {
+  align-items: center;
+  display: inline-flex;
+  gap: 5px;
+  margin-right: -6px;
+}
+
+#undo[aria-disabled="true"] {
+  color: #98a2b3;
+  cursor: default;
+}
+
+/* Lighter than Undo, because it is needed less often. */
+#reset-all:not(:hover) {
+  color: var(--muted);
+}
+
+#reset-all {
+  font-weight: 500;
 }
 
 .sr-only {
@@ -904,48 +1006,39 @@ body {
   width: 1px;
 }
 
+/* Without room for all of it, it goes to a second line that is out of sight. */
 .last-change {
-  border-right: 1px solid var(--border);
+  color: var(--muted);
   display: flex;
-  flex: 1;
   flex-wrap: wrap;
   font-size: 12px;
   height: 18px;
   line-height: 18px;
+  margin-right: 6px;
+  min-width: 0;
   overflow: hidden;
-  padding-right: 4px;
-  white-space: pre;
+  white-space: nowrap;
 }
 
-/* "Saved" is on the next line, out of sight, when there is no room for all of it. */
-.last-change span {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Without Undo, there is nothing to divide. */
-.last-change:has(+ [hidden]) {
-  border-right: 0;
-}
-
-/* Room for a count of two digits, so that Undo stays under the pointer. */
-#reset-all {
-  font-variant-numeric: tabular-nums;
-  min-width: 96px;
-  text-align: right;
+.last-change::before {
+  content: "";
+  height: 18px;
+  width: 1px;
 }
 
 .change-summary[hidden] {
   display: none;
 }
 
-/* The first change must not push "Show link" away from under the pointer, and put
-   "Reset all" there. */
-@media not all and (max-width: 60rem) {
-  .checks:has(.check:not([hidden])) + .change-summary[hidden] {
-    display: flex;
-    visibility: hidden;
+/* With something selected, the title is longer, and "Reset all" is not about that. */
+.has-target :is(#reset-all, .last-change:not(.is-saved)) {
+  display: none;
+}
+
+/* The narrowest panel has no room for "Saved" beside the longest title. */
+@media (min-width: 60rem) and (max-width: 63.75rem) {
+  .has-target .last-change {
+    display: none;
   }
 }
 
@@ -1188,6 +1281,21 @@ body {
     padding: 0 16px;
   }
 
+  .change-summary {
+    height: 44px;
+    max-width: calc(100% - 104px);
+    right: 48px;
+    top: 0;
+  }
+
+  .customize-rail:not(.is-open) .change-summary {
+    max-width: calc(100% - 172px);
+  }
+
+  .change-summary .text-button {
+    height: 100%;
+  }
+
   .rail-toggle:focus-visible {
     outline: var(--focus-ring);
     outline-offset: -3px;
@@ -1291,9 +1399,14 @@ body {
   }
 }
 
-/* The keyboard of a phone leaves little room, and someone who types needs it all. */
+/* The keyboard of a phone leaves little room, and someone who types needs it all. The
+   warnings lead to these fields too, and "Remove section" would be under the next tap. */
 @media (max-width: 60rem) and (pointer: coarse) {
-  .rail-body:is(:has(.text-box:focus-within), .is-leaving-text) .section-controls {
+  .rail-body:is(
+      :has(#element-fields :is(.text-box, .read-note, input[type="text"], textarea):focus-within),
+      .is-leaving-text
+    )
+    .section-controls {
     display: none;
   }
 }

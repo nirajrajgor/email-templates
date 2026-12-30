@@ -62,6 +62,17 @@ const openWholeEmail = (page) =>
   page.getByRole("button", { name: "Editor" }).click();
 
 // The link has an address once the email has loaded.
+// "Reset all" is about the whole email, so it is not there while something is selected.
+const resetAll = async (page) => {
+  if (await page.locator("#show-email").isVisible()) await openWholeEmail(page);
+  await page.locator("#reset-all").click();
+};
+
+const expectChanges = (page, count) =>
+  expect(page.locator("#change-status")).toContainText(
+    count ? `${count} ${count === 1 ? "change" : "changes"} included` : "No changes",
+  );
+
 const readDownload = (page) =>
   page.locator("#download-link[href]").evaluate(async (link) => {
     const response = await fetch(link.href);
@@ -239,7 +250,10 @@ test("dark mode never shows a light email after an edit", async ({ page }) => {
   await openHeading(page);
   await page.locator("#element-fields [role=textbox]").first().fill("Edited");
   await expect(body).toContainText("Edited");
-  expect(await page.evaluate(() => window.wasDark)).toEqual([true]);
+  // The text is drawn first, and then the whole email.
+  await expect(body.locator("h1")).toHaveAttribute("data-dark-sim-original");
+  await expect.poll(() => page.evaluate(() => window.wasDark)).toEqual([true]);
+  await expect(body.locator("h1")).toHaveAttribute("data-dark-sim-original");
   expect(await readDownload(page)).not.toContain("data-dark-sim");
 
   await selectOption(page, "#dark-menu-button", '[data-dark-mode="none"]');
@@ -470,10 +484,13 @@ test("a click or key press during a redraw still selects", async ({ page }) => {
 
   // Longer than the wait before a redraw, which then has to wait for the release.
   await text.fill("Edited");
+  const pressed = await other.elementHandle();
+  const isThere = () => pressed.evaluate((element) => element.isConnected);
   await page.mouse.down();
   await page.waitForTimeout(300);
-  await expect(heading).not.toHaveText("Edited");
+  expect(await isThere()).toBe(true);
   await page.mouse.up();
+  await expect.poll(isThere).toBe(false);
   await expect(text).toHaveText("Top pages");
   await expect(heading).toHaveText("Edited");
 
@@ -525,8 +542,8 @@ test("a reset can be undone, also after another change", async ({ page }) => {
   await expect.poll(() => readDownload(page)).toContain("#7c3aed");
   const edited = await readDownload(page);
 
-  await page.getByRole("button", { name: /^Reset all/ }).click();
-  await expect(summary).toContainText("No changes. All edits reset");
+  await resetAll(page);
+  await expect(summary).toContainText("No changes. All changes reset");
   await expect(page.getByRole("button", { name: /^Reset all/ })).toBeHidden();
   await expect(brand).toHaveValue(original);
   await expect.poll(() => readDownload(page)).not.toContain("#7c3aed");
@@ -540,7 +557,7 @@ test("a reset can be undone, also after another change", async ({ page }) => {
   await expect(accent).toHaveValue("#7c3aed");
   await expect.poll(() => readDownload(page)).toBe(edited);
 
-  await page.getByRole("button", { name: /^Reset all/ }).click();
+  await resetAll(page);
   await brand.fill("#654321");
   await expect(summary).toContainText("1 change included");
   await page.getByRole("button", { name: "Undo brand color change" }).click();
@@ -622,7 +639,7 @@ test("an edited element keeps its color when the brand color changes", async ({
   await page.getByLabel("Background hex value").fill("#0000cc");
   await expect(cell).toHaveCSS("background-color", "rgb(0, 0, 204)");
   // The brand color and the button's own color.
-  await expect(page.getByRole("button", { name: "Reset all (2)" })).toBeVisible();
+  await expectChanges(page, 2);
 
   await openWholeEmail(page);
   await brand.fill("#660066");
@@ -652,7 +669,7 @@ test("the page opens on the whole email, and changes can be undone", async ({
 
   const settings = page.locator("#email-settings");
   await expect(page.locator("#panel-title")).toHaveText("Editor");
-  await expect(page.getByText("Click any text in the email and type. Click anything else to edit it here.")).toBeInViewport();
+  await expect(page.getByText("Click anything in the email to edit it.")).toBeInViewport();
   await expect(brand).toBeVisible();
   await expect(email.locator("[data-edit-selected]")).toHaveCount(0);
 
@@ -677,7 +694,7 @@ test("the page opens on the whole email, and changes can be undone", async ({
   await expect(email.locator("[data-edit-selected]")).toHaveCount(0);
   await brand.fill("#123456");
   await expect(summary).toContainText("2 changes included");
-  await page.getByRole("button", { name: /^Reset all/ }).click();
+  await resetAll(page);
   await expect(summary).toContainText("No changes");
   await expect(brand).toHaveValue("#0f6b4f");
   await expect(page.locator("#panel-title")).toHaveText("Editor");
@@ -686,7 +703,7 @@ test("the page opens on the whole email, and changes can be undone", async ({
   // A click beside the email clears the outline for a clean look.
   await page.locator("#preview-stage").click({ position: { x: 4, y: 200 } });
   await expect(email.locator("[data-edit-selected]")).toHaveCount(0);
-  await expect(page.getByText("Click any text in the email and type. Click anything else to edit it here.")).toBeVisible();
+  await expect(page.getByText("Click anything in the email to edit it.")).toBeVisible();
 });
 
 test("sections can be moved, duplicated and removed", async ({ page, context }) => {
@@ -737,7 +754,7 @@ test("sections can be moved, duplicated and removed", async ({ page, context }) 
 
   await expect(summary).toContainText("2 changes included");
   const changed = await readDownload(page);
-  await page.getByRole("button", { name: /^Reset all/ }).click();
+  await resetAll(page);
   await expect.poll(() => readDownload(page)).toBe(original);
   await expect(page.getByRole("button", { name: /^Undo .* section$/ })).toBeHidden();
   await page.getByRole("button", { name: "Undo reset all" }).click();
@@ -755,7 +772,7 @@ test("removing the original of a duplicate leaves nothing to reset", async ({ pa
   await heading.click();
   await action("Duplicate").click();
   await expect(heading).toHaveCount(2);
-  await expect(reset).toHaveText("Reset all (1)");
+  await expectChanges(page, 1);
   await heading.first().click();
   await action("Remove section").click();
   await expect(heading).toHaveCount(1);
@@ -765,8 +782,8 @@ test("removing the original of a duplicate leaves nothing to reset", async ({ pa
 
   await heading.click();
   await page.getByLabel("Text", { exact: true }).fill("Shipped items");
-  await expect(reset).toHaveText("Reset all (1)");
-  await reset.click();
+  await expectChanges(page, 1);
+  await resetAll(page);
   await expect.poll(() => readDownload(page)).toBe(original);
 });
 
@@ -817,7 +834,7 @@ test("a single row of a list can be duplicated, moved and removed", async ({ pag
   await expect(email.locator("[data-edit-section]")).toHaveCount(0);
   await page.getByRole("button", { name: "Undo remove row" }).click();
   await expect(items).toHaveCount(1);
-  await page.getByRole("button", { name: /^Reset all/ }).click();
+  await resetAll(page);
   await expect.poll(() => readDownload(page)).toBe(original);
 });
 
@@ -918,8 +935,7 @@ test("one undo steps back through every change, whatever is selected", async ({
   for (const name of names) {
     states.pop();
     await expect(undo).toHaveAccessibleName(`Undo ${name}`);
-    const label = describeStep({ name });
-    await expect(page.getByText(label, { exact: true })).toBeVisible();
+    await expect(page.locator("#change-status")).toContainText(describeStep({ name }));
     expect(await undo.boundingBox()).toEqual(place);
     await undo.click();
     // The panel shows what was undone, so a brand color opens the whole email.
@@ -928,7 +944,9 @@ test("one undo steps back through every change, whatever is selected", async ({
     );
     await expect.poll(() => readDownload(page)).toBe(states.at(-1));
   }
-  await expect(summary).toBeHidden();
+  // It stays in its place, so one more click hits nothing else.
+  await expect(undo).toBeDisabled();
+  expect(await undo.boundingBox()).toEqual(place);
   await expect(email.locator("[data-edit-selected]")).toHaveText("Signups");
 });
 
@@ -952,7 +970,7 @@ test("Ctrl+Z undoes from a field and from the email", async ({ page }) => {
   await page.keyboard.press("ControlOrMeta+z");
   await expect(heading).toHaveText("8,420 visitors, up 12%");
   await expect(heading).toBeFocused();
-  await expect(page.locator("#change-summary")).toBeHidden();
+  await expect(page.locator("#undo")).toBeDisabled();
 });
 
 test("Ctrl+Z in a cleared color field puts back only the color", async ({ page }) => {
@@ -987,14 +1005,14 @@ test("pressing Enter again after the last Undo downloads nothing", async ({ page
   await page.getByLabel("Text", { exact: true }).fill("Hello");
   await page.getByRole("button", { name: "Undo text change" }).press("Enter");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("group", { name: "Changes and export" })).toBeFocused();
+  await expect(page.locator("#undo")).toBeFocused();
+  await expect(page.locator("#undo")).toBeDisabled();
 
-  // "Show link" and Download come after it, and a download that is asked for still starts.
+  // The way back and the fields come after it, and a download that is asked for still starts.
   await page.keyboard.press("Tab");
-  await expect(page.locator("#next-link")).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Download HTML" })).toBeFocused();
+  await expect(page.locator("#show-email")).toBeFocused();
   expect(downloads).toBe(0);
+  await page.getByRole("link", { name: "Download HTML" }).focus();
   await Promise.all([page.waitForEvent("download"), page.keyboard.press("Enter")]);
   expect(downloads).toBe(1);
 });
@@ -1249,7 +1267,7 @@ test("a new company name changes the whole email, and clearing it brings back th
   );
   await expect(email.getByText("Know someone who'd like Lumen?")).toBeVisible();
   await expect(email.getByText("© 2026 Lumen Inc.")).toBeVisible();
-  await expect(page.locator("#last-change")).toHaveText("Company name changed");
+  await expect(page.locator("#change-status")).toContainText("Company name changed");
   await expect.poll(() => readDownload(page)).toContain("using%20Lumen%20and");
 
   await reloadEditor(page);
@@ -1270,7 +1288,7 @@ test("a new company name changes the whole email, and clearing it brings back th
   await expect(name).toHaveValue("Acme");
   await expect(email.getByText("© 2026 Acme Inc.")).toBeVisible();
   await page.locator("#undo").click();
-  await page.locator("#reset-all").click();
+  await resetAll(page);
   await expect(name).toHaveValue("Acme");
   await expect(page.locator("#change-summary")).toContainText("No changes");
 });
@@ -1307,7 +1325,7 @@ test("a name with a hyphen works, and a save that has one opens with its edits",
   await name.selectText();
   await page.keyboard.type("Coca-Cola");
   await expect(email.getByText("Coca-Cola, 240 Harbor Way")).toBeVisible();
-  await page.locator("#reset-all").click();
+  await resetAll(page);
   await expect(name).toHaveValue("Milepost");
   await expect(email.getByText("Milepost, 240 Harbor Way")).toBeVisible();
   expect(errors).toEqual([]);
@@ -1384,7 +1402,7 @@ test("clicking the name in the email leads to the field that changes it everywhe
   await page.keyboard.type("Lumen");
   await expect(page.locator("#company-name-note")).toHaveText("Changed in 2 places.");
   await expect(email.getByText("Lumen, 240 Harbor Way")).toBeVisible();
-  await expect(page.locator("#reset-all")).toHaveText("Reset all (1)");
+  await expectChanges(page, 1);
 });
 
 test("the note says when no company name is left to change", async ({ page }) => {
@@ -1504,7 +1522,7 @@ test("a bar follows its number while someone types, and after an undo", async ({
   );
   await expect.poll(() => shareOf(bars.nth(1))).toBe(79);
 
-  await page.locator("#reset-all").click();
+  await resetAll(page);
   await expect.poll(() => shareOf(bars.nth(0))).toBe(100);
   await bars.nth(1).click();
   await expect(page.locator("#panel-title")).toHaveText("Bar");
@@ -1520,7 +1538,7 @@ test("a bar without a visible number has it as its description", async ({ page }
   await expect(description).toHaveValue("last week 1,090");
   await description.fill("last week 755");
   await expect.poll(() => bar.evaluate((cell) => cell.offsetHeight)).toBe(50);
-  await expect(page.locator("#last-change")).toHaveText("Description changed");
+  await expect(page.locator("#change-status")).toContainText("Description changed");
 });
 
 // The address of a link in a sentence. A button has just a "Link".
@@ -1573,7 +1591,7 @@ test("the count of unfinished links leads to each one until all have an address"
   await expect(count).toBeHidden();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(count).toContainText("1 link needs an address");
-  await page.getByRole("button", { name: "Reset all" }).click();
+  await resetAll(page);
   await expect(count).toContainText("3 links need an address");
 });
 
@@ -1715,16 +1733,93 @@ test("a click right after a half-typed color is not lost", async ({ page }) => {
   await expect(page.locator("#element-fields .customize-error:visible")).toHaveCount(0);
 });
 
-test("a long last change leaves out Saved instead of cutting it off", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
+test("Undo, Reset all and what they say fit beside the title", async ({ page }) => {
+  const right = async (selector) => {
+    const { x, width } = await page.locator(selector).boundingBox();
+    return x + width;
+  };
+  const left = async (selector) => (await page.locator(selector).boundingBox()).x;
+  await page.setViewportSize({ width: 961, height: 720 });
   await openEditor(page, "policy-update");
   await page.frameLocator("#template-frame").getByText("Using Acme after").click();
   await page.getByLabel("Background hex value").fill("#eeeeee");
-  const saved = page.locator("#last-change span").last();
-  await expect(saved).toHaveText("· Saved");
-  await expect(saved).not.toBeInViewport({ ratio: 0.1 });
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await expect(saved).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#panel-title")).toHaveText("Paragraph");
+  await expect(page.locator("#last-change")).toHaveText("Saved");
+  expect(await right("#panel-title")).toBeLessThan(await left("#undo"));
+  await expect(page.locator("#reset-all")).toBeHidden();
+
+  await openWholeEmail(page);
+  expect(await right("#panel-title")).toBeLessThan(await left("#last-change"));
+  expect(await right("#last-change")).toBeLessThan(await left("#reset-all"));
+  expect(await right("#reset-all")).toBeLessThan(await left("#undo"));
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await right("#rail-toggle-label")).toBeLessThan(await left("#change-summary"));
+  expect(await right("#undo")).toBeLessThan(await left("#rail-toggle .icon"));
+  await resetAll(page);
+  await expect(page.locator("#last-change")).toHaveText("All changes reset");
+  expect(await right("#rail-toggle-label")).toBeLessThan(await left("#last-change"));
+});
+
+test("one more click on Undo never hits Reset all", async ({ page }) => {
+  await openEditor(page, "weekly-report");
+  const brand = page.getByLabel("Brand color hex value");
+  await brand.fill("#123456");
+  await reloadEditor(page);
+  await brand.fill("#654321");
+  const undo = page.locator("#undo");
+  const place = await undo.boundingBox();
+  await undo.dblclick();
+  await expect(undo).toBeDisabled();
+  expect(await undo.boundingBox()).toEqual(place);
+  await expect(brand).toHaveValue("#123456");
+});
+
+test("Reset shows only for the field that is in use", async ({ page }) => {
+  await openEditor(page, "weekly-report");
+  const name = page.getByLabel("Company name", { exact: true });
+  const reset = page.getByRole("button", { name: "Reset company name" });
+  await name.fill("Lumen");
+  await expect(reset).toHaveCSS("opacity", "1");
+  await page.getByLabel("Brand color hex value").click();
+  await expect(reset).toHaveCSS("opacity", "0");
+  await page.getByText("Company name", { exact: true }).hover();
+  await expect(reset).toHaveCSS("opacity", "1");
+});
+
+test("a message beside Undo shows in full or not at all", async ({ page, context }) => {
+  const other = await context.newPage();
+  for (const tab of [page, other]) await openEditor(tab, "weekly-report");
+  await other.getByLabel("Company name", { exact: true }).fill("Lumen");
+  const message = page.locator("#last-change");
+  // The words themselves, since the box around them is cut off.
+  const share = () =>
+    message.evaluate((box) => {
+      const range = document.createRange();
+      range.selectNodeContents(box);
+      const [words, clip] = [range.getClientRects()[0], box.getBoundingClientRect()];
+      const isInside = (rect) =>
+        rect.top < clip.bottom && rect.left >= clip.left - 1 && rect.right <= clip.right + 1;
+      if (isInside(words)) return "full";
+      return words.top >= clip.bottom ? "none" : "cut";
+    });
+  for (const text of ["Updated in another tab", "Your edits are back"]) {
+    await expect(message).toHaveText(text);
+    // How much fits depends on the font, so this does not say where it shows.
+    for (const width of [1366, 961, 390, 320]) {
+      await page.setViewportSize({ width, height: 720 });
+      expect(await share(), `${text} at ${width}`).not.toBe("cut");
+    }
+    await page.setViewportSize({ width: 1366, height: 720 });
+    await reloadEditor(page);
+  }
+});
+
+test("a click anywhere on a warning leads to what it is about", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openEditor(page, "year-in-review");
+  await page.locator("#link-check").click({ position: { x: 60, y: 16 } });
+  await expect(page.getByLabel("Link", { exact: true })).toBeFocused();
 });
 
 test.describe("on a touch screen", () => {
@@ -1745,6 +1840,34 @@ test.describe("on a touch screen", () => {
     await email.getByText("Daniel Okafor").tap();
     await expect(page.locator("#section-note")).toContainText("tap its heading or total");
     await expect(page.locator("#customize-panel")).not.toContainText(/click/i);
+  });
+
+  // The panel changes after a tap, and the second one lands on what is there then.
+  test("a second tap in the same place does no harm", async ({ page }) => {
+    const tapTwice = async (selector) => {
+      const { x, y, width, height } = await page.locator(selector).boundingBox();
+      const place = [x + width / 2, y + height / 2];
+      await page.touchscreen.tap(...place);
+      await page.waitForTimeout(100);
+      await page.touchscreen.tap(...place);
+    };
+    await page.setViewportSize({ width: 390, height: 760 });
+    await openEditor(page, "replenishment-reminder");
+    await tapTwice("#rail-toggle .icon");
+    await expect(page.locator("#panel-title")).toHaveText("Editor");
+    // The guard against a second tap ends after a moment.
+    await page.waitForTimeout(600);
+    await tapTwice("#next-link");
+    await expect(page.locator("#panel-title")).toHaveText("Button");
+    await expectChanges(page, 0);
+
+    await page.frameLocator("#template-frame").getByText("Paper filters").tap();
+    await tapTwice("[data-section-action=remove]");
+    await expect(page.locator("#panel-title")).toHaveText("Editor");
+    await expectChanges(page, 1);
+    await page.locator("#undo").tap();
+    await page.locator("#undo").tap({ force: true });
+    await expect(page.locator("#customize-panel")).toHaveClass(/is-open/);
   });
 
   test("the way back to a lost link says tap", async ({ page }) => {
@@ -1776,7 +1899,6 @@ test("the first change leaves the button for the next link under the pointer", a
   const next = page.locator("#next-link");
   // It has no place until the email has loaded.
   await expect(next).toBeVisible();
-  // Its words change, so the left edge moves a little.
   const readPlace = async () => {
     const { x, y, width, height } = await next.boundingBox();
     return { right: Math.round(x + width), y, height };
@@ -1784,7 +1906,7 @@ test("the first change leaves the button for the next link under the pointer", a
   const before = await readPlace();
   await next.click();
   await page.keyboard.type("https://milepost.example/a");
-  await expect(page.locator("#reset-all")).toHaveText("Reset all (1)");
+  await expectChanges(page, 1);
   expect(await readPlace()).toEqual(before);
   await expect(page.locator(".link-note:visible")).toHaveCount(0);
 
@@ -1795,16 +1917,16 @@ test("the first change leaves the button for the next link under the pointer", a
   expect(await readPlace()).toEqual(before);
 });
 
-test("the last change says for a moment that the edits are saved", async ({ page }) => {
+test("the panel says for a moment that the edits are saved", async ({ page }) => {
   await page.clock.install();
   await openEditor(page, "weekly-report");
   const last = page.locator("#last-change");
   await page.getByLabel("Brand color hex value").fill("#123456");
-  await expect(last).toHaveText("Brand color changed · Saved");
+  await expect(last).toHaveText("Saved");
   await page.clock.runFor(4000);
-  await expect(last).toHaveText("Brand color changed");
+  await expect(last).toHaveText("");
   await page.getByLabel("Brand color hex value").fill("#654321");
-  await expect(last).toHaveText("Brand color changed");
+  await expect(last).toHaveText("");
 });
 
 test("a small phone keeps the first field in view after a change", async ({ page }) => {
@@ -1815,7 +1937,7 @@ test("a small phone keeps the first field in view after a change", async ({ page
   await page.frameLocator("#template-frame").getByText("Shop now").click();
   const text = page.getByLabel("Text", { exact: true });
   await text.fill("Shop today");
-  await expect(page.locator("#reset-all")).toBeVisible();
+  await expect(page.locator("#undo")).toBeVisible();
   await expect(page.locator("#checks")).toBeHidden();
   const field = await text.boundingBox();
   const controls = await page.locator("#section-controls").boundingBox();
@@ -1867,7 +1989,7 @@ test("the section buttons stay in place after the last link is done", async ({ p
   await expect(count).toBeHidden();
 
   // A click beside the email keeps a count that is not done.
-  await page.getByRole("button", { name: "Reset all" }).click();
+  await resetAll(page);
   const stage = page.locator("#preview-stage");
   for (let clicks = 0; clicks < 2; clicks += 1) {
     await stage.click({ position: { x: 5, y: 200 } });
@@ -2029,7 +2151,8 @@ test("edits are still there on the next visit, for each template on its own", as
   await expect(brand).toHaveValue("#123456");
   await expect(page.getByRole("button", { name: "Reset brand color" })).toBeVisible();
   await expect(page.locator("#last-change")).toHaveText("Your edits are back");
-  await expect(page.locator("#undo")).toBeHidden();
+  // There is no step to go back to, but "Reset all" is still there beside it.
+  await expect(page.locator("#undo")).toBeDisabled();
   expect(await readDownload(page)).toBe(edited);
   expect(dialogs).toBe(0);
 });
@@ -2064,7 +2187,7 @@ test("the next email offers the brand, and one undo takes it back", async ({ pag
   await expect(email.getByText("Know someone who'd like Lumen?")).toBeVisible();
   await expect(email.getByText("Give and get")).toBeVisible();
   await expect(offer).toHaveText("Your name and color are in this email now.");
-  await expect(page.locator("#last-change")).toHaveText("Your brand added");
+  await expect(page.locator("#change-status")).toContainText("Your brand added");
   expect(await readDownload(page)).toContain("#6d28d9");
 
   await page.getByRole("button", { name: "Undo your brand" }).click();
@@ -2214,13 +2337,13 @@ test("a reset deletes the saved edits, and undoing it saves them again", async (
   await openHeading(page);
   await expect(text).toHaveText("A good week");
 
-  await page.locator("#reset-all").click();
+  await resetAll(page);
   await page.locator("#undo").click();
   await reloadEditor(page);
   await openHeading(page);
   await expect(text).toHaveText("A good week");
 
-  await page.locator("#reset-all").click();
+  await resetAll(page);
   await reloadEditor(page);
   await openHeading(page);
   await expect(text).toHaveText(original);
@@ -2242,7 +2365,7 @@ test("edits stay on the template they were made on, until a reset", async ({ pag
   await expect(email.getByRole("heading", { name: "A good week" })).toBeVisible();
   await expect(email.getByText("New template")).toHaveCount(0);
 
-  await page.locator("#reset-all").click();
+  await resetAll(page);
   await expect(email.getByText("New template")).toBeVisible();
   await expect(email.getByText("A good week")).toHaveCount(0);
   await expect(email.locator("h1")).toBeVisible();
@@ -2293,8 +2416,8 @@ test("leaving asks first when the browser can't save the edits", async ({ page }
   await openEditor(page, "weekly-report");
   await openHeading(page);
   await page.getByLabel("Text", { exact: true }).fill("A good week");
-  await expect(page.locator("#reset-all")).toHaveText("Reset all (1)");
-  await expect(page.locator("#last-change")).toHaveText("Text changed");
+  await expectChanges(page, 1);
+  await expect(page.locator("#change-status")).toHaveText("1 change included. Text changed");
   await page.locator("#back-link").click();
   await expect.poll(() => dialogs).toBe(1);
   await expect(page).toHaveURL(/preview\.html/);
@@ -2309,23 +2432,23 @@ test("a tab takes over the edits that another one saved", async ({ page, context
   const heading = (tab) => tab.getByLabel("Text", { exact: true });
   await heading(page).fill("From the first tab");
   await expect(heading(other)).toHaveText("From the first tab");
-  await expect(other.locator("#last-change")).toHaveText("Updated from your other tab");
-  await expect(other.locator("#undo")).toBeHidden();
-  await expect(other.locator("#reset-all")).toHaveText("Reset all (1)");
+  await expect(other.locator("#last-change")).toHaveText("Updated in another tab");
+  await expect(other.locator("#undo")).toBeDisabled();
+  await expectChanges(other, 1);
   await expect.poll(() => readDownload(other)).toContain("From the first tab");
 
   await openWholeEmail(other);
   await other.getByLabel("Brand color hex value").fill("#123456");
-  await expect(page.locator("#reset-all")).toHaveText("Reset all (2)");
+  await expectChanges(page, 2);
   await reloadEditor(page);
   await openHeading(page);
   await expect(heading(page)).toHaveText("From the first tab");
   await openWholeEmail(page);
   await expect(page.getByLabel("Brand color hex value")).toHaveValue("#123456");
 
-  await page.locator("#reset-all").click();
+  await resetAll(page);
   await expect(other.getByLabel("Brand color hex value")).not.toHaveValue("#123456");
-  await expect(other.locator("#last-change")).toHaveText("Updated from your other tab");
+  await expect(other.locator("#last-change")).toHaveText("Updated in another tab");
   await expect(other.locator("#reset-all")).toBeHidden();
 
   await page.locator("#undo").click();
@@ -2350,7 +2473,7 @@ test("typing goes on in the same place after another tab made a change", async (
   await page.keyboard.press("Home");
   await page.keyboard.type("Our ");
   await brand.fill("#123456");
-  await expect(page.locator("#last-change")).toHaveText("Updated from your other tab");
+  await expect(page.locator("#last-change")).toHaveText("Updated in another tab");
   await page.keyboard.type("own ");
   await expect(text).toHaveText("Our own New terms");
 
@@ -2359,10 +2482,10 @@ test("typing goes on in the same place after another tab made a change", async (
   await preview.fill("Terms change");
   await page.keyboard.press("Home");
   await brand.fill("#654321");
-  await expect(page.locator("#last-change")).toHaveText("Updated from your other tab");
+  await expect(page.locator("#last-change")).toHaveText("Updated in another tab");
   await page.keyboard.type("Our ");
   await expect(preview).toHaveValue("Our Terms change");
-  await expect(other.locator("#reset-all")).toHaveText("Reset all (3)");
+  await expectChanges(other, 3);
 });
 
 test("a page that the Back button brings back shows later edits", async ({ page }) => {
@@ -2396,7 +2519,7 @@ test("a picture that loads late leaves what another tab saved", async ({ page, c
   await other.goto("preview.html?template=price-drop", { waitUntil: "commit" });
   await openHeading(other);
   await other.getByLabel("Text", { exact: true }).fill("From the other tab");
-  await expect(page.locator("#last-change")).toHaveText("Updated from your other tab");
+  await expect(page.locator("#last-change")).toHaveText("Updated in another tab");
   const loaded = page.waitForResponse("https://logo.example/**");
   load();
   await loaded;
@@ -2615,7 +2738,7 @@ test("a card says Continue editing while its template has saved edits", async ({
   const heading = page.locator("#element-fields [role=textbox], #element-fields textarea");
   await openHeading(page);
   await heading.first().fill("Your code");
-  await expect(page.locator("#reset-all")).toHaveText("Reset all (1)");
+  await expectChanges(page, 1);
   await page.goBack();
   await expect(card.getByText("Continue editing")).toBeVisible();
   // Only that card changes.
@@ -2624,7 +2747,7 @@ test("a card says Continue editing while its template has saved edits", async ({
   // Another tab resets the email while this page stays open.
   const other = await page.context().newPage();
   await openEditor(other, "supabase-reauthentication");
-  await other.locator("#reset-all").click();
+  await resetAll(other);
   await expect(card.getByText("Customize")).toBeVisible();
 
   await card.getByRole("link", { name: "Customize Reauthentication" }).click();
@@ -2851,7 +2974,7 @@ test("a retyped sentence gets its link and bold words back", async ({ page }) =>
 
   await removeLinkOn(page, "terms");
   await expect(linkOn(page, "terms")).toHaveCount(0);
-  await expect(page.locator("#last-change")).toHaveText("Link removed");
+  await expect(page.locator("#change-status")).toContainText("Link removed");
   await page.getByRole("button", { name: "Undo remove link" }).click();
   await expect(linkOn(page, "terms")).toHaveValue("https://acme.com/b");
   await page.getByRole("button", { name: "Reset text" }).click();
@@ -2911,7 +3034,7 @@ test("the button in a linked word leads to the address, and keeps the link", asy
   await selectWords(box, "settings");
   await editLink.click();
   await expect(field).toBeFocused();
-  await expect(page.locator("#last-change")).toContainText("Link changed");
+  await expect(page.locator("#change-status")).toContainText("Link changed");
   await expect.poll(() => readSentence(page)).toMatch(/ <a href="https:\/\/acme\.com\/a">Privacy settings<\/a>$/);
 
   // Beside the link, the button makes a new one.
@@ -3280,6 +3403,228 @@ test("a button and a heading take the caret too, and a picture leaves the focus 
   expect(await page.evaluate(() => document.activeElement.closest("#customize-panel"))).toBeNull();
 });
 
+// What the email shows of the typing: where the caret is, against the letters around it, or
+// the words that are selected.
+const readTyping = (page) =>
+  page.locator("#template-frame").evaluate((frame) => {
+    const doc = frame.contentDocument;
+    const caret = doc.getElementById("edit-caret")?.getBoundingClientRect();
+    const words = [...(doc.defaultView.CSS.highlights.get("typing") ?? [])].map(String);
+    return { caret: caret && { x: caret.left + 1, y: caret.top + caret.height / 2 }, words };
+  });
+// The left edge of a letter in the email, in the same pixels.
+const readLetter = (page, words, at = 0) =>
+  page.locator("#template-frame").evaluate(
+    (frame, [text, offset]) => {
+      const doc = frame.contentDocument;
+      const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const index = walker.currentNode.data.indexOf(text);
+        if (index < 0) continue;
+        const range = doc.createRange();
+        range.setStart(walker.currentNode, index + offset);
+        range.setEnd(walker.currentNode, index + offset + 1);
+        const { left, right, top, height } = range.getBoundingClientRect();
+        return { left, right, y: top + height / 2 };
+      }
+      return null;
+    },
+    [words, at],
+  );
+const expectCaret = async (page, words, at, side = "left") => {
+  await expect
+    .poll(async () => {
+      const [{ caret }, letter] = [await readTyping(page), await readLetter(page, words, at)];
+      if (!caret || !letter) return null;
+      return Math.abs(caret.x - letter[side]) < 2 && Math.abs(caret.y - letter.y) < 4;
+    })
+    .toBe(true);
+};
+
+test("the email shows the caret and the selected words, and they follow the typing", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openEditor(page, "policy-update");
+  const box = page.getByLabel("Text", { exact: true });
+  expect(await readTyping(page)).toEqual({ words: [] });
+
+  await clickLetter(page, "Using Acme after", { at: 11 });
+  await expectCaret(page, "Using Acme after", 11);
+  await page.keyboard.type("long ");
+  await expectCaret(page, "Using Acme long after", 16);
+  await page.keyboard.press("ArrowLeft");
+  await expectCaret(page, "Using Acme long after", 15);
+  // The caret stays when the whole email is drawn again.
+  await waitForRedraw(page);
+  await expectCaret(page, "Using Acme long after", 15);
+
+  await clickLetter(page, "needed", { at: 3, clickCount: 2 });
+  expect(await readTyping(page)).toEqual({ words: ["needed"] });
+  await page.keyboard.type("required");
+  await expectCaret(page, "required", 7, "right");
+  expect((await readTyping(page)).words).toEqual([]);
+
+  // Where a line wraps, the caret is before the letter that was clicked.
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("word ".repeat(30) + "last");
+  await waitForRedraw(page);
+  const wrapped = await page.locator("#template-frame").evaluate((frame) => {
+    const doc = frame.contentDocument;
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    while (!walker.nextNode().data.includes("word word"));
+    const node = walker.currentNode;
+    const topOf = (index) => {
+      const range = doc.createRange();
+      range.setStart(node, index);
+      range.setEnd(node, index + 1);
+      return range.getBoundingClientRect().top;
+    };
+    const first = node.data.indexOf("word");
+    let index = first;
+    while (topOf(index) === topOf(first)) index += 5;
+    return index - first;
+  });
+  await clickLetter(page, "word word", { at: wrapped });
+  await expectCaret(page, "word word", wrapped);
+
+  // Nothing is left once the focus is elsewhere, or nothing is selected.
+  await page.locator('#element-fields .color-row input[type="text"]').first().focus();
+  expect(await readTyping(page)).toEqual({ words: [] });
+  await box.focus();
+  await expect.poll(async () => Boolean((await readTyping(page)).caret)).toBe(true);
+  await openWholeEmail(page);
+  expect(await readTyping(page)).toEqual({ words: [] });
+  expect(await readDownload(page)).not.toMatch(/edit-caret|data-edit/);
+});
+
+test("the caret has a place after spaces, on a new line and in an empty text", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openEditor(page, "replenishment-reminder");
+  await clickLetter(page, "Running low?", { at: 3 });
+  await page.keyboard.press("End");
+  await expectCaret(page, "Running low?", 11, "right");
+  const end = await readLetter(page, "Running low?", 11);
+  await page.keyboard.type("  ");
+  await expect.poll(async () => (await readTyping(page)).caret.x).toBeGreaterThan(end.right + 8);
+
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await readTyping(page)).caret.y).toBeGreaterThan(end.y + 20);
+  await page.keyboard.type("Monday");
+  await expectCaret(page, "Monday", 6, "right");
+
+  const first = await readLetter(page, "Running low?");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
+  await expect
+    .poll(async () => {
+      const { x, y } = (await readTyping(page)).caret;
+      return Math.abs(x - first.left) < 2 && Math.abs(y - first.y) < 4;
+    })
+    .toBe(true);
+  await page.keyboard.type("New");
+  await expectCaret(page, "New", 2, "right");
+
+  // On a button, the caret has the color of its words.
+  await clickLetter(page, "Reorder all", { at: 4 });
+  await expectCaret(page, "Reorder all", 4);
+  await expect(page.frameLocator("#template-frame").locator("#edit-caret")).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+});
+
+test("a drag past the end of a text and a click with Shift select in that text", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openEditor(page, "policy-update");
+  const box = page.getByLabel("Text", { exact: true });
+  const drag = async (from, x, y) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 4 });
+    await page.mouse.up();
+  };
+
+  await clickLetter(page, "Billing disputes", { at: 8 });
+  const word = await findLetter(page, "Billing disputes", 8);
+  await drag(word, word.x - 120, word.y);
+  expect(await readCaret(box)).toEqual(["", "Billing "]);
+  await drag(word, word.x, word.y + 90);
+  expect(await readCaret(box)).toEqual(["Billing ", "disputes"]);
+  // Out of the email, over the panel.
+  await drag(word, 1100, word.y);
+  expect(await readCaret(box)).toEqual(["Billing ", "disputes"]);
+  expect(await readTyping(page)).toEqual({ words: ["disputes"] });
+
+  await clickLetter(page, "Review the changes", { at: 7 });
+  const label = await findLetter(page, "Review the changes", 7);
+  await drag(label, label.x, label.y + 70);
+  await expect(page.getByRole("heading", { name: "Button" })).toBeVisible();
+  expect(await readCaret(box)).toEqual(["Review ", "the changes"]);
+
+  // From the caret, and not from where the last click was.
+  await clickLetter(page, "Using Acme");
+  await page.keyboard.type("Still ");
+  await page.keyboard.down("Shift");
+  await clickLetter(page, "Privacy settings", { at: 7 });
+  await page.keyboard.up("Shift");
+  const [before, selected] = await readCaret(box);
+  expect(before).toBe("No action needed. Still ");
+  expect(selected).toMatch(/^Using Acme .* Privacy$/);
+});
+
+test("Home, End, Up and Down go by the lines of the email after a click there", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openEditor(page, "policy-update");
+  const box = page.getByLabel("Text", { exact: true });
+  await clickLetter(page, "No action", { at: 3 });
+  const readLine = async () => {
+    const { caret } = await readTyping(page);
+    return caret.y;
+  };
+  const first = await readLine();
+  await page.keyboard.press("End");
+  expect(await readLine()).toBeCloseTo(first, 0);
+  const [end] = await readCaret(box);
+  expect(end.length).toBeGreaterThan(20);
+  await page.keyboard.press("ArrowDown");
+  expect(await readLine()).toBeGreaterThan(first + 10);
+  await page.keyboard.press("Home");
+  // The line starts behind the space that the last one ends with.
+  expect((await readCaret(box))[0].trimEnd()).toBe(end.trimEnd());
+  await page.keyboard.press("Shift+ArrowUp");
+  expect((await readCaret(box))[1].trimEnd()).toBe(end.trimEnd());
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
+  expect(await readCaret(box)).toEqual(["", ""]);
+});
+
+test("a selected space can't be bold or a link, and stays one space", async ({ page }) => {
+  const box = await openSentence(page);
+  const text = await box.textContent();
+  await clickLetter(page, "Using Acme after", { at: 5 });
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.getByRole("button", { name: "Bold", exact: true }).click();
+  await page.getByRole("button", { name: "Link", exact: true }).click();
+  await expect(page.getByText("Select some words first")).toBeVisible();
+  expect(await box.textContent()).toBe(text);
+});
+
+test("the pointer shows which parts of the email are text", async ({ page }) => {
+  await openEditor(page, "policy-update");
+  const email = page.frameLocator("#template-frame");
+  await expect(email.locator("h1")).toHaveCSS("cursor", "text");
+  await expect(email.getByRole("link", { name: "Privacy settings" })).toHaveCSS("cursor", "text");
+  await expect(email.getByRole("link", { name: "Review the changes" })).toHaveCSS("cursor", "text");
+  await expect(email.locator("img[data-edit-id]").first()).toHaveCSS("cursor", "pointer");
+
+  await email.locator("h1").hover();
+  await expect(email.locator("h1")).toHaveCSS("box-shadow", /9999px/);
+  // The tint would change how a color looks that someone is choosing.
+  await email.locator("h1").click();
+  await expect(email.locator("h1")).not.toHaveCSS("box-shadow", /9999px/);
+});
+
 test("a click far down a long text shows the caret in the box", async ({ page }) => {
   await openEditor(page, "music-event-promotion");
   const box = page.getByLabel("Text", { exact: true });
@@ -3310,6 +3655,12 @@ test.describe("on a touch screen", () => {
     const box = page.getByLabel("Text", { exact: true });
     await expect(box).toHaveText("Top pages");
     await expect(box).not.toBeFocused();
+
+    // Safari on iPhone ignores a tap on a text without this pointer.
+    await expect(text).toHaveCSS("cursor", "pointer");
+    await box.tap();
+    await page.keyboard.type("!");
+    expect(await readTyping(page)).toEqual({ words: [] });
   });
 
   test("one tap goes back to the editor after typing, and leaves no outline", async ({ page }) => {
@@ -3377,7 +3728,7 @@ test("a new logo fits, in the email, the download and on the next visit", async 
   await expect(logo).toHaveCSS("height", /^13\.8/);
   await expect(link).toHaveValue("https://logo.example/long.png");
   await expect(page.locator("#element-fields .customize-error:visible")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Reset all (1)" })).toBeVisible();
+  await expectChanges(page, 1);
   await expect.poll(() => readDownload(page)).toContain('width="97"');
 
   await reloadEditor(page);
@@ -3641,7 +3992,7 @@ test("a brand color says which texts it makes hard to read, and fixes them", asy
 
   await page.getByRole("button", { name: "Undo text colors change" }).click();
   await expect(check).toContainText("4 pieces of text are hard to read");
-  await page.getByRole("button", { name: "Reset all" }).click();
+  await resetAll(page);
   await expect(check).toBeHidden();
 });
 

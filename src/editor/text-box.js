@@ -23,6 +23,16 @@ const ICONS = {
   link: `<path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1"/>`,
 };
 const KEYS = { b: "bold", k: "link" };
+const LINE_START = { direction: "backward", unit: "lineboundary" };
+const LINE_END = { direction: "forward", unit: "lineboundary" };
+const LINE_KEYS = {
+  ArrowUp: { direction: "backward", unit: "line" },
+  ArrowDown: { direction: "forward", unit: "line" },
+  Home: LINE_START,
+  End: LINE_END,
+  "Meta+ArrowLeft": LINE_START,
+  "Meta+ArrowRight": LINE_END,
+};
 
 // Where the caret was, and in which text, for a box that is drawn anew by an undo.
 let lastCaret = { id: null, at: 0, text: "" };
@@ -96,13 +106,25 @@ const trimSelection = (text, { start, end }) => {
 
 // onInput gets the new runs, with a number that stays the same while someone types in
 // one place, or with the name of a button. onLink gets the mark of a link that is new, or
-// that someone wants to edit.
-export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
+// that someone wants to edit. onSelect gets the text with the selection in it, as { text,
+// start, end }, or null once the focus is elsewhere. findLinePlace returns where a key goes
+// by the lines of the email, see click-place.js.
+export const createTextBox = ({
+  field,
+  id,
+  labelId,
+  onInput,
+  onLink,
+  onSelect,
+  findLinePlace,
+}) => {
   const { kindOf, known } = field;
   const isLink = (mark) => kindOf(mark) === "link";
   let runs = field.value;
   let selection = null;
   let replaced = null;
+  // Whether someone clicked in the email to type here, and so looks at the lines there.
+  let isFromEmail = false;
   // Typing goes on with these marks, for as long as the caret stays there.
   let typing = null;
 
@@ -167,7 +189,8 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
       end > start
         ? trimSelection(toText(runs), selection)
         : isIn() && findMarked(runs, start, isKind);
-    if (!range || range.start === range.end) return null;
+    // Without the spaces around it, a selected space ends before it starts.
+    if (!range || range.start >= range.end) return null;
     const isOn = sliceRuns(runs, range.start, range.end).every(([, ...marks]) => marks.some(isKind));
     return { ...range, isKind, isOn };
   };
@@ -187,8 +210,10 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
   const syncSelection = () => {
     const next = root.contains(document.activeElement) && readSelection(box);
     if (!next) return;
+    const isSame = selection?.start === next.start && selection.end === next.end;
     selection = next;
     followCaret(next);
+    if (!isSame) onSelect({ text: toText(runs), ...next });
   };
 
   const toggle = (kind) => {
@@ -234,6 +259,8 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
     draw(place);
     if (focused !== box && root.contains(focused)) focused.focus();
     selection = place;
+    // An undo draws a new box, with the caret where it was.
+    lastCaret = { id, at: place.end, text: toText(runs) };
     onInput(runs, { name: kind });
     syncButtons();
     if (kind === "link" && added !== null) onLink(added);
@@ -250,7 +277,9 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
     const used = listMarks(runs);
     typing = { at, marks: marks.filter((mark) => used.includes(mark)) };
     lastCaret = { id, at, text: toText(runs) };
-    return { start: at, end: at };
+    selection = { start: at, end: at };
+    onSelect({ text: toText(runs), ...selection });
+    return selection;
   };
 
   const followCaret = ({ start, end }) => {
@@ -287,9 +316,28 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
   });
   box.addEventListener("compositionend", () => draw(readSelection(box)));
 
+  box.addEventListener("pointerdown", () => {
+    isFromEmail = false;
+  });
+
+  const moveByLine = (event) => {
+    const { key, shiftKey, ctrlKey, metaKey, altKey, isComposing } = event;
+    const move = LINE_KEYS[metaKey ? `Meta+${key}` : key];
+    if (!move || !isFromEmail || !selection || ctrlKey || altKey || isComposing) return false;
+    event.preventDefault();
+    const { anchorNode, anchorOffset, focusNode, focusOffset } = document.getSelection();
+    const place = findLinePlace(toText(runs), readPlace(box, focusNode, focusOffset), move);
+    const anchor = shiftKey ? readPlace(box, anchorNode, anchorOffset) : place;
+    document.getSelection().setBaseAndExtent(...findPlace(box, anchor), ...findPlace(box, place));
+    syncSelection();
+    syncButtons();
+    return true;
+  };
+
   box.addEventListener("keydown", (event) => {
     // One key can move the caret away and the next one back, before there is an event.
     if (!event.isComposing) syncSelection();
+    if (moveByLine(event)) return;
     const kind = KEYS[event.key.toLowerCase()];
     if (!kind || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -309,6 +357,7 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
   root.addEventListener("focusout", (event) => {
     if (root.contains(event.relatedTarget)) return;
     selection = null;
+    onSelect(null);
     hint.textContent = "";
     syncButtons();
   });
@@ -340,7 +389,9 @@ export const createTextBox = ({ field, id, labelId, onInput, onLink }) => {
       syncButtons();
     },
     // Puts the caret in a place of the text, or selects the words from start to end.
+    // Someone clicked there in the email.
     select: (place) => {
+      isFromEmail = true;
       box.focus({ preventScroll: true });
       select(box, place);
       syncSelection();

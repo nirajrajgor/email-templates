@@ -28,7 +28,6 @@ const frameShell = document.getElementById("frame-shell");
 const frameScaler = document.getElementById("frame-scaler");
 const stage = document.getElementById("preview-stage");
 const toolbar = document.querySelector(".preview-toolbar");
-const railFooter = document.getElementById("rail-footer");
 const downloadLink = document.getElementById("download-link");
 const copyMenu = document.getElementById("copy-menu");
 const copyMenuButton = document.getElementById("copy-menu-button");
@@ -114,10 +113,14 @@ const replaceEmail = (doc, html) => {
   settle();
 };
 
+const readShownHtml = () => {
+  const html = email.getHtml({ withIds: true });
+  return stripsEmbeddedCss(viewportMode) ? removeStyleBlocks(html) : html;
+};
+
 const renderFrame = () => {
   if (!email.isLoaded()) return;
-  const html = email.getHtml({ withIds: true });
-  const shown = stripsEmbeddedCss(viewportMode) ? removeStyleBlocks(html) : html;
+  const shown = readShownHtml();
   if (attachedDocument && attachedDocument === frame.contentDocument) {
     replaceEmail(attachedDocument, shown);
     return;
@@ -409,22 +412,25 @@ const updateDownload = () => {
 let brandOffer = null;
 let companyName = null;
 let customizer = null;
+const RESET_ALL = "reset all";
 const pluralize = (count) => `${count} ${count === 1 ? "change" : "changes"}`;
 
-// The row of the last change also says once, for a moment, that the edits are saved.
+// Beside Undo it says once, for a moment, that the edits are saved.
 const SAVED_NOTE = "Saved in this browser";
 const SAVED_NOTE_TIME = 4000;
 // undefined until the first save, and null once the note is over.
 let savedTimer;
-let lastText = "";
-// Until something is changed here, the row says where the email's last change came from.
+// What else there is to say there, when the email itself can't show it.
+let message = "";
+// Until something is changed here, this is where the email's last change came from.
 let isFromOtherTab = false;
+// Once there was a step to undo, the button stays, or the next tap would hit what is there.
+let hasUndone = false;
 
 const showLastChange = () => {
-  const [change, saved] = lastChange.children;
-  change.textContent = lastText;
-  saved.textContent = savedTimer ? " · Saved" : "";
-  lastChange.title = savedTimer ? `${lastText}. ${SAVED_NOTE}` : lastText;
+  lastChange.textContent = savedTimer ? "Saved" : message;
+  lastChange.title = savedTimer ? SAVED_NOTE : message;
+  lastChange.classList.toggle("is-saved", Boolean(savedTimer));
 };
 
 const endSavedNote = () => {
@@ -437,11 +443,13 @@ const syncChangeSummary = () => {
   const count = email.countChanges();
   const step = email.lastStep();
   // Moving a section and moving it back leaves no change, but two steps.
-  changeSummary.hidden = !count && !step && !isFromOtherTab;
+  changeSummary.hidden = !count && !step && !isFromOtherTab && !hasUndone;
   // Changes without a step are from an earlier visit.
   const back = count ? "Your edits are back" : "";
-  const restored = isFromOtherTab ? "Updated from your other tab" : back;
-  lastText = step ? describeStep(step) : restored;
+  const restored = isFromOtherTab ? "Updated in another tab" : back;
+  const lastText = step ? describeStep(step) : restored;
+  // "Reset all" goes away with the last change, and this takes its place.
+  message = step && (count || step.name !== RESET_ALL) ? "" : lastText;
   const isKept = count > 0 && savedEdits.isSaved();
   const isFirstSave = Boolean(step) && isKept && savedTimer === undefined;
   if (isFirstSave) savedTimer = setTimeout(endSavedNote, SAVED_NOTE_TIME);
@@ -451,13 +459,15 @@ const syncChangeSummary = () => {
   changeStatus.textContent = [included, lastText, isFirstSave && SAVED_NOTE]
     .filter(Boolean)
     .join(". ");
-  resetButton.textContent = count ? `Reset all (${count})` : "Reset all";
-  // Keeps its space, so that Undo stays under the pointer.
-  resetButton.style.visibility = count ? "" : "hidden";
-  undoButton.hidden = !step;
+  resetButton.hidden = !count;
+  const resetLabel = `Reset all (${pluralize(count)})`;
+  resetButton.setAttribute("aria-label", resetLabel);
+  resetButton.title = resetLabel;
+  // It stays in its place, or one more click would hit "Reset all".
+  undoButton.setAttribute("aria-disabled", String(!step));
   const label = step ? `Undo ${step.name}` : "Undo";
   undoButton.setAttribute("aria-label", label);
-  undoButton.title = label;
+  undoButton.title = step ? label : "Nothing to undo";
 };
 
 // Redraw once after a burst of picker or keyboard input.
@@ -476,6 +486,22 @@ const restartUpdateTimer = (delay = 150) => {
     renderFrame();
     updateDownload();
   }, delay);
+};
+
+// The redraw waits for a pause, but the caret in the email has to move along with the words.
+// So the text that someone types in is drawn right away, and the rest of the email later.
+let typedRequest;
+const renderTyped = () => {
+  const isWaiting = updateTimer !== null && !isHeld;
+  if (!isWaiting || !attachedDocument || attachedDocument !== frame.contentDocument) return;
+  const next = new DOMParser().parseFromString(readShownHtml(), "text/html");
+  if (!emailView.replaceTyped(next)) return;
+  syncFrameDarkSimulation();
+  emailView.showRedrawn();
+};
+const renderTypedSoon = () => {
+  cancelAnimationFrame(typedRequest);
+  if (emailView.isTyping()) typedRequest = requestAnimationFrame(renderTyped);
 };
 
 // Everything beside the email that shows something of it, so a change can't miss a part.
@@ -552,7 +578,10 @@ const emailView = createEmailView({
 const elementPanel = initElementPanel({
   email,
   view: emailView,
-  onChange: (change) => recordChange(change, { from: "panel" }),
+  onChange: (change) => {
+    recordChange(change, { from: "panel" });
+    renderTypedSoon();
+  },
   onOpenName: () => {
     elementPanel.deselect();
     companyName.focus();
@@ -582,14 +611,15 @@ const takeNewerEdits = ({ isOtherTab = false } = {}) => {
 const undo = () => {
   const step = email.undo();
   if (!step) return;
+  hasUndone = true;
   const focused = document.activeElement;
   showChange({ target: step.target, isUndo: true });
 
-  // The fields were drawn again, and the button hides after the last step. Pressing
-  // Enter once more must not start a download, so the focus goes beside it.
+  // The fields were drawn again, so the one that had the focus can be gone.
   const isShown = (element) => element?.isConnected && element.offsetParent;
   if (focused === document.body || isShown(focused)) return;
-  [document.getElementById(focused.id), undoButton, railFooter].find(isShown)?.focus();
+  const field = document.getElementById(focused.id);
+  (isShown(field) ? field : undoButton).focus();
 };
 undoButton.addEventListener("click", undo);
 
@@ -614,7 +644,7 @@ document.addEventListener("keydown", undoByKey);
 
 resetButton.addEventListener("click", () => {
   email.reset();
-  recordChange({ name: "reset all" }, { target: null });
+  recordChange({ name: RESET_ALL }, { target: null });
   undoButton.focus();
 });
 
