@@ -14,6 +14,7 @@ import {
   parseEmail,
   readSource,
 } from "./email-edits.js";
+import { listEmailChanges } from "./change-list.js";
 import {
   countName,
   fillName,
@@ -26,19 +27,24 @@ import {
 import {
   buildEmail,
   copyEdits,
-  countChanges,
   describeRef,
   duplicateSection,
+  findCurrentMoves,
+  findMovedPlace,
   findLinkMismatches,
   findRefs,
   findSection,
   findSections,
   findUnfinishedLinks,
   isPresent,
+  listShownEdits,
+  moveEdits,
   moveSection,
   parseKey,
   removeSection,
+  revertSectionChange,
   toCopy,
+  toPlaceKey,
   upgradeEdits,
 } from "./email-sections.js";
 import { createHistory } from "./history.js";
@@ -76,6 +82,9 @@ export const createEditedEmail = ({
     ...(brand && accent ? [{ label: "Accent color", from: accent, to: accent }] : []),
   ];
   const name = { from: companyName, to: companyName };
+  // The parts of the brand that people put in with one press: a name, color and logo. They
+  // are one change for as long as they stay like that.
+  let brandParts = {};
   // The edits as they are saved, with marks for the company name in the texts, and the
   // same edits with the name filled in, which are replaced with each change.
   const markedEdits = new Map();
@@ -84,6 +93,11 @@ export const createEditedEmail = ({
   // are only right for that one, so another brand color takes them away.
   let fixes = new Map();
   let layout = new Map();
+  // Where removed sections were, for those that had been moved. See findMovedPlace.
+  let places = new Map();
+  // The sections that people moved, by toPlaceKey, so that the list names those, and not
+  // the ones that made room.
+  let moves = new Set();
   // The size of each new picture by its link. It says nothing about the email, so an
   // undo leaves it alone.
   let pictures = new Map();
@@ -163,9 +177,12 @@ export const createEditedEmail = ({
     html: originalHtml,
     edits: [...markedEdits],
     layout: [...layout],
+    places: [...places],
+    moves: [...moves],
     fixes: [...fixes],
     colors: colors.map((color) => ({ ...color })),
     name: { ...name },
+    brand: { ...brandParts },
   });
   const originalState = readState();
   let history = createHistory(readState);
@@ -174,11 +191,14 @@ export const createEditedEmail = ({
     originalHtml = state.html;
     markedEdits.clear();
     layout = new Map(state.layout);
+    places = new Map(state.places);
+    moves = new Set(state.moves);
     // Edits that were saved before there were any have none.
     fixes = new Map(state.fixes);
     colors.forEach((color, index) => Object.assign(color, state.colors[index]));
     // Edits that were saved before the name could be changed have none.
     Object.assign(name, state.name ?? originalState.name);
+    brandParts = { ...state.brand };
     applyTheme();
     // One edit to an element that is not in the file must not take the others with it.
     const known = state.edits.filter(([key]) => fileDoc.nodes[parseKey(key).id]);
@@ -225,10 +245,140 @@ export const createEditedEmail = ({
   const readLogoSource = () => ({ doc, containers, shown: getShownDoc(), edits });
   const getLogos = () => findLogos(readLogoSource());
 
-  const countAllChanges = () =>
-    countChanges(doc, containers, layout, edits) +
-    colors.filter(isRecolored).length +
-    (name.from === name.to ? 0 : 1);
+  // The parts of the brand that nobody changed since they were put in.
+  const findBrandParts = () => {
+    const [main] = getLogos().logos;
+    return Object.fromEntries(
+      Object.entries({
+        name: name.to !== name.from && name.to === brandParts.name,
+        logo: main?.link !== undefined && main.link === brandParts.logo,
+        color: colors.length > 0 && isRecolored(colors[0]) && colors[0].to === brandParts.color,
+      }).filter(([, isKept]) => isKept),
+    );
+  };
+
+  const isFix = (key, value) => value === (fixes.get(key) ?? fixes.get(toFileKey(key)));
+
+  // Everything that people can take back on its own, as listEmailChanges describes it. The
+  // changes to the whole email come first.
+  const findChanges = () => {
+    const brand = findBrandParts();
+    // One part is better known by its own name.
+    const isBrand = Object.keys(brand).length > 1;
+    const { logos } = getLogos();
+    const skip = new Set();
+    const changes = [];
+    const add = (change) => changes.push({ kind: "edited", ref: null, ...change });
+
+    if (isBrand) {
+      const parts = Object.keys(brand).join(", ").replace(/, ([^,]*)$/, " and $1");
+      add({
+        id: "brand",
+        label: "Your brand",
+        detail: brand.name ? `${name.to} ${parts}` : parts[0].toUpperCase() + parts.slice(1),
+        parts: brand,
+      });
+      if (brand.logo) {
+        logos
+          .filter(({ link }) => link === brandParts.logo)
+          .forEach(({ ref }) => skip.add(`${ref}:src`));
+      }
+    }
+    if (name.from !== name.to && !(isBrand && brand.name)) {
+      add({ id: "name", label: "Company name", detail: name.to });
+    }
+    const isLogoKey = (key) => logos.some(({ ref }) => key === `${ref}:src`);
+    const logoKeys = [...edits.keys()].filter((key) => isLogoKey(key) && !skip.has(key));
+    if (logoKeys.length) {
+      logoKeys.forEach((key) => skip.add(key));
+      const links = new Set(logoKeys.map((key) => edits.get(key)));
+      const [link] = links;
+      add({
+        id: "logo",
+        label: "Logo",
+        detail: links.size > 1 ? `${links.size} pictures` : link.replace(/^data:.*/s, "Your picture"),
+        keys: logoKeys,
+      });
+    }
+    colors
+      .filter((color) => isRecolored(color) && !(isBrand && brand.color && color === colors[0]))
+      .forEach((color) =>
+        add({ id: `color:${color.label}`, label: color.label, detail: color.to, color }),
+      );
+    const fixedKeys = listShownEdits(doc, containers, layout, edits).filter((key) =>
+      isFix(key, edits.get(key)),
+    );
+    if (fixedKeys.length) {
+      fixedKeys.forEach((key) => skip.add(key));
+      const { size } = new Set(fixedKeys.map((key) => parseKey(key).ref));
+      add({
+        id: "fixes",
+        label: "Easy-to-read colors",
+        detail: `In ${size} ${size === 1 ? "text" : "texts"}`,
+        keys: fixedKeys,
+      });
+    }
+    return [
+      ...changes,
+      ...listEmailChanges({
+        doc,
+        containers,
+        layout,
+        moves,
+        edits,
+        logoName: getLogoName(),
+        inboxPreview: describeInboxPreview(doc, edits),
+        skip,
+      }),
+    ];
+  };
+  // The page asks for this several times with each letter.
+  const rememberChanges = remember(findChanges);
+  const listChanges = () =>
+    doc
+      ? rememberChanges(doc, edits, layout, moves, brandParts, fixes, JSON.stringify([name, colors]))
+      : [];
+
+  const deleteEdits = (keys) => {
+    keys.forEach((key) => markedEdits.delete(key));
+    fillEdits();
+  };
+
+  const setName = (value) => {
+    // Half an emoji can't be written in a link, and the parser takes a name of only
+    // spaces for an empty text.
+    const typed = value.replace(/\p{Cs}/gu, "").replace(/^[\s\u200c]+|[\s\u200c]+$/g, "");
+    // More letters go on with the same name. Anything else starts a new one. The name
+    // can be half typed here, and so be a word of a text that never had the name.
+    if (!typed.startsWith(name.to)) settleName(isNamedInFile);
+    name.to = typed || name.from;
+    applyTheme();
+    fillEdits();
+  };
+
+  const setColor = (color, value) => {
+    color.to = value;
+    applyTheme();
+    markedEdits.forEach((edit, key) => {
+      // A duplicate has the color of its original.
+      if (isFix(key, edit)) markedEdits.delete(key);
+    });
+    fixes = new Map();
+    fillEdits();
+  };
+
+  const setLogo = (value) => {
+    const link = value.trim();
+    const { logos } = getLogos();
+    const [main] = logos;
+    logos
+      .filter((logo) => logo.link === main.link && (main.link || logo.isDark === main.isDark))
+      .forEach(({ ref }) => {
+        if (link) markedEdits.set(`${ref}:src`, link);
+        else markedEdits.delete(`${ref}:src`);
+      });
+    fillEdits();
+  };
 
   return {
     // The rest works once this has the file. saved is what getSaved returned on
@@ -241,12 +391,14 @@ export const createEditedEmail = ({
       restoreState(saved ?? originalState);
       history = createHistory(readState);
     },
-    // Without the edits in removed sections, which only an undo could bring back.
+    // With the edits in removed sections, which can come back. Nothing brings back a
+    // removed duplicate, except for an undo.
     getSaved: () => ({
       ...readState(),
-      edits: [...markedEdits].filter(([key]) =>
-        isPresent(containers, layout, parseKey(key).ref),
-      ),
+      edits: [...markedEdits].filter(([key]) => {
+        const { ref, copy } = parseKey(key);
+        return !copy || isPresent(containers, layout, ref);
+      }),
       copyCount,
       pictures: [...pictures].filter(([src]) => listPictures().includes(src)),
     }),
@@ -269,18 +421,7 @@ export const createEditedEmail = ({
     // Changes the logo of the email, and with it each one that shows the same picture. A
     // sample logo on another background needs another version, so that one stays. An empty
     // link brings back the sample.
-    setLogo: (value) => {
-      const link = value.trim();
-      const { logos } = getLogos();
-      const [main] = logos;
-      logos
-        .filter((logo) => logo.link === main.link && (main.link || logo.isDark === main.isDark))
-        .forEach(({ ref }) => {
-          if (link) markedEdits.set(`${ref}:src`, link);
-          else markedEdits.delete(`${ref}:src`);
-        });
-      fillEdits();
-    },
+    setLogo,
     resetLogos: () => {
       getLogos().logos.forEach(({ ref }) => markedEdits.delete(`${ref}:src`));
       fillEdits();
@@ -305,32 +446,28 @@ export const createEditedEmail = ({
       colors.some(isRecolored)
         ? rethemeCssColor(background, colors, { pinned, themedExtra })
         : background,
-    setColor: (color, value) => {
-      color.to = value;
-      applyTheme();
-      markedEdits.forEach((edit, key) => {
-        // A duplicate has the color of its original.
-        if (edit === (fixes.get(key) ?? fixes.get(toFileKey(key)))) markedEdits.delete(key);
-      });
-      fixes.clear();
-      fillEdits();
-    },
+    setColor,
 
     // from is the name in the file, and to the one that the email has now.
     name,
     // False for an email that shows its company only as a logo, or not at all.
     hasName: () => namedTexts.size > 0,
     // An empty name brings back the one in the file.
-    setName: (value) => {
-      // Half an emoji can't be written in a link, and the parser takes a name of only
-      // spaces for an empty text.
-      const typed = value.replace(/\p{Cs}/gu, "").replace(/^[\s\u200c]+|[\s\u200c]+$/g, "");
-      // More letters go on with the same name. Anything else starts a new one. The name
-      // can be half typed here, and so be a word of a text that never had the name.
-      if (!typed.startsWith(name.to)) settleName(isNamedInFile);
-      name.to = typed || name.from;
-      applyTheme();
-      fillEdits();
+    setName,
+    // Puts in a name, a color and a logo at once, or those of them that there are.
+    useBrand: (brand) => {
+      if (brand.name) {
+        setName(brand.name);
+        settleName();
+      }
+      if (brand.color) setColor(colors[0], brand.color);
+      if (brand.logo) setLogo(brand.logo);
+      brandParts = {
+        ...brandParts,
+        ...(brand.name && { name: name.to }),
+        ...(brand.color && { color: colors[0].to }),
+        ...(brand.logo && { logo: brand.logo.trim() }),
+      };
     },
     // The name, the brand color and the logo, each with from and to, for an email that has
     // them. A logo counts once it has loaded, so not while its link is half typed.
@@ -369,7 +506,7 @@ export const createEditedEmail = ({
 
     // The texts and logos that a change made hard to read. See checkReadability.
     checkReadability: (getPicture, after) =>
-      countAllChanges()
+      listChanges().length
         ? checkReadability({
             doc: getShownDoc(),
             fileDoc: originalDoc,
@@ -379,6 +516,7 @@ export const createEditedEmail = ({
         : { found: [], unchecked: [] },
     // Gives texts the colors that checkReadability found for them.
     fixColors: (colorFixes) => {
+      fixes = new Map(fixes);
       colorFixes.forEach(({ key, value }) => {
         if (!markedEdits.has(key)) fixes.set(key, value);
         markedEdits.set(key, value);
@@ -413,12 +551,44 @@ export const createEditedEmail = ({
         copyEdits(markedEdits, layout, section, copyCount);
         fillEdits();
       }
+      if (action === "remove") {
+        // The last one of a section can be a duplicate, and has to come back as it was.
+        const { id } = parseKey(`${section.ref}:`);
+        if (!findRefs(containers, next, id).length) {
+          if (section.copy) moveEdits(markedEdits, section);
+          fillEdits();
+          const place = findMovedPlace(layout, section);
+          places = new Map(places).set(toPlaceKey(section), place);
+        }
+      }
       layout = next;
+      if (action === "up" || action === "down") moves = new Set(moves).add(toPlaceKey(section));
+      moves = findCurrentMoves(containers, layout, moves);
       if (action === "remove") return null;
       return action === "duplicate" ? toCopy(ref, copyCount) : ref;
     },
 
-    countChanges: countAllChanges,
+    // See findChanges.
+    listChanges,
+    countChanges: () => listChanges().length,
+    // Takes back one of those, and leaves the others as they are.
+    resetChange: ({ id, parts, keys, color, section }) => {
+      if (section) {
+        layout = revertSectionChange(containers, layout, places, section);
+        moves = findCurrentMoves(containers, layout, moves);
+      }
+      if (id === "name" || parts?.name) setName("");
+      if (parts?.logo) {
+        const { logos } = getLogos();
+        const own = logos.filter(({ link }) => link === brandParts.logo);
+        deleteEdits(own.map(({ ref }) => `${ref}:src`));
+      }
+      if (color || parts?.color) {
+        const item = color ?? colors[0];
+        setColor(item, item.from);
+      }
+      if (keys) deleteEdits(keys);
+    },
 
     // Call this after each change, with what createHistory takes.
     record: (change) => history.record(change),

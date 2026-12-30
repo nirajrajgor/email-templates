@@ -1,5 +1,6 @@
 import { findBackPage } from "./back-page.js";
 import { initBrandOffer } from "./brand-offer.js";
+import { describeCount, initChangeList } from "./change-list.js";
 import { initCompanyName } from "./company-name.js";
 import { initCustomizer } from "./customizer.js";
 import { applyDarkSimulation } from "./dark-mode.js";
@@ -37,8 +38,11 @@ const copyTextMenuItem = document.getElementById("copy-text-menu-item");
 const changeSummary = document.getElementById("change-summary");
 const changeStatus = document.getElementById("change-status");
 const lastChange = document.getElementById("last-change");
+const rail = document.getElementById("customize-panel");
 const undoButton = document.getElementById("undo");
 const resetButton = document.getElementById("reset-all");
+const changesButton = document.getElementById("show-changes");
+const changeCount = document.getElementById("change-count");
 const overflowWarning = document.getElementById("overflow-warning");
 const editsWarning = document.getElementById("edits-warning");
 const darkMenu = document.getElementById("dark-menu");
@@ -413,12 +417,13 @@ let brandOffer = null;
 let companyName = null;
 let customizer = null;
 const RESET_ALL = "reset all";
-const pluralize = (count) => `${count} ${count === 1 ? "change" : "changes"}`;
 
-// Beside Undo it says once, for a moment, that the edits are saved.
+// Beside the changes it says once, for a moment, that the edits are saved. With something
+// selected the title takes that room, so it waits until nothing is.
 const SAVED_NOTE = "Saved in this browser";
 const SAVED_NOTE_TIME = 4000;
-// undefined until the first save, and null once the note is over.
+let isSavedNoteDue = false;
+// undefined until the note shows, and null once it is over.
 let savedTimer;
 // What else there is to say there, when the email itself can't show it.
 let message = "";
@@ -430,12 +435,19 @@ let hasUndone = false;
 const showLastChange = () => {
   lastChange.textContent = savedTimer ? "Saved" : message;
   lastChange.title = savedTimer ? SAVED_NOTE : message;
-  lastChange.classList.toggle("is-saved", Boolean(savedTimer));
 };
 
 const endSavedNote = () => {
   clearTimeout(savedTimer);
   savedTimer = null;
+  showLastChange();
+};
+
+const startSavedNote = () => {
+  const isSaved = email.countChanges() > 0 && savedEdits.isSaved();
+  if (!isSavedNoteDue || !isSaved || rail.matches(".has-target")) return;
+  isSavedNoteDue = false;
+  savedTimer = setTimeout(endSavedNote, SAVED_NOTE_TIME);
   showLastChange();
 };
 
@@ -448,22 +460,24 @@ const syncChangeSummary = () => {
   const back = count ? "Your edits are back" : "";
   const restored = isFromOtherTab ? "Updated in another tab" : back;
   const lastText = step ? describeStep(step) : restored;
-  // "Reset all" goes away with the last change, and this takes its place.
-  message = step && (count || step.name !== RESET_ALL) ? "" : lastText;
+  // Beside the title there is room for a few words.
+  const shortText = { [back]: "Edits are back", "Updated in another tab": "From another tab" };
+  // The button for the changes goes away with the last one, and this takes its place.
+  message = step && (count || step.name !== RESET_ALL) ? "" : (shortText[lastText] ?? lastText);
   const isKept = count > 0 && savedEdits.isSaved();
-  const isFirstSave = Boolean(step) && isKept && savedTimer === undefined;
-  if (isFirstSave) savedTimer = setTimeout(endSavedNote, SAVED_NOTE_TIME);
+  const isFirstSave = Boolean(step) && isKept && savedTimer === undefined && !isSavedNoteDue;
+  if (isFirstSave) isSavedNoteDue = true;
   if (savedTimer && !isKept) endSavedNote();
   showLastChange();
-  const included = count ? `${pluralize(count)} included` : "No changes";
+  startSavedNote();
+  const included = count ? `${describeCount(count)} included` : describeCount(0);
   changeStatus.textContent = [included, lastText, isFirstSave && SAVED_NOTE]
     .filter(Boolean)
     .join(". ");
-  resetButton.hidden = !count;
-  const resetLabel = `Reset all (${pluralize(count)})`;
-  resetButton.setAttribute("aria-label", resetLabel);
-  resetButton.title = resetLabel;
-  // It stays in its place, or one more click would hit "Reset all".
+  changesButton.hidden = !count;
+  changeCount.textContent = describeCount(count);
+  changesButton.title = "See your changes, and take back any of them";
+  // It stays in its place, or one more click would hit what is beside it.
   undoButton.setAttribute("aria-disabled", String(!step));
   const label = step ? `Undo ${step.name}` : "Undo";
   undoButton.setAttribute("aria-label", label);
@@ -575,13 +589,37 @@ const emailView = createEmailView({
   onEscape: () => elementPanel.deselect(),
 });
 
+// What a step in the list of changes is called. See describeStep.
+const nameReset = ({ kind, noun, label }) => {
+  if (kind === "removed") return `bring back ${noun}`;
+  if (kind === "copied") return "remove copy";
+  return `${kind === "moved" ? noun : label.toLowerCase()} reset`;
+};
+
+const changeList = initChangeList({
+  email,
+  onReset: (change) => {
+    const { id, kind, ref } = change;
+    email.resetChange(change);
+    emailView.revealSoon(ref);
+    recordChange(
+      { name: nameReset(change), target: kind === "moved" ? null : ref },
+      { target: null },
+    );
+    // They just took it out, so asking to use it again would be odd.
+    if (id === "brand") brandOffer.dismiss();
+  },
+});
+
 const elementPanel = initElementPanel({
   email,
   view: emailView,
+  changeList,
   onChange: (change) => {
     recordChange(change, { from: "panel" });
     renderTypedSoon();
   },
+  onView: startSavedNote,
   onOpenName: () => {
     elementPanel.deselect();
     companyName.focus();
@@ -641,6 +679,10 @@ const undoByKey = (event) => {
   undo();
 };
 document.addEventListener("keydown", undoByKey);
+
+changesButton.addEventListener("click", ({ detail }) =>
+  elementPanel.openChanges({ isKeyboard: detail === 0 }),
+);
 
 resetButton.addEventListener("click", () => {
   email.reset();
@@ -722,16 +764,9 @@ const init = async () => {
   brandOffer = initBrandOffer({
     id,
     email,
-    onUse: ({ name, color, logo, logoSize }) => {
-      if (name) {
-        email.setName(name);
-        email.settleName();
-      }
-      if (color) email.setColor(email.colors[0], color);
-      if (logo) {
-        if (logoSize) email.setPictureSize(logo, logoSize);
-        email.setLogo(logo);
-      }
+    onUse: ({ logoSize, ...brand }) => {
+      if (brand.logo && logoSize) email.setPictureSize(brand.logo, logoSize);
+      email.useBrand(brand);
       recordChange({ name: "your brand" });
     },
   });

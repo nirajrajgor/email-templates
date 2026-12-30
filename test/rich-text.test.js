@@ -174,7 +174,7 @@ test("a save with a sentence in parts opens with the sentence as one", () => {
     [" Line one\nline <two> "],
     ["Privacy settings", 3],
   ]);
-  assert.equal(email.countChanges(), 2);
+  assert.equal(email.countChanges(), 1);
   assert.match(email.getHtml(), /<strong>Relax &amp; rest\.<\/strong> Line one<br \/>line &lt;two&gt; <a href="https:\/\/a\.co"/);
   assert.deepEqual(open(HTML, JSON.parse(JSON.stringify(email.getSaved()))).getHtml(), email.getHtml());
 
@@ -212,7 +212,8 @@ test("the address of a link that was taken out is kept, but not counted", () => 
   assert.equal(email.countChanges(), 1);
   assert.equal(fieldOf(email, "Link on"), undefined);
   email.setEdit(fieldOf(email, "Text"), [["All "], ["new", 3], [" "], ["here", "link1"]]);
-  assert.equal(email.countChanges(), 2);
+  assert.equal(email.countChanges(), 1);
+  assert.equal(email.listChanges()[0].keys.length, 2);
   assert.match(email.getHtml(), /All <a href="https:\/\/a\.co"[^>]*>new<\/a> <a href="#"/);
   assert.deepEqual(email.findUnfinishedLinks(null), ["1:link1"]);
   assert.deepEqual(email.findUnfinishedLinks("1:link1"), ["1:link1"]);
@@ -227,7 +228,7 @@ test("a reset forgets the address and color of what was added to the text", () =
     email.setEdit(fieldOf(email, "Text"), linked);
     email.setEdit(fieldOf(email, "Link on"), "https://a.co");
     email.setEdit(fieldOf(email, "Bold color"), "#ff0000");
-    assert.equal(email.countChanges(), 3);
+    assert.equal(email.listChanges()[0].keys.length, 3);
   };
   const isForgotten = (item) => {
     assert.equal(item.countChanges(), 0);

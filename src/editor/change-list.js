@@ -1,0 +1,102 @@
+// The list of everything that people changed in the email, where each change can be taken
+// back on its own. It opens in the panel, in place of the fields.
+
+import { createButton, createElement } from "./offer-box.js";
+
+const ACTIONS = { removed: "Bring back", copied: "Remove copy", moved: "Move back" };
+const DONE = {
+  removed: "Back in the email",
+  copied: "Copy removed",
+  moved: "Moved back",
+  edited: "Back to the original",
+};
+const describeDone = ({ id, kind }) => (id === "brand" ? "Taken out of this email" : DONE[kind]);
+
+export const describeCount = (count) =>
+  count ? `${count} ${count === 1 ? "change" : "changes"}` : "No changes";
+
+// onReset gets a change of listChanges.
+export const initChangeList = ({ email, onReset }) => {
+  const container = document.getElementById("change-list");
+  const list = document.getElementById("change-rows");
+  const note = document.getElementById("change-note");
+  const resetAll = document.getElementById("reset-all");
+  // A change that was taken back stays in its place until the list closes. Otherwise the
+  // next one would move up, and a second click would take that back too.
+  let rows = [];
+  let shown = null;
+
+  const createRow = ({ change, isDone }, index) => {
+    const { id, kind, label, words, detail } = change;
+    const row = createElement("li", isDone ? "change is-done" : "change");
+    row.classList.toggle("is-moved", kind === "moved");
+    row.dataset.changeId = id;
+    const text = createElement("div", "change-text");
+    text.id = `change-${index}`;
+    text.tabIndex = -1;
+    // People look for the words that they changed, and most labels are the same.
+    const name = createElement("span", "change-name", words || label);
+    name.title = words || label;
+    const about = words ? label : detail;
+    const details = createElement("span", "change-detail", isDone ? describeDone(change) : about);
+    if (!isDone) details.title = about;
+    text.append(name, " ", details);
+    row.append(text);
+    if (!isDone) {
+      const button = createButton("text-button", ACTIONS[kind] ?? "Reset", () => onReset(change));
+      button.setAttribute("aria-describedby", text.id);
+      row.append(button);
+    }
+    return row;
+  };
+
+  const render = () => {
+    const focusedId = document.activeElement?.closest("[data-change-id]")?.dataset.changeId;
+    list.replaceChildren(...rows.map(createRow));
+    // The button that was pressed is gone, so a keyboard user would lose their place.
+    const row = [...list.children].find(({ dataset }) => dataset.changeId === focusedId);
+    (row?.querySelector("button") ?? row?.firstElementChild)?.focus({ preventScroll: true });
+  };
+
+  // Puts the changes that are there now in the rows, and marks the others as taken back.
+  const update = () => {
+    const changes = email.listChanges();
+    // After "Reset all" there is nothing left to list.
+    if (!changes.length && email.lastStep()?.name === "reset all") {
+      rows = [];
+      return;
+    }
+    const next = rows.map(({ change }) => {
+      const current = changes.find(({ id }) => id === change.id);
+      return { change: current ?? change, isDone: !current };
+    });
+    changes.forEach(({ id }, index) => {
+      if (next.some(({ change }) => change.id === id)) return;
+      const before = changes[index - 1]?.id;
+      const at = next.findIndex(({ change }) => change.id === before) + 1;
+      next.splice(at, 0, { change: changes[index], isDone: false });
+    });
+    rows = next;
+  };
+
+  return {
+    // Call this after each change while the list is open, and when it opens or closes.
+    sync: ({ isOpen }) => {
+      container.hidden = !isOpen;
+      if (!isOpen) {
+        rows = [];
+        shown = null;
+        return;
+      }
+      update();
+      const count = email.countChanges();
+      resetAll.hidden = !count;
+      note.hidden = rows.length > 0;
+      note.textContent = `This is the original template.${email.lastStep() ? " Undo brings your changes back." : ""}`;
+      const next = JSON.stringify(rows.map(({ change, isDone }) => [change.id, change.label, change.words, change.detail, isDone]));
+      if (next === shown) return;
+      shown = next;
+      render();
+    },
+  };
+};

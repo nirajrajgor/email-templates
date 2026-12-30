@@ -8,17 +8,18 @@ import { applyEdits, findWrittenLink, parseEmail, readText } from "../src/email/
 import {
   buildEmail,
   copyEdits,
-  countChanges,
   describeRef,
   duplicateSection,
   findLinkMismatches,
   findSection,
+  findSectionChanges,
   findSections,
   findUnfinishedLinks,
   isBlock,
   isCard,
   isPresent,
   isRow,
+  listShownEdits,
   moveSection,
   parseKey,
   removeSection,
@@ -40,6 +41,10 @@ const sectionsOf = (containers, layout = ORIGINAL) =>
       .filter(({ kind }) => kind === "section")
       .map(({ first }) => findSection(containers, layout, first)),
   );
+// Each moved section, and each edit, counts.
+const countChanges = (doc, containers, layout, edits) =>
+  findSectionChanges(containers, layout).reduce((sum, { count = 1 }) => sum + count, 0) +
+  listShownEdits(doc, containers, layout, edits).length;
 const textsOf = (doc, { container, index }) => {
   const { first, last } = container.items[index];
   return doc.nodes

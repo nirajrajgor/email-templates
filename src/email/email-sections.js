@@ -20,6 +20,7 @@ import {
   isHidden,
   isUnfinishedLink,
   joinTextEdits,
+  listTexts,
   parseEmail,
   sourceTag,
   splice,
@@ -465,6 +466,19 @@ export const copyEdits = (edits, layout, section, newCopy) => {
   });
 };
 
+// Gives the edits of a duplicate to the original, which is not in the email anymore.
+export const moveEdits = (edits, { container, index, copy }) => {
+  const item = container.items[index];
+  const own = [...edits].filter(([key]) => contains(item, parseKey(key).id));
+  own.filter(([key]) => !parseKey(key).copy).forEach(([key]) => edits.delete(key));
+  own
+    .filter(([key]) => parseKey(key).copy === copy)
+    .forEach(([key, value]) => {
+      const { id, property } = parseKey(key);
+      edits.set(toKey(id, 0, property), value);
+    });
+};
+
 // Like describeElement, for an element that may be in a duplicate.
 export const describeRef = (doc, containers, ref, edits, logoName) => {
   const { id, copy } = splitRef(ref);
@@ -580,37 +594,169 @@ export const findUnfinishedLinks = ({ html, nodes }, after = null) => {
     .map(keyOf);
 };
 
-// The length of the longest run that is still in the file's order. A section with
-// duplicates is in it once at most.
-const countInOrder = (indexes) => {
-  const lengths = [];
-  indexes.forEach((index, at) => {
-    const before = lengths.filter((_, other) => indexes[other] < index);
-    lengths[at] = Math.max(0, ...before) + 1;
+export const toPlaceKey = ({ container, index }) => `${container.id}:${index}`;
+
+// The longest run that is still in the file's order. A section with duplicates is in it
+// once at most. Two sections that changed places can both be the one that moved, so those
+// that people did not move themselves count first.
+const findInOrder = (indexes, isMovedByHand) => {
+  const score = (run) =>
+    run.length + run.filter((index) => !isMovedByHand(index)).length * indexes.length;
+  const pickBest = (runs) =>
+    runs.reduce((best, run) => (score(run) > score(best) ? run : best), []);
+  const runs = [];
+  indexes.forEach((index) => {
+    runs.push([...pickBest(runs.filter((run) => run.at(-1) < index)), index]);
   });
-  return Math.max(0, ...lengths);
+  return pickBest(runs);
 };
 
-// How many sections were removed, duplicated or moved, by what the email shows. A
-// duplicate takes the place of its original once that is removed. The rows of a
-// list do not count once the section around them is removed.
-const countSectionChanges = (containers, layout) =>
+// What was removed, duplicated or moved, by what the email shows. A duplicate takes the
+// place of its original once that is removed. The rows of a list are left out once the
+// section around them is removed. Each change has its container, and:
+// - removed: the index of the item
+// - copied: the index of the item, with its copy number
+// - moved: the entries of the sections that are out of the file's order
+//
+// moves has the sections that people moved, by toPlaceKey.
+export const findSectionChanges = (containers, layout, moves = new Set()) =>
   containers
     .filter(({ id }) => layout.has(id) && isPresent(containers, layout, id))
-    .reduce((count, container) => {
+    .flatMap((container) => {
       const isSection = (entry) => isMovable(kindAt(container, entry));
-      const indexes = layout.get(container.id).filter(isSection).map(({ index }) => index);
-      const kept = new Set(indexes).size;
-      const removed = originalOrder(container).filter(isSection).length - kept;
-      const duplicated = indexes.length - kept;
-      const moved = kept - countInOrder(indexes);
-      return count + removed + duplicated + moved;
-    }, 0);
+      const sections = layout.get(container.id).filter(isSection);
+      const indexes = sections.map(({ index }) => index);
+      const isKept = ({ index }) => indexes.includes(index);
+      const isExtra = ({ index, copy }, at) =>
+        copy > 0 &&
+        sections.some(
+          (other, place) => other.index === index && (!other.copy || (place < at && other.copy)),
+        );
+      const inOrder = findInOrder(indexes, (index) => moves.has(toPlaceKey({ container, index })));
+      const moved = sections.filter(
+        ({ index }, at) => !inOrder.includes(index) && indexes.indexOf(index) === at,
+      );
+      return [
+        ...(moved.length ? [{ kind: "moved", container, moved }] : []),
+        ...originalOrder(container)
+          .filter((entry) => isSection(entry) && !isKept(entry))
+          .map(({ index }) => ({ kind: "removed", container, index })),
+        ...sections.filter(isExtra).map(({ index, copy }) => ({ kind: "copied", container, index, copy })),
+      ];
+    });
 
-// An edit stays in the list when its section, or the link that it was made to, is
-// removed, but is not counted.
-export const countChanges = (doc, containers, layout, edits) =>
-  countSectionChanges(containers, layout) +
-  findUsedKeys(doc, edits).filter((key) =>
-    isPresent(containers, layout, parseKey(key).ref),
-  ).length;
+// The moves that still say something: one that is back in its place would give its name to
+// the next move. While a section is removed nothing is sure, because it can come back.
+export const findCurrentMoves = (containers, layout, moves) => {
+  const changes = findSectionChanges(containers, layout, moves);
+  const moved = changes.flatMap(({ container, moved: entries = [] }) =>
+    entries.map(({ index }) => toPlaceKey({ container, index })),
+  );
+  const isOpen = ({ id }) =>
+    !isPresent(containers, layout, id) ||
+    changes.some(({ kind, container }) => kind === "removed" && container.id === id);
+  const open = containers.filter(isOpen).map(({ id }) => `${id}:`);
+  return new Set(
+    [...moves].filter((key) => moved.includes(key) || open.some((id) => key.startsWith(id))),
+  );
+};
+
+// The layout with these sections in this order, and the lines and gaps that the file has
+// between them.
+const arrangeSections = (layout, container, sections) => {
+  const find = (order, index) => ({
+    container,
+    index,
+    copy: 0,
+    at: orderOf(container, order).findIndex((entry) => entry.index === index && !entry.copy),
+  });
+  let next = withOrder(layout, container, originalOrder(container));
+  sections
+    .filter(({ copy }) => copy)
+    .forEach(({ index, copy }) => {
+      next = duplicateSection(next, find(next, index), copy);
+    });
+  originalOrder(container)
+    .filter((entry) => isMovable(kindAt(container, entry)))
+    .filter(({ index }) => !sections.some((entry) => entry.index === index && !entry.copy))
+    .forEach(({ index }) => {
+      next = removeSection(next, find(next, index));
+    });
+  const left = [...sections];
+  const order = orderOf(container, next).map((entry) =>
+    isMovable(kindAt(container, entry)) ? placeIn(entry, left.shift()) : entry,
+  );
+  return withOrder(next, container, order);
+};
+
+const listSections = (layout, container) =>
+  orderOf(container, layout).filter((entry) => isMovable(kindAt(container, entry)));
+
+// Where a removed section comes back: behind the one that it follows in the file.
+const findHome = (sections, index) => {
+  const before = Math.max(...sections.map((entry) => entry.index).filter((other) => other < index));
+  return sections.findLastIndex((entry) => entry.index === before) + 1;
+};
+
+// For a section that is about to be removed from another place than its home, the index of
+// the section before it, or -1 for the first place. Otherwise null.
+export const findMovedPlace = (layout, { container, index, copy }) => {
+  const sections = listSections(layout, container);
+  const at = sections.findIndex((entry) => entry.index === index && entry.copy === copy);
+  if (at < 0 || findHome(sections.toSpliced(at, 1), index) === at) return null;
+  return sections[at - 1]?.index ?? -1;
+};
+
+// Takes back one change of findSectionChanges, and returns the new layout. places has what
+// findMovedPlace returned for the sections that were removed, by toPlaceKey.
+export const revertSectionChange = (containers, layout, places, { kind, container, index, copy }) => {
+  const sections = listSections(layout, container);
+  if (kind === "copied") {
+    return removeSection(layout, findSection(containers, layout, joinRef(container.items[index].first, copy)));
+  }
+  if (kind === "moved") {
+    sections.sort((a, b) => a.index - b.index || a.copy - b.copy);
+    return arrangeSections(layout, container, sections);
+  }
+  const before = places.get(toPlaceKey({ container, index }));
+  const behind = sections.findLastIndex((entry) => entry.index === before) + 1;
+  const at = behind || before === -1 ? behind : findHome(sections, index);
+  return arrangeSections(layout, container, sections.toSpliced(at, 0, { index, copy: 0 }));
+};
+
+// The keys of the edits that show in the email. An edit stays in the list when its
+// section, or the link that it was made to, is removed.
+export const listShownEdits = (doc, containers, layout, edits) =>
+  findUsedKeys(doc, edits).filter((key) => isPresent(containers, layout, parseKey(key).ref));
+
+// The element that has a field for this key. People change the link or the background of
+// a button on the button, and those can be on an element around it.
+export const describeOwner = (doc, containers, key, edits, logoName) => {
+  const { id, copy, ref } = parseKey(key);
+  const { last } = doc.nodes[id];
+  for (let inner = last; inner > id; inner -= 1) {
+    const element = describeRef(doc, containers, joinRef(inner, copy), edits, logoName);
+    if (element?.id !== ref && element?.fields.some((field) => field.key === key)) return element;
+  }
+  return describeRef(doc, containers, ref, edits, logoName);
+};
+
+// The first words in a section, or in this duplicate of it, as people changed them, or the description of
+// its first picture.
+export const describeItem = (doc, item, copy, allEdits) => {
+  const { first, last } = item;
+  const edits = viewEdits(allEdits, item, copy);
+  const isInside = ({ key }) => first <= parseKey(key).id && parseKey(key).id <= last;
+  const texts = listTexts(doc)
+    .filter(isInside)
+    .map(({ key, value }) => toText(edits.get(key) ?? value).trim());
+  const pictures = doc.nodes
+    .slice(first, last + 1)
+    .filter(({ tag }) => tag === "img")
+    .map((node) => decodeEntities(getAttribute(sourceTag(doc, node), "alt") ?? "").trim());
+  // An icon can be a text, such as a check mark.
+  const words = [...texts, ...pictures].filter(Boolean);
+  const names = words.filter((text) => /[\p{L}\p{N}]{2}/u.test(text));
+  // The discount on a product comes before its name.
+  return names.find((text) => !/^\d+% off$/i.test(text)) ?? names[0] ?? words[0] ?? "";
+};
