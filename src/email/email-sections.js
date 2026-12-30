@@ -646,19 +646,19 @@ export const findSectionChanges = (containers, layout, moves = new Set()) =>
     });
 
 // The moves that still say something: one that is back in its place would give its name to
-// the next move. A removed section can come back.
+// the next move. While a section is removed nothing is sure, because it can come back.
 export const findCurrentMoves = (containers, layout, moves) => {
   const changes = findSectionChanges(containers, layout, moves);
-  const isGone = (key) =>
-    [...layout].some(
-      ([id, entries]) =>
-        key.startsWith(`${id}:`) &&
-        entries.every(({ index }) => toPlaceKey({ container: { id }, index }) !== key),
-    );
   const moved = changes.flatMap(({ container, moved: entries = [] }) =>
     entries.map(({ index }) => toPlaceKey({ container, index })),
   );
-  return new Set([...moves].filter((key) => moved.includes(key) || isGone(key)));
+  const isOpen = ({ id }) =>
+    !isPresent(containers, layout, id) ||
+    changes.some(({ kind, container }) => kind === "removed" && container.id === id);
+  const open = containers.filter(isOpen).map(({ id }) => `${id}:`);
+  return new Set(
+    [...moves].filter((key) => moved.includes(key) || open.some((id) => key.startsWith(id))),
+  );
 };
 
 // The layout with these sections in this order, and the lines and gaps that the file has
@@ -756,5 +756,7 @@ export const describeItem = (doc, item, copy, allEdits) => {
     .map((node) => decodeEntities(getAttribute(sourceTag(doc, node), "alt") ?? "").trim());
   // An icon can be a text, such as a check mark.
   const words = [...texts, ...pictures].filter(Boolean);
-  return words.find((text) => /[\p{L}\p{N}]{2}/u.test(text)) ?? words[0] ?? "";
+  const names = words.filter((text) => /[\p{L}\p{N}]{2}/u.test(text));
+  // The discount on a product comes before its name.
+  return names.find((text) => !/^\d+% off$/i.test(text)) ?? names[0] ?? words[0] ?? "";
 };

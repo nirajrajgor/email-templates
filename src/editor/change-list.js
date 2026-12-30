@@ -3,11 +3,11 @@
 
 import { createButton, createElement } from "./offer-box.js";
 
-const ACTIONS = { removed: "Bring back", copied: "Remove copy" };
+const ACTIONS = { removed: "Bring back", copied: "Remove copy", moved: "Move back" };
 const DONE = {
   removed: "Back in the email",
   copied: "Copy removed",
-  moved: "Back in the first order",
+  moved: "Moved back",
   edited: "Back to the original",
 };
 const describeDone = ({ id, kind }) => (id === "brand" ? "Taken out of this email" : DONE[kind]);

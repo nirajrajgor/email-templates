@@ -197,6 +197,21 @@ test("a move goes by the name of the one that people moved", () => {
   assert.deepEqual(list(email), ["Moved rows: Oat milk, barista\nPaper filters"]);
   act(email, "up", ref(email, /Paper filters/));
   assert.deepEqual(list(email), ["Moved rows: Paper filters\nOat milk, barista"]);
+
+  // Without the row that it moved past, it is in its place, until that one is back.
+  const other = openNew();
+  act(other, "up", ref(other, /Paper filters/));
+  act(other, "remove", ref(other, /Oat milk/));
+  assert.deepEqual(list(other), ["Removed row: Oat milk, barista"]);
+  take(other, "Removed row");
+  assert.deepEqual(list(other), ["Moved row: Paper filters"]);
+});
+
+test("a product goes by its name, and not by its discount", () => {
+  const email = open("shopping-deals");
+  act(email, "remove", find(email, /25% OFF/).id);
+  const [{ words }] = email.listChanges();
+  assert.match(words, /Puma/);
 });
 
 test("a text that is empty now says so", () => {
