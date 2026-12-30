@@ -6,9 +6,9 @@
     <meta name="robots" content="noindex, follow">
     <link rel="icon" type="image/svg+xml" href="./logo.svg">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-    <script type="module" crossorigin="" src="/email-templates/assets/preview-C1V_XoRE.js"></script>
+    <script type="module" crossorigin="" src="/email-templates/assets/preview-1aQBwjQo.js"></script>
     <link rel="modulepreload" crossorigin="" href="/email-templates/assets/saved-edits-DSzoxmS9.js">
-    <link rel="stylesheet" crossorigin="" href="/email-templates/assets/preview-BEcT_VS_.css">
+    <link rel="stylesheet" crossorigin="" href="/email-templates/assets/preview-CLYm9H-o.css">
   </head>
   <body>
     <nav class="preview-toolbar" aria-label="Template preview controls">
@@ -124,7 +124,12 @@
       <div class="change-summary" id="change-summary" hidden="">
         <span class="sr-only" id="change-status" aria-live="polite"></span>
         <span class="last-change" id="last-change" aria-hidden="true"></span>
-        <button class="text-button" type="button" id="reset-all">Reset all</button>
+        <button class="text-button" type="button" id="show-changes">
+          <span id="change-count"></span>
+          <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M8 5L13 10L8 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
         <button class="text-button" type="button" id="undo">
           <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path d="M7.5 4L4 7.5L7.5 11M4.5 7.5H12a4 4 0 0 1 0 8H8.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
@@ -138,7 +143,7 @@
             <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
             </svg>
-            Editor
+            <span class="crumb">Editor</span>
           </button>
           <h2 class="panel-title" id="panel-title" tabindex="-1" aria-live="polite"></h2>
         </div>
@@ -149,6 +154,11 @@
           <div id="email-logo"></div>
           <div id="brand-colors" hidden=""></div>
           <div id="inbox-preview"></div>
+        </div>
+        <div class="rail-section" id="change-list" hidden="">
+          <ul class="change-rows" id="change-rows" aria-label="Your changes"></ul>
+          <p class="email-hint" id="change-note" hidden=""></p>
+          <button class="text-button" type="button" id="reset-all">Reset all</button>
         </div>
         <div class="rail-section" id="element-fields" hidden=""></div>
         <div class="section-controls" id="section-controls" hidden="">
