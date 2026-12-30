@@ -3131,8 +3131,14 @@ const waitForPictures = async (page) => {
     .toBe(true);
 };
 
+// The email is drawn again 150ms after an edit, which moves the place too. This timer is in
+// the same page, so it ends after that one, also on a slow machine.
+const waitForRedraw = (page) =>
+  page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
+
 const clickLetter = async (page, words, { at = 0, clickCount = 1 } = {}) => {
   await waitForEditor(page);
+  await waitForRedraw(page);
   await waitForPictures(page);
   const { x, y } = await findLetter(page, words, at);
   await page.mouse.click(x, y, { clickCount });
@@ -3575,6 +3581,16 @@ test("the menu goes under the logo in a shipping email on a phone", async ({ pag
   await selectOption(page, "#viewport-menu-button", '[data-viewport="mobile"]');
   await expect.poll(isBeside).toBe(false);
   await expect(logo).toHaveCSS("width", "97px");
+});
+
+// Gmail's app leaves out all styles in the head for some accounts.
+test("Shopping Deals fits a small phone in an app that ignores phone styles", async ({ page }) => {
+  const html = readFileSync(new URL("../templates/shopping-deals.html", import.meta.url), "utf8");
+  await page.setContent(html.replace(/<style[\s\S]*?<\/style>/g, ""));
+  for (const width of [320, 360, 412]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
 });
 
 // Logos by the first word of their file name, on a website that lets the browser read
