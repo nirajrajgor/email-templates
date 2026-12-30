@@ -153,6 +153,11 @@ export const initBrandOffer = ({ id, email, onUse }) => {
 
   return {
     sync,
+    // Call this when someone took the brand out again. The offer is one line then.
+    dismiss: () => {
+      memory.decline();
+      sync();
+    },
     clearNote: () => {
       if (!note) return;
       note = null;

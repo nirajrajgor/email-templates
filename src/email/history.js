@@ -17,6 +17,8 @@ const SENTENCES = { "reset all": "All changes reset", "your brand": "Your brand 
 // "remove section" is "Section removed".
 export const describeStep = ({ name }) => {
   if (SENTENCES[name]) return SENTENCES[name];
+  const [, returned] = name.match(/^bring back (.)/) ?? [];
+  if (returned) return `${returned.toUpperCase()}${name.slice("bring back ".length + 1)} is back`;
   const words = name.split(" ");
   const verb = DONE[words[0]] ? words.shift() : words.pop();
   const [first, ...others] = [...words, DONE[verb]].join(" ");

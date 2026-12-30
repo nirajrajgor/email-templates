@@ -965,7 +965,7 @@ body {
   height: 28px;
   justify-content: flex-end;
   /* The rest of the line is for the title. */
-  max-width: calc(100% - 76px);
+  max-width: calc(100% - 84px);
   position: absolute;
   right: 16px;
   top: 12px;
@@ -993,13 +993,87 @@ body {
   cursor: default;
 }
 
-/* Lighter than Undo, because it is needed less often. */
-#reset-all:not(:hover) {
+#show-changes {
+  align-items: center;
+  display: inline-flex;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+#show-changes[hidden],
+.has-list #show-changes {
+  display: none;
+}
+
+#show-changes .icon {
+  height: 14px;
+  width: 14px;
+}
+
+.change-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.change {
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 12px;
+  min-height: 60px;
+}
+
+.change-text {
+  border-radius: 4px;
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.45;
+  min-width: 0;
+}
+
+.change-text:focus {
+  outline: none;
+}
+
+.change-text:focus-visible {
+  outline: var(--focus-ring);
+}
+
+.change-label,
+.change-detail {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.change-label {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.change-detail,
+.is-done .change-label {
   color: var(--muted);
 }
 
-#reset-all {
+.is-done .change-label {
   font-weight: 500;
+}
+
+#change-note {
+  margin-top: 4px;
+}
+
+#reset-all {
+  color: #475467;
+  margin: 8px 0 12px -6px;
+}
+
+#reset-all[hidden],
+#change-note[hidden] {
+  display: none;
 }
 
 .sr-only {
@@ -1035,14 +1109,43 @@ body {
   display: none;
 }
 
-/* With something selected, the title is longer, and "Reset all" is not about that. */
-.has-target :is(#reset-all, .last-change:not(.is-saved)) {
+/* With something selected, the title is longer, and this is about the whole email. */
+.has-target .last-change:not(.is-saved) {
   display: none;
 }
 
-/* The narrowest panel has no room for "Saved" beside the longest title. */
-@media (min-width: 60rem) and (max-width: 63.75rem) {
-  .has-target .last-change {
+@media (min-width: 60.01rem) {
+  .has-target .change-summary {
+    background: var(--surface);
+    gap: 0;
+  }
+}
+
+/* The first change is just made then, so there is little to take back yet. */
+@media (min-width: 60.01rem) {
+  .has-target .last-change.is-saved + #show-changes {
+    display: none;
+  }
+}
+
+/* The panel is narrower here, and the arrow alone goes back too. */
+@media (min-width: 60.01rem) and (max-width: 71rem) {
+  .has-target:not(.has-list) .crumb {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+  }
+
+  .has-target:not(.has-list) .text-button:not([hidden]) + .panel-title::before {
+    display: none;
+  }
+}
+
+/* A small phone has no room for the arrow beside "Edit this email". */
+@media (max-width: 23rem) {
+  #show-changes .icon {
     display: none;
   }
 }

@@ -3,6 +3,7 @@
 // email-view.js.
 
 import { afterPress } from "./after-press.js";
+import { describeCount } from "./change-list.js";
 import { createColorInput, createFieldHead } from "./customizer.js";
 import { getMissingScheme, isLinkProperty, isLocalFile, isSvgLink } from "../email/email-edits.js";
 import { getInner, isBlock, isCard, isRow, parseKey } from "../email/email-sections.js";
@@ -66,6 +67,7 @@ const idOf = (key) => `field-${key.replace(":", "-")}`;
 export const initElementPanel = ({
   email,
   view,
+  changeList,
   onChange,
   onOpenName,
   hasPictureFailed,
@@ -103,6 +105,8 @@ export const initElementPanel = ({
   let target = null;
   let selected = null;
   let section = null;
+  // Whether the list of changes shows. Nothing is selected then.
+  let isListOpen = false;
   // What was just done to a section, until something else is selected.
   let sectionMessage = "";
   let inboxPreviewKey = null;
@@ -787,16 +791,21 @@ export const initElementPanel = ({
     root.append(control.notes);
   };
 
-  // The panel is about one thing at a time: the whole email, or what was clicked in it.
+  // The panel is about one thing at a time: the whole email, what was clicked in it, or the
+  // list of changes.
   const showView = () => {
     const isEmail = target === null;
-    if (emailSettings.hidden === isEmail) scroller.scrollTop = 0;
-    emailSettings.hidden = !isEmail;
+    const isStart = isEmail && !isListOpen;
+    if (emailSettings.hidden === isStart) scroller.scrollTop = 0;
+    emailSettings.hidden = !isStart;
     fieldList.hidden = isEmail;
-    showEmailButton.hidden = isEmail;
-    rail.classList.toggle("has-target", !isEmail);
+    changeList.sync({ isOpen: isListOpen });
+    showEmailButton.hidden = isStart;
+    rail.classList.toggle("has-target", !isStart);
+    rail.classList.toggle("has-list", isListOpen);
     // Writing the same title again would make a screen reader repeat it.
-    const label = isEmail ? "Editor" : (selected?.label ?? nameSection(section));
+    const name = isEmail ? "Editor" : (selected?.label ?? nameSection(section));
+    const label = isListOpen ? describeCount(email.countChanges()) : name;
     if (title.textContent !== label) title.textContent = label;
   };
 
@@ -806,6 +815,7 @@ export const initElementPanel = ({
     section = target && email.findSection(target);
     // A few elements have nothing to edit.
     if (!selected && !section) target = null;
+    if (target !== null) isListOpen = false;
     sectionMessage = message;
     shownLink = null;
     isShownRead = false;
@@ -851,9 +861,19 @@ export const initElementPanel = ({
   };
 
   const deselect = () => {
-    if (!target) return;
+    if (!target && !isListOpen) return;
+    isListOpen = false;
     hideChecks();
     select(null);
+  };
+  const openChanges = ({ isKeyboard }) => {
+    isListOpen = true;
+    hideChecks();
+    select(null);
+    setOpen(true);
+    scroller.scrollTop = 0;
+    // The button is gone, so a keyboard user would lose their place.
+    if (isKeyboard) title.focus();
   };
   showEmailButton.addEventListener("click", () => {
     deselect();
@@ -861,9 +881,16 @@ export const initElementPanel = ({
     title.focus();
   });
   // Removing a section by keyboard moves the focus to the Undo button.
-  [head, fieldList, sectionControls, undoButton].forEach((element) =>
+  [head, fieldList, document.getElementById("change-list"), sectionControls, undoButton].forEach((element) =>
     element.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
+      if (isListOpen) {
+        deselect();
+        // The button that opened it is back, unless there is nothing left to list.
+        const opener = document.getElementById("show-changes");
+        (opener.offsetParent && email.countChanges() ? opener : title).focus();
+        return;
+      }
       setOpen(false);
       view.focus(selected?.id);
       deselect();
@@ -967,6 +994,7 @@ export const initElementPanel = ({
 
   return {
     open: openElement,
+    openChanges,
     deselect,
     refresh,
     // Shows the warning or the offer that comes up once a new picture was tried.
@@ -980,9 +1008,10 @@ export const initElementPanel = ({
     // Selects what the undone change was made to. Without an element, it was made to the
     // whole email.
     showUndone: (ref = null) => {
-      view.revealSoon();
+      // The list stays open, so that people see what came back in it.
+      view.revealSoon(isListOpen && ref !== null && email.isPresent(ref) ? ref : null);
       readCheck.hidden = true;
-      refresh(ref);
+      refresh(isListOpen ? null : ref);
       syncFields({ isUndo: true });
       view.keepFocus(target);
     },

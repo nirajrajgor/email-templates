@@ -81,6 +81,9 @@ test("a step is described as what happened", () => {
     "remove section": "Section removed",
     "reset all": "All changes reset",
     "your brand": "Your brand added",
+    "your brand reset": "Your brand reset",
+    "bring back row": "Row is back",
+    "remove copy": "Copy removed",
   };
   Object.entries(names).forEach(([name, text]) => assert.equal(describeStep({ name }), text));
 });

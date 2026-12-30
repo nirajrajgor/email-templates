@@ -261,7 +261,18 @@
       <div class="change-summary" id="change-summary" hidden>
         <span class="sr-only" id="change-status" aria-live="polite"></span>
         <span class="last-change" id="last-change" aria-hidden="true"></span>
-        <button class="text-button" type="button" id="reset-all">Reset all</button>
+        <button class="text-button" type="button" id="show-changes">
+          <span id="change-count"></span>
+          <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path
+              d="M8 5L13 10L8 15"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
         <button class="text-button" type="button" id="undo">
           <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path
@@ -287,7 +298,7 @@
                 stroke-linejoin="round"
               />
             </svg>
-            Editor
+            <span class="crumb">Editor</span>
           </button>
           <h2 class="panel-title" id="panel-title" tabindex="-1" aria-live="polite"></h2>
         </div>
@@ -305,6 +316,11 @@
           <div id="email-logo"></div>
           <div id="brand-colors" hidden></div>
           <div id="inbox-preview"></div>
+        </div>
+        <div class="rail-section" id="change-list" hidden>
+          <ul class="change-rows" id="change-rows" aria-label="Your changes"></ul>
+          <p class="email-hint" id="change-note" hidden></p>
+          <button class="text-button" type="button" id="reset-all">Reset all</button>
         </div>
         <div class="rail-section" id="element-fields" hidden></div>
         <div class="section-controls" id="section-controls" hidden>

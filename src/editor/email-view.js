@@ -81,6 +81,7 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
   // Where Enter or Space went down in the email. A release alone opens nothing.
   let pressed = null;
   let needsReveal = false;
+  let revealRef = null;
 
   const find = (ref) => doc?.querySelector(`[data-edit-id="${ref}"]`);
 
@@ -294,14 +295,17 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
       mark("data-edit-hover", ref);
     },
     // Scrolls to the outlined section once the email is drawn and has its new height, or
-    // there may be nowhere to scroll. The page calls reveal then.
-    revealSoon: () => {
+    // there may be nowhere to scroll. The page calls reveal then. With a ref, it shows that
+    // element without selecting it.
+    revealSoon: (ref = null) => {
       needsReveal = true;
+      revealRef = ref;
     },
     reveal: () => {
       if (!needsReveal) return;
       needsReveal = false;
-      scrollTo(outlined.section);
+      scrollTo(revealRef ?? outlined.section);
+      if (revealRef !== null) mark("data-edit-hover", revealRef);
     },
 
     // Without a ref, the focus goes back to where it was last. Before a new duplicate is in

@@ -62,10 +62,11 @@ const openWholeEmail = (page) =>
   page.getByRole("button", { name: "Editor" }).click();
 
 // The link has an address once the email has loaded.
-// "Reset all" is about the whole email, so it is not there while something is selected.
+// "Reset all" is in the list of changes. This leaves the panel on the whole email.
 const resetAll = async (page) => {
-  if (await page.locator("#show-email").isVisible()) await openWholeEmail(page);
+  await page.locator("#show-changes").click();
   await page.locator("#reset-all").click();
+  await openWholeEmail(page);
 };
 
 const expectChanges = (page, count) =>
@@ -544,7 +545,7 @@ test("a reset can be undone, also after another change", async ({ page }) => {
 
   await resetAll(page);
   await expect(summary).toContainText("No changes. All changes reset");
-  await expect(page.getByRole("button", { name: /^Reset all/ })).toBeHidden();
+  await expect(page.locator("#show-changes")).toBeHidden();
   await expect(brand).toHaveValue(original);
   await expect.poll(() => readDownload(page)).not.toContain("#7c3aed");
 
@@ -683,7 +684,8 @@ test("the page opens on the whole email, and changes can be undone", async ({
 
   await text.fill("9,100 visitors, up 20%");
   await page.getByLabel("Text color hex value").fill("#aa0000");
-  await expect(summary).toContainText("2 changes included");
+  // The text and its color are one change, because they are one thing in the email.
+  await expect(summary).toContainText("1 change included");
   await page.getByRole("button", { name: "Reset text", exact: true }).click();
   await expect(email.locator("h1")).toHaveText("8,420 visitors, up 12%");
   await expect(email.locator("h1")).toHaveCSS("color", "rgb(170, 0, 0)");
@@ -766,7 +768,7 @@ test("removing the original of a duplicate leaves nothing to reset", async ({ pa
   await openEditor(page, "order-adjustment");
   const heading = page.frameLocator("#template-frame").locator("h1");
   const action = (name) => page.getByRole("button", { name, exact: true });
-  const reset = page.getByRole("button", { name: /^Reset all/ });
+  const reset = page.locator("#show-changes");
   const original = await readDownload(page);
 
   await heading.click();
@@ -1790,7 +1792,7 @@ test("a click right after a half-typed color is not lost", async ({ page }) => {
   await expect(page.locator("#element-fields .customize-error:visible")).toHaveCount(0);
 });
 
-test("Undo, Reset all and what they say fit beside the title", async ({ page }) => {
+test("Undo, the changes and what they say fit beside the title", async ({ page }) => {
   const right = async (selector) => {
     const { x, width } = await page.locator(selector).boundingBox();
     return x + width;
@@ -1802,13 +1804,14 @@ test("Undo, Reset all and what they say fit beside the title", async ({ page }) 
   await page.getByLabel("Background hex value").fill("#eeeeee");
   await expect(page.locator("#panel-title")).toHaveText("Paragraph");
   await expect(page.locator("#last-change")).toHaveText("Saved");
-  expect(await right("#panel-title")).toBeLessThan(await left("#undo"));
-  await expect(page.locator("#reset-all")).toBeHidden();
+  expect(await right("#panel-title")).toBeLessThan(await left("#last-change"));
+  await expect(page.locator("#show-changes")).toBeHidden();
+  await expect(page.locator("#show-changes")).toBeVisible();
+  expect(await right("#panel-title")).toBeLessThan(await left("#show-changes"));
 
   await openWholeEmail(page);
-  expect(await right("#panel-title")).toBeLessThan(await left("#last-change"));
-  expect(await right("#last-change")).toBeLessThan(await left("#reset-all"));
-  expect(await right("#reset-all")).toBeLessThan(await left("#undo"));
+  expect(await right("#panel-title")).toBeLessThan(await left("#show-changes"));
+  expect(await right("#show-changes")).toBeLessThan(await left("#undo"));
 
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await right("#rail-toggle-label")).toBeLessThan(await left("#change-summary"));
@@ -1818,7 +1821,91 @@ test("Undo, Reset all and what they say fit beside the title", async ({ page }) 
   expect(await right("#rail-toggle-label")).toBeLessThan(await left("#last-change"));
 });
 
-test("one more click on Undo never hits Reset all", async ({ page }) => {
+test("one change can be taken back from the list, and the others stay", async ({ page }) => {
+  await openWithBrand(page, "replenishment-reminder");
+  const email = page.frameLocator("#template-frame");
+  const rows = page.locator("#change-rows > li");
+  const title = page.locator("#panel-title");
+  const row = (text) => rows.filter({ hasText: text });
+  await page.getByRole("button", { name: "Use my brand" }).click();
+  await expectChanges(page, 1);
+  await email.locator("h1").click();
+  await page.getByLabel("Text", { exact: true }).fill("Time to reorder?");
+  await email.getByText("Oat milk, barista").click();
+  await page.getByRole("button", { name: "Remove row" }).click();
+
+  // Undo has nothing to go back to after a reload, and the list still has everything.
+  await reloadEditor(page);
+  await expect(page.locator("#undo")).toBeDisabled();
+  await page.locator("#show-changes").click();
+  await expect(title).toHaveText("3 changes");
+  await expect(rows).toHaveText([/^Your brand.*Lumen/, /^Heading.*Time to reorder\?/, /^Removed row.*Oat milk/]);
+
+  await row("Your brand").getByRole("button").click();
+  await expect(title).toHaveText("2 changes");
+  await expect(row("Your brand")).toContainText("Taken out of this email");
+  await expect(row("Your brand").getByRole("button")).toHaveCount(0);
+  await expect(email.getByText("ordered from Acme")).toBeVisible();
+  await expect(email.locator("h1")).toHaveText("Time to reorder?");
+
+  await row("Removed row").getByRole("button", { name: "Bring back" }).click();
+  await expect(email.getByText("Oat milk, barista")).toBeVisible();
+  await expect(title).toHaveText("1 change");
+  await page.getByRole("button", { name: "Undo bring back row" }).click();
+  await expect(email.getByText("Oat milk, barista")).toHaveCount(0);
+  await expect(row("Removed row").getByRole("button")).toBeVisible();
+  await expect(title).toHaveText("2 changes");
+
+  // The question about the brand would be odd for someone who just took it out.
+  await openWholeEmail(page);
+  await expect(page.locator("#brand-offer")).toHaveClass(/is-line/);
+  await page.locator("#show-changes").click();
+  await expect(rows).toHaveCount(2);
+  await page.locator("#reset-all").click();
+  await expect(title).toHaveText("No changes");
+  await expect(page.locator("#change-note")).toContainText("Undo brings your changes back");
+  await page.locator("#undo").click();
+  await expect(rows).toHaveCount(2);
+});
+
+test("a second click in the list of changes takes back nothing else", async ({ page }) => {
+  await openEditor(page, "weekly-report");
+  await page.getByLabel("Company name", { exact: true }).fill("Lumen");
+  await page.getByLabel("Brand color hex value").fill("#123456");
+  await page.locator("#show-changes").dblclick();
+  await expect(page.locator("#panel-title")).toHaveText("2 changes");
+  await page.locator("#change-rows button").first().dblclick();
+  await expect(page.locator("#panel-title")).toHaveText("1 change");
+  await expect(page.locator("#change-rows > li")).toHaveCount(2);
+});
+
+test("the list of changes works by keyboard, and closes for what is clicked", async ({ page }) => {
+  await openEditor(page, "weekly-report");
+  const title = page.locator("#panel-title");
+  await page.getByLabel("Company name", { exact: true }).fill("Lumen");
+  await page.getByLabel("Brand color hex value").fill("#123456");
+  await page.locator("#show-changes").press("Enter");
+  await expect(title).toBeFocused();
+  await page.keyboard.press("Tab");
+  const reset = page.locator("#change-rows button");
+  await expect(reset.first()).toBeFocused();
+  await expect(reset.first()).toHaveAccessibleDescription("Company name Lumen");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#change-rows > li").first().locator(".change-text")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(reset.first()).toHaveAccessibleDescription("Brand color #123456");
+  await expect(reset.first()).toBeFocused();
+
+  await openHeading(page);
+  await expect(title).toHaveText("Heading");
+  await expect(page.locator("#change-list")).toBeHidden();
+  await page.locator("#show-changes").click();
+  await page.locator("#reset-all").press("Escape");
+  await expect(title).toHaveText("Editor");
+  await expect(page.locator("#show-changes")).toBeFocused();
+});
+
+test("one more click on Undo never hits what is beside it", async ({ page }) => {
   await openEditor(page, "weekly-report");
   const brand = page.getByLabel("Brand color hex value");
   await brand.fill("#123456");
@@ -1860,7 +1947,7 @@ test("a message beside Undo shows in full or not at all", async ({ page, context
       if (isInside(words)) return "full";
       return words.top >= clip.bottom ? "none" : "cut";
     });
-  for (const text of ["Updated in another tab", "Your edits are back"]) {
+  for (const text of ["From another tab", "Edits are back"]) {
     await expect(message).toHaveText(text);
     // How much fits depends on the font, so this does not say where it shows.
     for (const width of [1366, 961, 390, 320]) {
@@ -2208,8 +2295,8 @@ test("edits are still there on the next visit, for each template on its own", as
   await expect(rows).toHaveCount(2);
   await expect(brand).toHaveValue("#123456");
   await expect(page.getByRole("button", { name: "Reset brand color" })).toBeVisible();
-  await expect(page.locator("#last-change")).toHaveText("Your edits are back");
-  // There is no step to go back to, but "Reset all" is still there beside it.
+  await expect(page.locator("#last-change")).toHaveText("Edits are back");
+  // There is no step to go back to, but the list of changes is still there beside it.
   await expect(page.locator("#undo")).toBeDisabled();
   expect(await readDownload(page)).toBe(edited);
   expect(dialogs).toBe(0);
@@ -2490,7 +2577,7 @@ test("a tab takes over the edits that another one saved", async ({ page, context
   const heading = (tab) => tab.getByLabel("Text", { exact: true });
   await heading(page).fill("From the first tab");
   await expect(heading(other)).toHaveText("From the first tab");
-  await expect(other.locator("#last-change")).toHaveText("Updated in another tab");
+  await expect(other.locator("#last-change")).toHaveText("From another tab");
   await expect(other.locator("#undo")).toBeDisabled();
   await expectChanges(other, 1);
   await expect.poll(() => readDownload(other)).toContain("From the first tab");
@@ -2506,14 +2593,14 @@ test("a tab takes over the edits that another one saved", async ({ page, context
 
   await resetAll(page);
   await expect(other.getByLabel("Brand color hex value")).not.toHaveValue("#123456");
-  await expect(other.locator("#last-change")).toHaveText("Updated in another tab");
-  await expect(other.locator("#reset-all")).toBeHidden();
+  await expect(other.locator("#last-change")).toHaveText("From another tab");
+  await expect(other.locator("#show-changes")).toBeHidden();
 
   await page.locator("#undo").click();
   await expect(other.getByLabel("Brand color hex value")).toHaveValue("#123456");
   await other.getByLabel("Brand color hex value").fill("#654321");
   await other.locator("#undo").click();
-  await expect(other.locator("#last-change")).toHaveText("Your edits are back");
+  await expect(other.locator("#last-change")).toHaveText("Edits are back");
 });
 
 test("typing goes on in the same place after another tab made a change", async ({
@@ -2531,7 +2618,7 @@ test("typing goes on in the same place after another tab made a change", async (
   await page.keyboard.press("Home");
   await page.keyboard.type("Our ");
   await brand.fill("#123456");
-  await expect(page.locator("#last-change")).toHaveText("Updated in another tab");
+  await expect(page.locator("#last-change")).toHaveText("From another tab");
   await page.keyboard.type("own ");
   await expect(text).toHaveText("Our own New terms");
 
@@ -2540,7 +2627,7 @@ test("typing goes on in the same place after another tab made a change", async (
   await preview.fill("Terms change");
   await page.keyboard.press("Home");
   await brand.fill("#654321");
-  await expect(page.locator("#last-change")).toHaveText("Updated in another tab");
+  await expect(page.locator("#last-change")).toHaveText("From another tab");
   await page.keyboard.type("Our ");
   await expect(preview).toHaveValue("Our Terms change");
   await expectChanges(other, 3);
@@ -2558,7 +2645,7 @@ test("a page that the Back button brings back shows later edits", async ({ page 
     window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
   });
   await expect(text).toHaveText("After");
-  await expect(page.locator("#last-change")).toHaveText("Your edits are back");
+  await expect(page.locator("#last-change")).toHaveText("Edits are back");
 });
 
 test("a picture that loads late leaves what another tab saved", async ({ page, context }) => {
@@ -2577,7 +2664,7 @@ test("a picture that loads late leaves what another tab saved", async ({ page, c
   await other.goto("preview.html?template=price-drop", { waitUntil: "commit" });
   await openHeading(other);
   await other.getByLabel("Text", { exact: true }).fill("From the other tab");
-  await expect(page.locator("#last-change")).toHaveText("Updated in another tab");
+  await expect(page.locator("#last-change")).toHaveText("From another tab");
   const loaded = page.waitForResponse("https://logo.example/**");
   load();
   await loaded;
