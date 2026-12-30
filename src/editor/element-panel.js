@@ -3,9 +3,8 @@
 // email-view.js.
 
 import { afterPress } from "./after-press.js";
-import { describeCount } from "./change-list.js";
 import { createColorInput, createFieldHead } from "./customizer.js";
-import { getMissingScheme, isLinkProperty, isLocalFile, isSvgLink } from "../email/email-edits.js";
+import { getMissingScheme, isLinkProperty, isLocalFile, isSvgLink, isUnfinishedLink } from "../email/email-edits.js";
 import { getInner, isBlock, isCard, isRow, parseKey } from "../email/email-sections.js";
 import { isOpenKey } from "./email-view.js";
 import { createLogoOffer } from "./logo-offer.js";
@@ -14,6 +13,7 @@ import { createLostNote } from "./lost-note.js";
 import { countHardToRead, createReadNote } from "./read-note.js";
 import { findLostPlaceholder } from "../email/placeholders.js";
 import { listMarks, toText } from "../email/rich-text.js";
+import { watchPresses } from "./stray-press.js";
 import { createTextBox } from "./text-box.js";
 
 // With a mouse, a click on a text is enough to type. A tap is not, see startTyping.
@@ -23,8 +23,9 @@ const describeStart = () =>
     ? "Click anything in the email to edit it."
     : "Tap anything in the email to edit it here.";
 
-// An embedded image is thousands of characters that nobody can edit.
-const showLink = (link) => (link.startsWith("data:") ? "" : link);
+// An embedded image is thousands of characters that nobody can edit, and "#" is how the
+// templates write a link that has no address yet.
+const showLink = (link) => (link.startsWith("data:") || link.trim() === "#" ? "" : link);
 
 const createLineInput = ({ source, value, kind, onInput }) => {
   const isText = kind === "text";
@@ -36,9 +37,11 @@ const createLineInput = ({ source, value, kind, onInput }) => {
   if (isEmbedded) {
     input.placeholder = "Paste a link to replace it";
   }
+  const isEmpty = kind === "url" && source === "#";
+  if (isEmpty) input.placeholder = "Paste the address";
   input.value = showLink(value);
   input.addEventListener("input", () =>
-    onInput(isEmbedded && !input.value ? source : input.value),
+    onInput((isEmbedded || isEmpty) && !input.value ? source : input.value),
   );
   return input;
 };
@@ -67,22 +70,19 @@ const idOf = (key) => `field-${key.replace(":", "-")}`;
 export const initElementPanel = ({
   email,
   view,
-  changeList,
+  steps,
   onChange,
-  onView,
   onOpenName,
   hasPictureFailed,
   hasPictureLoaded,
   isPictureUsable,
   getLogoPicture,
 }) => {
-  const emailSettings = document.getElementById("email-settings");
+  const start = document.getElementById("edit-start");
   const emailLogo = document.getElementById("email-logo");
   const brandColors = document.getElementById("brand-colors");
   const inboxPreview = document.getElementById("inbox-preview");
-  const linkCheck = document.getElementById("link-check");
-  const linkCount = document.getElementById("link-count");
-  const nextLinkButton = document.getElementById("next-link");
+  const inboxMore = document.getElementById("inbox-more");
   const readCheck = document.getElementById("read-check");
   const readCount = document.getElementById("read-count");
   const nextReadButton = document.getElementById("next-read");
@@ -106,16 +106,12 @@ export const initElementPanel = ({
   let target = null;
   let selected = null;
   let section = null;
-  // Whether the list of changes shows. Nothing is selected then.
-  let isListOpen = false;
   // What was just done to a section, until something else is selected.
   let sectionMessage = "";
   let inboxPreviewKey = null;
   // The key of the logo in the email settings, while those show. It is also the key of the
   // field that a click on that logo opens, and there is only one of the two at a time.
   let logoKey = null;
-  // The link that "Next link" goes on from, when that is not the selected element.
-  let shownLink = null;
   // Whether "Show text" or "Show logo" opened the selected element.
   let isShownRead = false;
   // What checkReadability found.
@@ -132,7 +128,7 @@ export const initElementPanel = ({
   let wantedLogo = null;
 
   // What to fix about a link or about the text that writes one out.
-  const getWarning = (key, mismatches) => {
+  const getWarning = (key, source, mismatches) => {
     const { property } = parseKey(key);
     const isLink = isLinkProperty(property) || property === "src";
     const link = isLink ? email.getEdit(key) : undefined;
@@ -149,7 +145,7 @@ export const initElementPanel = ({
     if (!mismatches.has(key)) return "";
     const other = mismatches.get(key);
     // The two should not match when it is the other one that lost its placeholder.
-    if (findLostPlaceholder(controls.get(key).source, other)) {
+    if (findLostPlaceholder(source, other)) {
       const press = hasMouse.matches ? "Click" : "Tap";
       return isLink
         ? `The text that shows this link lost it. ${press} that text to put it back.`
@@ -174,33 +170,7 @@ export const initElementPanel = ({
     button.title = text;
   };
 
-  // A text can have more links, and only one of them was opened.
-  const findOpenLink = () => {
-    if (shownLink) return shownLink;
-    const links = (selected?.fields ?? []).filter(({ key }) =>
-      isLinkProperty(parseKey(key).property),
-    );
-    return links.length === 1 && links[0].mark === undefined ? links[0].key : null;
-  };
-  const isShown = (key) =>
-    isLinkProperty(parseKey(key).property)
-      ? key === findOpenLink()
-      : Boolean(selected?.fields.some((field) => field.key === key));
-
-  const syncLinkCheck = (unfinished) => {
-    const count = unfinished.length;
-    // The line stays when the last link is done, or the field and the buttons below
-    // would jump away from under the pointer. The next click in the email hides it.
-    if (count) linkCheck.hidden = false;
-    syncNext(nextLinkButton, {
-      noun: "link",
-      isAtOne: findOpenLink() !== null,
-      key: unfinished[0],
-    });
-    const need = count === 1 ? "link needs" : "links need";
-    const text = count ? `${count} ${need} an address` : "All links have an address";
-    if (linkCount.textContent !== text) linkCount.textContent = text;
-  };
+  const isShown = (key) => Boolean(selected?.fields.some((field) => field.key === key));
 
   const syncReadCheck = () => {
     const { found, unchecked } = readability;
@@ -251,25 +221,10 @@ export const initElementPanel = ({
     return lost;
   };
 
-  const syncLinkNote = ({ note, warning }, key, unfinished, isLost) => {
-    const count = unfinished.length;
-    const isUnfinished = unfinished.includes(key);
-    const hasNext = unfinished.some((other) => other !== key);
-    // A warning already says what is wrong with the link.
-    const needsHint = isUnfinished && warning.hidden && !isLost;
-    let text = "";
-    if (needsHint) {
-      text = "This link goes nowhere yet. Paste its address here.";
-    } else if (hasNext && email.isEdited(key)) {
-      text = `${count} ${count === 1 ? "link" : "links"} left`;
-    }
-    note.text.textContent = text;
-    note.root.hidden = !text;
-    note.root.classList.toggle("is-count", !needsHint);
-    // The next one can be right below, in the same text.
-    const keys = selected?.fields.map((field) => field.key) ?? [];
-    const isBelow = keys.slice(keys.indexOf(key) + 1).some((other) => unfinished.includes(other));
-    note.button.hidden = !hasNext || isBelow;
+  // A warning already says what is wrong with the link.
+  const syncLinkNote = ({ note, warning }, key, isLost) => {
+    const needsHint = isUnfinishedLink(email.getEdit(key) ?? controls.get(key).source);
+    note.hidden = !needsHint || !warning.hidden || isLost;
   };
 
   // The logo in the email settings stands for all logos of the company.
@@ -313,9 +268,7 @@ export const initElementPanel = ({
   const syncFields = ({ isUndo = false } = {}) => {
     holdLogoNotes(!isUndo && brandColors.contains(document.activeElement));
     const mismatches = email.findLinkMismatches();
-    const unfinished = email.findUnfinishedLinks(shownLink ?? target);
     readability = email.checkReadability(getLogoPicture, target);
-    syncLinkCheck(unfinished);
     syncReadCheck();
     // What a bar goes by depends on the text that was just typed.
     const described = target === null ? null : email.describe(target);
@@ -330,18 +283,18 @@ export const initElementPanel = ({
       if (fieldNote && fieldNote.textContent !== note) fieldNote.textContent = note;
     });
     controls.forEach((control, key) => {
-      const { reset, warning, note, offer } = control;
+      const { reset, warning, note, offer, source } = control;
       reset.hidden = !email.isEdited(key);
       offer?.sync();
       if (control.readNote) syncReadNote(control, key);
       if (!warning) return;
       // The box about a lost placeholder already says what is wrong.
       const isLost = Boolean(control.lostNote && syncLostNote(control, key, mismatches));
-      const message = isLost ? "" : getWarning(key, mismatches);
+      const message = isLost ? "" : getWarning(key, source, mismatches);
       // Writing the same text again would make a screen reader repeat it.
       if (warning.textContent !== message) warning.textContent = message;
       warning.hidden = !message;
-      if (note) syncLinkNote(control, key, unfinished, isLost);
+      if (note) syncLinkNote(control, key, isLost);
     });
     if (!logoKey) return;
     syncLogo();
@@ -373,17 +326,11 @@ export const initElementPanel = ({
     if (input && input === document.activeElement) input.scrollIntoView({ block: "nearest" });
   };
 
-  const createLinkNote = (key) => {
-    const root = document.createElement("p");
-    root.className = "field-note link-note";
-    const text = document.createElement("span");
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "text-button";
-    button.textContent = "Next link";
-    button.addEventListener("click", () => openNextLink(key));
-    root.append(text, button);
-    return { root, text, button };
+  const createLinkNote = () => {
+    const note = document.createElement("p");
+    note.className = "field-note link-note";
+    note.textContent = "This link goes nowhere yet.";
+    return note;
   };
 
   // People often change the name in one place first, so the way to change all of them
@@ -512,7 +459,7 @@ export const initElementPanel = ({
     if (!section) return;
 
     const name = nameSection(section);
-    sectionLabel.textContent = name;
+    sectionLabel.textContent = `${name} (dashed line)`;
     sectionButtons.setAttribute("aria-label", name);
     removeButton.textContent = `Remove ${name.toLowerCase()}`;
     actionButton("duplicate").hidden = isBlock(section);
@@ -592,9 +539,9 @@ export const initElementPanel = ({
     const wasHidden = warning?.hidden;
     const wasReadable = readNote?.root.hidden;
     const wasKept = lostNote?.root.hidden;
-    const before = note?.text.textContent;
+    const wasNoted = note?.hidden === false;
     syncFields();
-    if (note && note.text.textContent !== before) revealWarning(note.root);
+    if (note && !note.hidden && !wasNoted) revealWarning(note);
     if (wasHidden) revealWarning(warning);
     if (wasReadable) revealWarning(readNote.root);
     if (wasKept) revealWarning(lostNote.root);
@@ -609,7 +556,6 @@ export const initElementPanel = ({
     button.setAttribute("aria-describedby", labelId);
     button.addEventListener("click", ({ detail }) => {
       const { box } = controls.get(selected.fields.find(({ kind }) => kind === "rich").key);
-      shownLink = null;
       box.removeLink(mark);
       // The button is gone, so a keyboard user would lose their place.
       if (detail === 0) box.input.focus();
@@ -651,7 +597,7 @@ export const initElementPanel = ({
         id: inputId,
         labelId: text.id,
         onInput,
-        onLink: (mark) => focusLink(selected.fields.find((other) => other.mark === mark).key),
+        onLink: (mark) => focusField(selected.fields.find((other) => other.mark === mark).key),
         onSelect: (place) =>
           view.showTyping(place && hasMouse.matches ? { ref: selected.id, ...place } : null),
         findLinePlace: (...place) => view.findLinePlace(selected.id, ...place),
@@ -702,8 +648,8 @@ export const initElementPanel = ({
     }
     let note = null;
     if (isLinkProperty(parseKey(field.key).property)) {
-      note = createLinkNote(field.key);
-      wrapper.append(note.root);
+      note = createLinkNote();
+      wrapper.append(note);
     }
     let offer = null;
     if (parseKey(field.key).property === "src") {
@@ -758,6 +704,7 @@ export const initElementPanel = ({
   const renderInboxPreview = () => {
     const field = email.describeInboxPreview();
     inboxPreviewKey = field?.key ?? null;
+    inboxMore.hidden = !field;
     inboxPreview.replaceChildren(...(field ? [renderField(field)] : []));
   };
 
@@ -792,23 +739,17 @@ export const initElementPanel = ({
     root.append(control.notes);
   };
 
-  // The panel is about one thing at a time: the whole email, what was clicked in it, or the
-  // list of changes.
+  // The step for the email is about one thing at a time: how to start, or what was clicked.
   const showView = () => {
-    const isEmail = target === null;
-    const isStart = isEmail && !isListOpen;
-    if (emailSettings.hidden === isStart) scroller.scrollTop = 0;
-    emailSettings.hidden = !isStart;
-    fieldList.hidden = isEmail;
-    changeList.sync({ isOpen: isListOpen });
-    showEmailButton.hidden = isStart;
+    const isStart = target === null;
+    if (!isStart) steps.show("edit");
+    start.hidden = !isStart;
+    fieldList.hidden = isStart;
+    head.hidden = isStart;
     rail.classList.toggle("has-target", !isStart);
-    rail.classList.toggle("has-list", isListOpen);
     // Writing the same title again would make a screen reader repeat it.
-    const name = isEmail ? "Editor" : (selected?.label ?? nameSection(section));
-    const label = isListOpen ? describeCount(email.countChanges()) : name;
+    const label = isStart ? "" : (selected?.label ?? nameSection(section));
     if (title.textContent !== label) title.textContent = label;
-    onView();
   };
 
   const select = (ref, message = "") => {
@@ -817,9 +758,7 @@ export const initElementPanel = ({
     section = target && email.findSection(target);
     // A few elements have nothing to edit.
     if (!selected && !section) target = null;
-    if (target !== null) isListOpen = false;
     sectionMessage = message;
-    shownLink = null;
     isShownRead = false;
     fixed = null;
     restored = null;
@@ -849,6 +788,7 @@ export const initElementPanel = ({
   // hidden. On a wide one it always shows.
   const setOpen = (isOpen) => {
     rail.classList.toggle("is-open", isOpen);
+    toggle.setAttribute("aria-expanded", String(isOpen));
     toggleLabel.textContent = isOpen ? "Hide" : "Edit this email";
   };
   toggle.addEventListener("click", () => {
@@ -856,43 +796,26 @@ export const initElementPanel = ({
     scroller.scrollTop = 0;
   });
 
-  // Both lines stay when all is done, until the next click. They come back for what is left.
-  const hideChecks = () => {
-    linkCheck.hidden = true;
+  // The line stays when all is done, until the next click. It comes back for what is left.
+  const hideCheck = () => {
     readCheck.hidden = true;
   };
 
   const deselect = () => {
-    if (!target && !isListOpen) return;
-    isListOpen = false;
-    hideChecks();
-    select(null);
+    hideCheck();
+    if (target) select(null);
+    else syncReadCheck();
   };
-  const openChanges = ({ isKeyboard }) => {
-    isListOpen = true;
-    hideChecks();
-    select(null);
-    setOpen(true);
-    scroller.scrollTop = 0;
-    // The button is gone, so a keyboard user would lose their place.
-    if (isKeyboard) title.focus();
-  };
+  const editHead = document.querySelector("#step-edit .step-head");
   showEmailButton.addEventListener("click", () => {
     deselect();
     // The button is gone, so a keyboard user would lose their place.
-    title.focus();
+    editHead.focus({ preventScroll: true });
   });
   // Removing a section by keyboard moves the focus to the Undo button.
-  [head, fieldList, document.getElementById("change-list"), sectionControls, undoButton].forEach((element) =>
+  [head, fieldList, sectionControls, undoButton].forEach((element) =>
     element.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
-      if (isListOpen) {
-        deselect();
-        // The button that opened it is back, unless there is nothing left to list.
-        const opener = document.getElementById("show-changes");
-        (opener.offsetParent && email.countChanges() ? opener : title).focus();
-        return;
-      }
       setOpen(false);
       view.focus(selected?.id);
       deselect();
@@ -900,14 +823,14 @@ export const initElementPanel = ({
   );
 
   const openElement = (ref, { isKeyboard, findPlace }) => {
-    hideChecks();
+    hideCheck();
     select(ref);
     if (!target) return;
     const wasHidden = !scroller.offsetHeight;
     setOpen(true);
     // The panel has just covered the lower part of the email.
     if (wasHidden) view.scrollTo(selected?.id);
-    scroller.scrollTop = 0;
+    scroller.scrollTop = document.getElementById("step-edit").offsetTop;
     if (!isKeyboard) {
       revealWarning(
         fieldList.querySelector(".customize-error:not([hidden]), .lost-note:not([hidden])"),
@@ -938,48 +861,19 @@ export const initElementPanel = ({
   const focusField = (key) => {
     const input = document.getElementById(idOf(key));
     input.focus({ preventScroll: true });
-    // Pasting an address then replaces the "#".
+    // Pasting an address then replaces what is there.
     input.select();
     input.closest(".field").scrollIntoView({ block: "nearest" });
   };
 
-  const focusLink = (key) => {
-    shownLink = key;
-    syncFields();
-    focusField(key);
-  };
-
-  const openNextLink = (after = shownLink ?? target) => {
-    const [key] = email.findUnfinishedLinks(after);
-    openElement(parseKey(key).ref, { isKeyboard: false });
-    view.scrollTo(selected?.id);
-    focusLink(key);
-  };
-
   // A warning can come up right where someone just pressed something else, and a second
   // press in the same place must not open it.
-  const STRAY_TIME = 500;
-  const STRAY_DISTANCE = 24;
   const checks = document.getElementById("checks");
-  let pressedElsewhere = null;
-  document.addEventListener(
-    "click",
-    (event) => {
-      if (event.detail && !checks.contains(event.target)) pressedElsewhere = event;
-    },
-    true,
-  );
-  const isStray = ({ detail, timeStamp, clientX, clientY }) =>
-    detail > 0 &&
-    pressedElsewhere !== null &&
-    timeStamp - pressedElsewhere.timeStamp < STRAY_TIME &&
-    Math.hypot(clientX - pressedElsewhere.clientX, clientY - pressedElsewhere.clientY) <
-      STRAY_DISTANCE;
+  const isStray = watchPresses((element) => checks.contains(element));
   const onCheck = (button, open) =>
     button.addEventListener("click", (event) => {
       if (!isStray(event)) open();
     });
-  onCheck(nextLinkButton, () => openNextLink());
 
   const openNextRead = () => {
     const [{ ref, kind, key }] = readability.found;
@@ -996,7 +890,10 @@ export const initElementPanel = ({
 
   return {
     open: openElement,
-    openChanges,
+    expand: () => setOpen(true),
+    focusLogo: () => focusField(logoKey),
+    // What is wrong with a link, for the list of links.
+    getLinkWarning: (key, source) => getWarning(key, source, email.findLinkMismatches()),
     deselect,
     refresh,
     // Shows the warning or the offer that comes up once a new picture was tried.
@@ -1008,12 +905,12 @@ export const initElementPanel = ({
       hidden.forEach(revealWarning);
     },
     // Selects what the undone change was made to. Without an element, it was made to the
-    // whole email.
-    showUndone: (ref = null) => {
-      // The list stays open, so that people see what came back in it.
-      view.revealSoon(isListOpen && ref !== null && email.isPresent(ref) ? ref : null);
+    // whole email. isKept leaves the step that is open as it is.
+    showUndone: (ref = null, { isKept = false } = {}) => {
+      const shown = isKept ? null : ref;
+      view.revealSoon(isKept && ref !== null && email.isPresent(ref) ? ref : null);
       readCheck.hidden = true;
-      refresh(isListOpen ? null : ref);
+      refresh(shown);
       syncFields({ isUndo: true });
       view.keepFocus(target);
     },

@@ -18,7 +18,6 @@ import {
   getChildren,
   isDropped,
   isHidden,
-  isUnfinishedLink,
   joinTextEdits,
   listTexts,
   parseEmail,
@@ -575,23 +574,26 @@ export const buildEmail = (
   return writeItem({ start: 0, end: html.length, inner: [root] }, 0);
 };
 
-// The keys of the links that lead nowhere yet, in the order of the email, which has its
-// edits and ids here. The first one is the next after the given key or element, and those
-// before it come last.
-export const findUnfinishedLinks = ({ html, nodes }, after = null) => {
+// The links of the email, which has its edits and ids here, in the order of the email. Each
+// has its key, its address, and the words that people know it by, which can be those of its
+// picture.
+export const findLinks = ({ html, nodes }) => {
   const read = (node, name) => getAttribute(html.slice(node.start, node.end), name);
-  const keyOf = (node) =>
-    `${read(node, "data-edit-id")}:${read(node, "data-edit-link") ?? "href"}`;
-  const start = nodes.findIndex(
-    (node) =>
-      node.isBody && [keyOf(node), read(node, "data-edit-id")].includes(String(after)),
-  );
-  return [...nodes.slice(start + 1), ...nodes.slice(0, start + 1)]
-    .filter((node) => {
-      const href = node.isBody && node.tag === "a" ? read(node, "href") : null;
-      return href !== null && isUnfinishedLink(decodeEntities(href));
-    })
-    .map(keyOf);
+  const isLink = (node) => node.isBody && node.tag === "a" && read(node, "href") !== null;
+  const readWords = (node) => {
+    const inner = html.slice(node.end, node.innerEnd).replace(/<!--[\s\S]*?-->/g, "");
+    const words = decodeEntities(inner.replace(/<[^>]*>/g, " "));
+    const pictures = nodes
+      .slice(node.id + 1, node.last + 1)
+      .filter(({ tag }) => tag === "img")
+      .map((image) => decodeEntities(read(image, "alt") ?? ""));
+    return [words, ...pictures].map((text) => text.replace(/\s+/g, " ").trim()).find(Boolean) ?? "";
+  };
+  return nodes.filter(isLink).map((node) => ({
+    key: `${read(node, "data-edit-id")}:${read(node, "data-edit-link") ?? "href"}`,
+    link: decodeEntities(read(node, "href")),
+    words: readWords(node),
+  }));
 };
 
 export const toPlaceKey = ({ container, index }) => `${container.id}:${index}`;

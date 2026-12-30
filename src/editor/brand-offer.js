@@ -142,7 +142,7 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     else container.replaceChildren();
   };
 
-  document.getElementById("email-settings").addEventListener("focusout", (event) => {
+  document.getElementById("step-brand-body").addEventListener("focusout", (event) => {
     // The box would move the button below it that someone may be pressing. The field also
     // still has the focus during this event.
     if (event.target.matches(FIELDS)) afterPress(sync);

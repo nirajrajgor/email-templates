@@ -79,7 +79,7 @@ test("a step is described as what happened", () => {
     "move section": "Section moved",
     "duplicate row": "Row duplicated",
     "remove section": "Section removed",
-    "reset all": "All changes reset",
+    "reset all": "All changes taken back",
     "your brand": "Your brand added",
     "your brand reset": "Your brand reset",
     "bring back row": "Row is back",

@@ -43,9 +43,7 @@ body {
   align-items: center;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
+  display: flex;
   height: var(--bar-height);
   padding: 0 24px;
   z-index: 10;
@@ -77,6 +75,7 @@ body {
   align-items: center;
   color: #475467;
   display: flex;
+  min-width: 0;
   font-size: 14px;
   gap: 8px;
 }
@@ -123,75 +122,12 @@ body {
   border-color: #d0d5dd;
 }
 
-.toolbar-center {
-  display: flex;
-  gap: 8px;
-}
-
 .template-title {
   color: var(--text);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.copy-menu,
-.dark-menu {
-  position: relative;
-}
-
-.chevron-icon {
-  height: 14px;
-  width: 14px;
-}
-
-.copy-menu-list,
-.dark-menu-list {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 12px 30px rgba(23, 32, 51, 0.14);
-  padding: 6px;
-  position: absolute;
-  z-index: 20;
-}
-
-/* The button sits at the bottom of the page, so its menu opens upward. */
-.copy-menu-list {
-  bottom: calc(100% + 8px);
-  min-width: 190px;
-  right: 0;
-}
-
-.copy-menu-item,
-.dark-menu-item {
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  cursor: pointer;
-  font: inherit;
-}
-
-.copy-menu-item {
-  align-items: center;
-  color: #344054;
-  display: flex;
-  font-size: 14px;
-  font-weight: 600;
-  gap: 10px;
-  min-height: 38px;
-  padding: 0 10px;
-  text-align: left;
-  width: 100%;
-}
-
-.copy-menu-item:hover,
-.copy-menu-item:focus-visible,
-.dark-menu-item:hover,
-.dark-menu-item:focus-visible {
-  background: #f9fafb;
-  outline: none;
 }
 
 .customize-rail {
@@ -210,66 +146,331 @@ body {
 }
 
 .rail-body {
+  /* Not every email has links to add, so the steps are numbered by those that show. */
+  counter-reset: step;
   flex: 1 1 auto;
   overflow-y: auto;
   position: relative;
 }
 
-.rail-section {
-  padding: 12px 16px 2px;
+.step {
+  border-bottom: 1px solid var(--border);
+  counter-increment: step;
 }
 
-#element-fields {
-  padding-block: 4px 0;
-}
-
-/* One line, "< Editor / Button", like the path in the toolbar. */
-.panel-head {
-  align-items: center;
-  display: flex;
-  gap: 8px;
-  min-height: 28px;
-  padding: 12px 16px 0;
-}
-
-/* Undo is beside it, so it stays there while the fields scroll. */
-@media not all and (max-width: 60rem) {
-  .panel-head {
-    background: var(--surface);
-    padding-bottom: 4px;
-    margin-bottom: -4px;
-    position: sticky;
-    top: 0;
-    z-index: 1;
-  }
-
-  .rail-body {
-    scroll-padding-top: 48px;
-  }
-}
-
-.panel-head .text-button {
-  align-items: center;
-  display: inline-flex;
-  font-size: 15px;
-  gap: 4px;
-  margin: 0 -6px 0 -8px;
-}
-
-.panel-head .text-button[hidden] {
+.step[hidden] {
   display: none;
 }
 
-.panel-head .text-button:not([hidden]) + .panel-title::before {
+.step-title {
+  font: inherit;
+  margin: 0;
+}
+
+.step-head {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: #344054;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 10px;
+  height: 48px;
+  padding: 0 14px 0 16px;
+  text-align: left;
+  width: 100%;
+}
+
+.step:not(.is-open) .step-head:hover {
+  background: #f9fafb;
+}
+
+.step-head:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -3px;
+}
+
+.step-mark {
+  align-items: center;
+  border: 1.5px solid #cbd2dc;
+  border-radius: 50%;
   color: var(--muted);
-  content: "/";
-  content: "/" / "";
+  display: flex;
+  flex: none;
+  font-size: 12px;
+  height: 22px;
+  justify-content: center;
+  width: 22px;
+}
+
+.step-mark::before {
+  content: counter(step);
+}
+
+.step.is-done:not(.is-open) .step-mark {
+  background: #e7f6ec;
+  border-color: #e7f6ec;
+}
+
+.step.is-done:not(.is-open) .step-mark::before {
+  border: solid #15803d;
+  border-width: 0 2px 2px 0;
+  content: "";
+  height: 9px;
+  margin-top: -3px;
+  transform: rotate(45deg);
+  width: 5px;
+}
+
+.step.is-open .step-head {
+  color: var(--text);
+  cursor: default;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.has-target .step.is-open .step-head {
+  cursor: pointer;
+}
+
+.step.is-open .step-mark {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.step-name {
+  flex: none;
+}
+
+.step-status {
+  align-items: center;
+  color: var(--muted);
+  display: flex;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 6px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.step-status span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step-status.is-to-do {
+  color: #b45309;
+}
+
+.step.is-done .step-status {
+  color: #344054;
+}
+
+#step-links.is-done .step-status {
+  color: #15803d;
+}
+
+.color-dot {
+  border: 1px solid rgba(23, 32, 51, 0.16);
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+  height: 12px;
+  width: 12px;
+}
+
+.step-arrow {
+  color: #98a2b3;
+  flex: none;
+}
+
+.step.is-open .step-arrow {
+  display: none;
+}
+
+.step-body {
+  padding: 0 16px 14px;
+}
+
+.step-note {
+  color: #475467;
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 0 0 12px;
+}
+
+.step-note.is-small {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 10px 0 0;
+}
+
+/* The one thing to know here, so it stands out from the settings. */
+.edit-hint {
+  background: #eff4ff;
+  border-radius: 8px;
+  color: var(--accent-hover);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  margin: 0;
+  padding: 12px 14px;
+}
+
+.more {
+  margin-top: 10px;
+}
+
+.more summary {
+  border-radius: 6px;
+  color: #344054;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  padding: 4px 0;
+}
+
+.more summary:focus-visible {
+  outline: var(--focus-ring);
+}
+
+.more summary span {
+  color: var(--muted);
+  display: block;
+  font-size: 12px;
   font-weight: 400;
-  margin-right: 8px;
+  padding-left: 15px;
+}
+
+.more .field {
+  margin: 2px 0 0;
+}
+
+.segments {
+  background: #f2f4f7;
+  border-radius: 9px;
+  display: flex;
+  margin-bottom: 10px;
+  padding: 3px;
+}
+
+.segments button {
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  color: #475467;
+  cursor: pointer;
+  flex: 1;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  height: 34px;
+}
+
+.segments button[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(23, 32, 51, 0.16);
+  color: var(--text);
+}
+
+.view-option {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: #344054;
+  cursor: pointer;
+  display: block;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  margin-top: 8px;
+  padding: 8px 12px;
+  text-align: left;
+  width: 100%;
+}
+
+.view-option b {
+  display: block;
+  font-weight: 600;
+}
+
+.view-option span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.view-option:hover {
+  background: #f9fafb;
+}
+
+.view-option[aria-pressed="true"] {
+  background: #eff4ff;
+  border-color: #bfd3fe;
+}
+
+.view-option[aria-pressed="true"] b {
+  color: var(--accent-hover);
+}
+
+.segments button:focus-visible,
+.view-option:focus-visible {
+  outline: var(--focus-ring);
+}
+
+.copy-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.copy-buttons .action-button {
+  flex: 1 1 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 8px;
+}
+
+.copy-buttons .action-button[aria-disabled="true"] {
+  cursor: default;
+}
+
+.link-row {
+  margin-bottom: 10px;
+}
+
+.link-row .field-label {
+  display: block;
+  margin-bottom: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-row input::placeholder {
+  color: #98a2b3;
+  font-weight: 400;
+}
+
+/* What was clicked in the email. */
+.panel-head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  min-height: 28px;
+}
+
+.panel-head[hidden] {
+  display: none;
 }
 
 .panel-title {
-  font-size: 15px;
+  font-size: 14px;
   line-height: 28px;
   margin: 0;
 }
@@ -279,19 +480,32 @@ body {
   outline: var(--focus-ring);
 }
 
-.rail-footer {
+#show-email,
+#close-changes {
+  color: var(--muted);
+  display: inline-flex;
+  padding: 6px;
+}
+
+.rail-foot {
   border-top: 1px solid var(--border);
   flex: 0 0 auto;
-  padding: 12px 16px 24px;
+  position: relative;
 }
 
-.export-buttons {
-  display: flex;
-  gap: 8px;
+.rail-footer {
+  padding: 0 16px 16px;
 }
 
-.export-buttons .primary {
-  flex: 1 1 auto;
+.rail-footer .action-button {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  width: 100%;
+}
+
+.action-button[hidden] {
+  display: none;
 }
 
 .customize-error {
@@ -302,13 +516,6 @@ body {
   overflow-wrap: anywhere;
   /* Scrolling to it must not leave it cut off at the edge of the panel. */
   scroll-margin-block: 8px;
-}
-
-.email-hint {
-  color: #475467;
-  font-size: 13px;
-  line-height: 1.45;
-  margin: -10px 0 12px;
 }
 
 .field {
@@ -568,7 +775,7 @@ body {
 
 /* What is left to do: links that go nowhere, and what is hard to read. */
 .checks {
-  margin: -6px -8px 8px;
+  margin: 0 -8px 8px;
 }
 
 .checks:not(:has(.check:not([hidden]))) {
@@ -612,8 +819,14 @@ body {
   flex: 1;
 }
 
+#link-check,
+#logo-check {
+  margin: 0 -8px 8px;
+  font-weight: 600;
+}
+
 /* The arrow stands for the whole line, which is one large button. */
-.check button {
+.checks button {
   background: none;
   border: 0;
   color: var(--muted);
@@ -622,31 +835,27 @@ body {
   padding: 0;
 }
 
-.check button::after {
+.checks button::after {
   border-radius: 6px;
   content: "";
   inset: 0;
   position: absolute;
 }
 
-.check:has(button:hover) {
+.checks .check:has(button:hover) {
   background: #f2f4f7;
 }
 
-.check button:focus-visible {
+.checks button:focus-visible {
   outline: none;
 }
 
-.check button:focus-visible::after {
+.checks button:focus-visible::after {
   outline: var(--focus-ring);
   outline-offset: -2px;
 }
 
 .link-note {
-  align-items: baseline;
-  column-gap: 8px;
-  display: flex;
-  flex-wrap: wrap;
   scroll-margin-block: 8px;
 }
 
@@ -654,19 +863,11 @@ body {
   display: none;
 }
 
-/* The count above Download has the same button. */
+/* The line above the blue button goes there too. */
 @media not all and (max-width: 60rem) {
-  .link-note.is-count,
-  .link-note .text-button,
   .read-note.is-note .text-button {
     display: none;
   }
-}
-
-.link-note .text-button {
-  font-size: 12px;
-  margin: 0;
-  padding: 2px 0;
 }
 
 .name-note .text-button {
@@ -889,7 +1090,6 @@ body {
 
 .section-controls {
   border-top: 1px solid var(--border);
-  margin: 0 16px 14px;
   padding-top: 8px;
 }
 
@@ -962,14 +1162,8 @@ body {
   align-items: center;
   display: flex;
   gap: 6px;
-  height: 28px;
-  justify-content: flex-end;
-  /* The rest of the line is for the title. */
-  max-width: calc(100% - 84px);
-  position: absolute;
-  right: 16px;
-  top: 12px;
-  z-index: 2;
+  height: 44px;
+  padding: 0 16px;
 }
 
 .change-summary .text-button {
@@ -985,7 +1179,7 @@ body {
   align-items: center;
   display: inline-flex;
   gap: 5px;
-  margin-right: -6px;
+  margin: 0 -6px 0 auto;
 }
 
 #undo[aria-disabled="true"] {
@@ -997,17 +1191,70 @@ body {
   align-items: center;
   display: inline-flex;
   gap: 2px;
+  margin-left: -6px;
   white-space: nowrap;
 }
 
 #show-changes[hidden],
-.has-list #show-changes {
+#undo[hidden] {
   display: none;
 }
 
 #show-changes .icon {
   height: 14px;
   width: 14px;
+}
+
+/* It points up, to where the list opens. */
+#show-changes .icon {
+  transform: rotate(-90deg);
+}
+
+#show-changes[aria-expanded="true"] .icon {
+  transform: rotate(90deg);
+}
+
+.change-list {
+  background: var(--surface);
+  border: 1px solid #dfe3ea;
+  border-radius: 12px;
+  bottom: calc(100% - 4px);
+  box-shadow: 0 -4px 36px rgba(23, 32, 51, 0.22);
+  left: 10px;
+  max-height: min(26rem, 100dvh - 180px);
+  overflow-y: auto;
+  padding: 0 16px 4px;
+  position: absolute;
+  right: 10px;
+  z-index: 5;
+}
+
+.change-list[hidden] {
+  display: none;
+}
+
+.change-head {
+  align-items: center;
+  background: var(--surface);
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0 2px;
+  position: sticky;
+  top: 0;
+}
+
+.change-head h2 {
+  font-size: 14px;
+  margin: 0;
+}
+
+.change-head h2:focus {
+  outline: none;
+}
+
+.change-detail .color-dot {
+  margin-right: 6px;
+  vertical-align: -1px;
 }
 
 .change-rows {
@@ -1021,7 +1268,7 @@ body {
   border-bottom: 1px solid var(--border);
   display: flex;
   gap: 12px;
-  min-height: 60px;
+  min-height: 54px;
 }
 
 .change-text {
@@ -1071,20 +1318,21 @@ body {
   font-weight: 500;
 }
 
-#change-note {
-  margin-top: 4px;
+/* It stays in sight below a long list. */
+.reset-row {
+  background: var(--surface);
+  bottom: -4px;
+  margin: 0 -16px;
+  padding: 6px 10px 8px;
+  position: sticky;
 }
 
 #reset-all {
-  color: #475467;
-  margin: 8px 0 12px -6px;
+  color: #b42318;
+  margin: 0;
 }
 
 #reset-all[hidden],
-#change-note[hidden] {
-  display: none;
-}
-
 .sr-only {
   clip-path: inset(50%);
   height: 1px;
@@ -1094,67 +1342,15 @@ body {
   width: 1px;
 }
 
-/* Without room for all of it, it goes to a second line that is out of sight. */
 .last-change {
   color: var(--muted);
-  display: flex;
-  flex-wrap: wrap;
-  font-size: 12px;
-  height: 18px;
-  line-height: 18px;
-  margin-right: 6px;
-  min-width: 0;
+  font-size: 13px;
   overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.last-change::before {
-  content: "";
-  height: 18px;
-  width: 1px;
-}
-
-.change-summary[hidden] {
-  display: none;
-}
-
-/* With something selected, the title is longer, and this is about the whole email. */
-.has-target .last-change {
-  display: none;
-}
-
-@media (min-width: 60.01rem) {
-  .has-target .change-summary {
-    background: var(--surface);
-    gap: 0;
-  }
-}
-
-/* The panel is narrower here, and the arrow alone goes back too. The arrow beside the
-   changes goes away, because another font than Inter can be wider. */
-@media (min-width: 60.01rem) and (max-width: 71rem) {
-  .has-target:not(.has-list) .crumb {
-    clip-path: inset(50%);
-    height: 1px;
-    overflow: hidden;
-    position: absolute;
-    width: 1px;
-  }
-
-  .has-target:not(.has-list) .text-button:not([hidden]) + .panel-title::before,
-  .has-target #show-changes .icon {
-    display: none;
-  }
-}
-
-/* A small phone has no room for the arrow beside "Edit this email". */
-@media (max-width: 23rem) {
-  #show-changes .icon {
-    display: none;
-  }
-}
-
-#copy-menu-button[aria-disabled="true"],
+.copy-buttons [aria-disabled="true"],
 #download-link:not([href]) {
   cursor: default;
   opacity: 0.72;
@@ -1221,60 +1417,6 @@ body {
   background: #14161a;
 }
 
-.dark-menu-list {
-  left: 50%;
-  top: calc(100% + 8px);
-  transform: translateX(-50%);
-  width: 300px;
-}
-
-.dark-menu-heading {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  margin: 0;
-  padding: 6px 10px 8px;
-  text-transform: uppercase;
-}
-
-.dark-menu-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 10px;
-  text-align: left;
-  width: 100%;
-}
-
-.dark-menu-item.is-active {
-  background: #eff6ff;
-}
-
-.dark-menu-item-name {
-  color: #344054;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.dark-menu-item.is-active .dark-menu-item-name {
-  color: #1d4ed8;
-}
-
-.dark-menu-item-description {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.dark-menu-note {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.4;
-  margin: 0;
-  padding: 8px 10px 6px;
-}
-
 .preview-warning {
   background: #fef3c7;
   border-bottom: 1px solid #fcd34d;
@@ -1293,36 +1435,14 @@ body {
   z-index: 1;
 }
 
-#copy-menu-button:focus-visible,
-#download-link:focus-visible,
-.dark-toggle:focus-visible,
-#viewport-menu-button:focus-visible {
+.action-button:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 2px;
-}
-
-.dark-toggle.is-active {
-  background: #1f2937;
-  border-color: #1f2937;
-  color: #ffffff;
-}
-
-/* Preserve contrast against the more-specific secondary hover rule. */
-.action-button.dark-toggle.is-active:hover {
-  background: #111827;
-  border-color: #111827;
 }
 
 .icon {
   height: 16px;
   width: 16px;
-}
-
-/* Centers the view menus over the email once the title has room beside them. */
-@media (min-width: 80rem) {
-  .preview-toolbar {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  }
 }
 
 @media (max-width: 760px) {
@@ -1333,29 +1453,6 @@ body {
   .title-divider,
   .back-link-text {
     display: none;
-  }
-
-  .preview-toolbar .action-button {
-    padding: 0 10px;
-  }
-
-  .preview-toolbar .action-button span {
-    display: none;
-  }
-
-  /* Stays labelled: an icon-only desktop/mobile pair is not self-explanatory. */
-  .preview-toolbar .dark-toggle span {
-    display: inline;
-  }
-
-  /* Centring on the button overflows here, so anchor to the viewport. */
-  .dark-menu-list {
-    left: 12px;
-    position: fixed;
-    right: 12px;
-    top: calc(var(--bar-height) + 8px);
-    transform: none;
-    width: auto;
   }
 }
 
@@ -1393,19 +1490,40 @@ body {
     padding: 0 16px;
   }
 
+  /* These are in the bar that opens the panel. */
+  .rail-foot {
+    border-top: 0;
+    position: static;
+  }
+
   .change-summary {
-    height: 44px;
-    max-width: calc(100% - 104px);
+    padding: 0;
+    position: absolute;
     right: 48px;
     top: 0;
   }
 
-  .customize-rail:not(.is-open) .change-summary {
-    max-width: calc(100% - 172px);
-  }
-
   .change-summary .text-button {
     height: 100%;
+  }
+
+  .saved-note:not(.is-warning) {
+    display: none;
+  }
+
+  .last-change {
+    display: none;
+  }
+
+  .change-list {
+    border-radius: 0;
+    border-width: 0;
+    bottom: 0;
+    box-shadow: none;
+    left: 0;
+    max-height: none;
+    right: 0;
+    top: 44px;
   }
 
   .rail-toggle:focus-visible {
@@ -1425,14 +1543,28 @@ body {
     display: none;
   }
 
-  /* A small screen needs the height for the field, which has its own "Next link". */
-  .customize-rail:is(.has-target, :not(.is-open)) .checks {
+  .customize-rail:not(.is-open) :is(.rail-footer, .change-list) {
     display: none;
   }
 
-  .customize-rail:not(.is-open) .rail-footer {
-    border-top: 0;
-    padding-top: 0;
+  .rail-footer {
+    border-top: 1px solid var(--border);
+    padding-block: 10px 12px;
+  }
+
+  .step-head {
+    height: 44px;
+  }
+
+  /* A small screen needs the height for what was tapped. Its close button brings the
+     steps back. */
+  .has-target :is(.rail-footer, .step:not(.is-open), .step-title) {
+    display: none;
+  }
+
+  .has-target .step {
+    border-bottom: 0;
+    padding-top: 6px;
   }
 }
 
@@ -1442,6 +1574,11 @@ body {
   /* Even a small phone has room for a text field above the buttons. */
   .customize-rail {
     max-height: max(50vh, 320px);
+  }
+
+  /* Undo is in the bar on top of it, which must not move away under a finger. */
+  .customize-rail.is-open {
+    height: max(50vh, 320px);
   }
 
   /* A field or warning that is scrolled to stops above the buttons. */
@@ -1454,8 +1591,8 @@ body {
     bottom: 0;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    margin: 0 0 8px;
-    padding: 5px 16px 6px;
+    margin: 0 -16px -14px;
+    padding: 5px 16px 10px;
     position: sticky;
   }
 

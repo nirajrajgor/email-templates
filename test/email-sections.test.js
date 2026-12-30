@@ -4,17 +4,17 @@ import test from "node:test";
 import { load } from "cheerio";
 
 import { getBars } from "../src/email/email-bars.js";
-import { applyEdits, findWrittenLink, parseEmail, readText } from "../src/email/email-edits.js";
+import { applyEdits, findWrittenLink, isUnfinishedLink, parseEmail, readText } from "../src/email/email-edits.js";
 import {
   buildEmail,
   copyEdits,
   describeRef,
   duplicateSection,
   findLinkMismatches,
+  findLinks,
   findSection,
   findSectionChanges,
   findSections,
-  findUnfinishedLinks,
   isBlock,
   isCard,
   isPresent,
@@ -785,24 +785,24 @@ test("a duplicate with a button and its link as text is compared with itself", (
 });
 
 // The unfinished links of an email with these edits and this layout.
-const findUnfinished = (html, edits, layout, after) =>
-  findUnfinishedLinks(parseEmail(buildEmail(html, edits, layout, { withIds: true })), after);
+const findUnfinished = (html, edits, layout) =>
+  findLinks(parseEmail(buildEmail(html, edits, layout, { withIds: true })))
+    .filter(({ link }) => isUnfinishedLink(link))
+    .map(({ key }) => key);
 
-test("unfinished links are listed in the order of the email, from the given element", () => {
+test("unfinished links are listed in the order of the email", () => {
   const html = `<body><table>${["#", "https://a.co", " ", "{{ .URL }}", "a.co", "https://"]
     .map((href, index) => `<tr><td><a href="${href}">Link ${index}</a></td></tr>`)
     .join("")}</table></body>`;
   const containers = findSections(parseEmail(html));
   const refs = parseEmail(html).nodes.filter(({ tag }) => tag === "a").map(({ id }) => String(id));
   const [hash, full, blank, , bare, start] = refs;
-  const find = (edits, layout, after) =>
-    findUnfinished(html, new Map(edits), layout ?? ORIGINAL, after).map((key) =>
+  const find = (edits, layout) =>
+    findUnfinished(html, new Map(edits), layout ?? ORIGINAL).map((key) =>
       key.replace(":href", ""),
     );
 
   assert.deepEqual(find([]), [hash, blank, bare, start]);
-  assert.deepEqual(find([], ORIGINAL, full), [blank, bare, start, hash]);
-  assert.deepEqual(find([], ORIGINAL, blank), [bare, start, hash, blank]);
   assert.deepEqual(find([[`${hash}:href`, "https://b.co"], [`${full}:href`, ""]]), [full, blank, bare, start]);
   assert.deepEqual(find([[`${blank}:href`, "http"], [`${bare}:href`, "mailto:a@b.co"]]), [hash, blank, start]);
 
@@ -819,7 +819,6 @@ test("unfinished links are listed in the order of the email, from the given elem
   assert.deepEqual(find([[`${hash}:href`, "https://b.co"]], duplicated), [`${hash}~1`, blank, bare, start]);
   assert.deepEqual(find([], removeSection(ORIGINAL, section)), [blank, bare, start]);
   assert.deepEqual(find([], moveSection(ORIGINAL, section, 1)), [hash, blank, bare, start]);
-  assert.deepEqual(find([], moveSection(ORIGINAL, section, 1), full), [hash, blank, bare, start]);
 });
 
 test("every unfinished link in the templates can be edited", () => {
