@@ -174,6 +174,24 @@ test("a removed row comes back in the place that it was moved to", () => {
   assert.equal(later.getHtml(), templates.get("replenishment-reminder.html"));
 });
 
+test("a removed row comes back in the file's order once the move is taken back", () => {
+  const removeAfterMove = () => {
+    const email = open("replenishment-reminder");
+    act(email, "up", find(email, /Oat milk/).id);
+    const moved = email.getHtml();
+    act(email, "remove", find(email, /Paper filters/).id);
+    return { email, moved };
+  };
+  const { email } = removeAfterMove();
+  take(email, "Moved row");
+  take(email, "Removed row");
+  assert.equal(email.getHtml(), templates.get("replenishment-reminder.html"));
+
+  const { email: other, moved } = removeAfterMove();
+  take(other, "Removed row");
+  assert.equal(other.getHtml(), moved);
+});
+
 test("a move goes by the name of the one that people moved", () => {
   const openNew = () => open("replenishment-reminder");
   const ref = (email, pattern) => find(email, pattern).id;
