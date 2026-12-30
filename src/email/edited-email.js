@@ -114,7 +114,7 @@ export const createEditedEmail = ({
     namedTexts = findNamedTexts(fileDoc, name.from);
     themedHtml = renameHtml(recolored, name);
     doc = parseEmail(themedHtml);
-    containers = findSections(doc);
+    containers = findSections(doc, layout);
     writtenLink = findWrittenLink(doc);
   };
 

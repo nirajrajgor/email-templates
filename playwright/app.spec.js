@@ -719,15 +719,15 @@ test("sections can be moved, duplicated and removed", async ({ page, context }) 
     return texts.toSorted((a, b) => html.indexOf(a) - html.indexOf(b));
   };
 
-  await email.getByText("Still on its way").click();
+  await email.locator("h1").click();
   await text.fill("Shipped items");
   await action("Move down").click();
   await expect(page.getByText("Section moved down.")).toBeVisible();
   await expect(text).toHaveText("Shipped items");
   await expect(email.locator("[data-edit-selected]")).toHaveText("Shipped items");
   await expect
-    .poll(() => orderOf("Shipped items", "Cancelled"))
-    .toEqual(["Cancelled", "Shipped items"]);
+    .poll(() => orderOf("Shipped items", "Still on its way"))
+    .toEqual(["Still on its way", "Shipped items"]);
 
   await action("Duplicate").click();
   await expect(email.getByText("Shipped items")).toHaveCount(2);
@@ -764,7 +764,7 @@ test("sections can be moved, duplicated and removed", async ({ page, context }) 
 
 test("removing the original of a duplicate leaves nothing to reset", async ({ page }) => {
   await openEditor(page, "order-adjustment");
-  const heading = page.frameLocator("#template-frame").getByText("Still on its way");
+  const heading = page.frameLocator("#template-frame").locator("h1");
   const action = (name) => page.getByRole("button", { name, exact: true });
   const reset = page.getByRole("button", { name: /^Reset all/ });
   const original = await readDownload(page);
@@ -838,6 +838,63 @@ test("a single row of a list can be duplicated, moved and removed", async ({ pag
   await expect.poll(() => readDownload(page)).toBe(original);
 });
 
+test("removing one product leaves the others in the email", async ({ page }) => {
+  await openEditor(page, "order-delivered");
+  const email = page.frameLocator("#template-frame");
+  const original = await readDownload(page);
+  await email.getByText("AeroRun Sneakers").click();
+  await page.getByRole("button", { name: "Remove row", exact: true }).click();
+  await expect(email.getByText("AeroRun Sneakers")).toHaveCount(0);
+  await expect(email.getByText("Rate", { exact: true })).toHaveCount(3);
+  // The first row has no line above it.
+  const cell = email.locator("tr", { hasText: "Happy Mug" }).last().locator("td").first();
+  await expect(cell).toHaveCSS("border-top-width", "0px");
+  await page.getByRole("button", { name: "Undo remove row" }).click();
+  await expect.poll(() => readDownload(page)).toBe(original);
+});
+
+test("a card beside others can be moved, duplicated and removed", async ({ page }) => {
+  await openEditor(page, "shopping-deals");
+  const email = page.frameLocator("#template-frame");
+  const original = await readDownload(page);
+  const names = email.locator(".offer-column h3");
+  const action = (name) =>
+    page.getByRole("group", { name: "Card", exact: true }).getByRole("button", { name });
+
+  await names.getByText("Puma").click();
+  await expect(email.locator("[data-edit-section]")).toHaveText(/^\s*25% OFF\s+Puma\s+\$35\s*$/);
+  await expect(action("Move down")).toHaveCount(0);
+  await action("Move left").click();
+  await expect(names).toHaveText(["Puma", "Nike K-5000", "Adidas", "Nike"]);
+  await expect(page.getByText("Card moved left.", { exact: true })).toBeVisible();
+  await expect(action("Move left")).toHaveAttribute("aria-disabled", "true");
+  await action("Move right").click();
+  await action("Duplicate").click();
+  await expect(names).toHaveText(["Nike K-5000", "Puma", "Puma", "Adidas", "Nike"]);
+  await expect(email.locator(".offer-column")).toHaveCount(6);
+  await action("Remove card").click();
+  await expect.poll(() => readDownload(page)).toBe(original);
+
+  await names.getByText("Puma").click();
+  await action("Remove card").click();
+  await expect(names).toHaveText(["Nike K-5000", "Adidas", "Nike"]);
+
+  // Other sections have the usual arrows.
+  await email.getByText("SPECIAL OFFERS").click();
+  await expect(page.getByText("To change one card, click that card.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Move up", exact: true })).toBeVisible();
+});
+
+test("removing the banner of Shopping Deals leaves its offers", async ({ page }) => {
+  await openEditor(page, "shopping-deals");
+  const email = page.frameLocator("#template-frame");
+  await email.getByText("40%", { exact: true }).click();
+  await page.getByRole("button", { name: "Remove section", exact: true }).click();
+  await expect(email.getByText("40%", { exact: true })).toHaveCount(0);
+  await expect(email.getByText("SHOP NOW", { exact: true })).toBeVisible();
+  await expect(email.locator(".offer-column")).toHaveCount(4);
+});
+
 test("the heading of a list selects the whole block", async ({ page }) => {
   await openEditor(page, "webinar-invitation");
   const email = page.frameLocator("#template-frame");
@@ -853,7 +910,7 @@ test("the heading of a list selects the whole block", async ({ page }) => {
   await expect(row.getByRole("button", { name: "Duplicate" })).toBeVisible();
   await row.getByRole("button", { name: "Remove row" }).click();
   await email.getByText("Daniel Okafor").click();
-  await expect(page.getByText("The last row can't be removed.")).toBeVisible();
+  await expect(page.getByText("The only row left can't be removed.")).toBeVisible();
   await expect(row.getByRole("button", { name: "Remove row" })).toHaveAttribute(
     "aria-disabled",
     "true",
@@ -1214,12 +1271,12 @@ test("the line above a duplicated section can be edited on its own", async ({ pa
   await openEditor(page, "reengagement");
   const email = page.frameLocator("#template-frame");
   const color = page.getByLabel("Background hex value");
-  const line = email.locator("[data-edit-id='31']");
-  const copy = email.locator("[data-edit-id='31~1']");
+  const line = email.locator("[data-edit-id='81']");
+  const copy = email.locator("[data-edit-id='81~1']");
 
   await line.click();
   await color.fill("#ff0000");
-  await email.getByText("What's new", { exact: true }).click();
+  await email.getByText("Exclusive welcome-back offer", { exact: true }).click();
   await page.getByRole("button", { name: "Duplicate" }).click();
   await expect(copy).toHaveCSS("background-color", "rgb(255, 0, 0)");
   await copy.click();
@@ -1845,6 +1902,7 @@ test.describe("on a touch screen", () => {
   // The panel changes after a tap, and the second one lands on what is there then.
   test("a second tap in the same place does no harm", async ({ page }) => {
     const tapTwice = async (selector) => {
+      await page.locator(selector).waitFor();
       const { x, y, width, height } = await page.locator(selector).boundingBox();
       const place = [x + width / 2, y + height / 2];
       await page.touchscreen.tap(...place);

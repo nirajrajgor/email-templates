@@ -15,7 +15,8 @@ import {
   findSection,
   findSections,
   findUnfinishedLinks,
-  isListBlock,
+  isBlock,
+  isCard,
   isPresent,
   isRow,
   moveSection,
@@ -51,6 +52,7 @@ const forOutlook = (html) =>
   html
     .replace(/<!--\[if !mso\]>(?:<!-->| -->)[\s\S]*?<!--<!\[endif\]-->/g, "")
     .replace(/<!--\[if [^\]]*\]>([\s\S]*?)<!\[endif\]-->/g, "$1");
+const withoutStyles = (html) => html.replace(/\s+style="[^"]*"|\s+/g, "");
 const withoutComments = (html) => html.replace(/<!--[\s\S]*?-->/g, "");
 
 const findUnbalanced = (html) => {
@@ -84,7 +86,9 @@ const actionsOf = (section) => ({
 test("every template has sections that follow each other without gaps", () => {
   for (const { file, html, containers } of emails) {
     assert.ok(sectionsOf(containers).length >= 3, file);
-    for (const { items, start, end } of containers) {
+    for (const { items, start, end, cardRows } of containers) {
+      // There are cells around the cards.
+      if (cardRows) continue;
       assert.equal(items[0].start, start, file);
       assert.equal(items.at(-1).end, end, file);
       items.slice(1).forEach((item, index) => {
@@ -118,10 +122,13 @@ test("every action on every section leaves a valid email", () => {
           .filter(({ scale }) => scale === "total")
           .flatMap(({ bars }) => bars.map(({ number }) => parseInt(number.key, 10)))
           .some((id) => size.first <= id && id <= size.last);
-        if (!separators && !(isPart && action === "remove")) {
+        // Cards leave empty cells, and get more of them.
+        if (!separators && !isCard(section) && !(isPart && action === "remove")) {
+          // The lines and gaps of a list stay in place, so its rows can swap them.
+          const measure = isRow(section) ? withoutStyles : (text) => text;
           assert.equal(
-            next.length - html.length,
-            difference * (size.end - size.start),
+            measure(next).length - measure(html).length,
+            difference * measure(html.slice(size.start, size.end)).length,
             message,
           );
         }
@@ -250,35 +257,56 @@ test("a card's last section cannot be removed", () => {
 const LISTS = {
   "abandoned-cart.html": [2, 3],
   "account-billing-update.html": [5, 3],
+  "back-in-stock.html": [2],
+  "birthday.html": [3],
   "comment-mention.html": [3],
   "ecommerce-order.html": [2, 3],
   "event-ticket.html": [2],
-  "gift-card.html": [3],
+  "gift-card.html": [3, 3],
   "login-alert.html": [4],
   "loyalty-points-update.html": [2, 3],
-  "music-event-promotion.html": [3],
-  "payment-failed.html": [3],
+  "music-event-promotion.html": [3, 3],
+  "order-adjustment.html": [2, 2, 3],
+  "order-cancelled.html": [2],
+  "order-delivered.html": [4],
+  "payment-failed.html": [3, 3],
+  "policy-update.html": [4],
   "price-drop.html": [2],
+  "product-announcements.html": [2],
   "product-confirmation.html": [2],
+  "product-review.html": [3],
+  "reengagement.html": [5],
+  "referral.html": [3, 3],
   "replenishment-reminder.html": [3],
+  "shipping-confirmation.html": [2],
   "subscription-cancelled.html": [4, 4],
   "support-ticket-confirmation.html": [3],
   "trial-ending.html": [3],
-  "usage-limit.html": [3],
+  "usage-limit.html": [2, 3, 2],
   "waitlist-confirmation.html": [3],
   "webinar-invitation.html": [3, 2],
   "weekly-report.html": [3, 2],
+  "welcome-onboarding.html": [3],
+  "year-in-review.html": [2],
+};
+// The products beside each other.
+const CARDS = {
+  "birthday.html": [4],
+  "browse-abandonment.html": [4],
+  "order-cancelled.html": [3],
+  "promotional-offer.html": [2],
+  "shopping-deals.html": [4],
 };
 
 test("the rows of these lists are sections, whatever the brand color is", () => {
-  const countRows = (containers) =>
-    containers
-      .filter(({ isList }) => isList)
-      .map(({ items }) => items.filter(({ kind }) => kind === "section").length);
+  const count = (containers) =>
+    containers.map(({ items }) => items.filter(({ kind }) => kind === "section").length);
   for (const { file, html, containers } of emails) {
-    assert.deepEqual(countRows(containers), LISTS[file] ?? [], file);
     const recolored = html.replace(/#[0-9a-f]{6}\b/gi, "#2563eb");
-    assert.deepEqual(countRows(findSections(parseEmail(recolored))), LISTS[file] ?? [], file);
+    for (const found of [containers, findSections(parseEmail(recolored))]) {
+      assert.deepEqual(count(found.filter(({ rows }) => rows)), LISTS[file] ?? [], file);
+      assert.deepEqual(count(found.filter(({ cardRows }) => cardRows)), CARDS[file] ?? [], file);
+    }
   }
 });
 
@@ -319,7 +347,7 @@ test("the last row takes the list along, unless the block shows more", () => {
       }
       const { first } = rows.at(-1);
       const removed = removeSection(layout, findSection(containers, layout, first));
-      assert.equal(Boolean(removed), block.hasOnlyRows, file);
+      assert.equal(Boolean(removed), block.hasOnlyItems, file);
       if (!removed) continue;
       assertValid(buildEmail(html, NO_EDITS, removed), file);
       assert.equal(countChanges(doc, containers, removed, NO_EDITS), 1, file);
@@ -341,7 +369,7 @@ test("a grand total is never a row", () => {
   }
   const { doc, html, containers } = emails.find(({ file }) => file === "product-confirmation.html");
   const total = findSection(containers, ORIGINAL, findText(doc, "Total"));
-  assert.equal(isListBlock(total), true);
+  assert.equal(isBlock(total), true);
   assert.equal(duplicateSection(ORIGINAL, total, 1), null);
   const vat = findSection(containers, ORIGINAL, findText(doc, "VAT (20.0%)"));
   assert.equal(isRow(vat), true);
@@ -352,7 +380,7 @@ test("a grand total is never a row", () => {
 test("the only row left still gets the gap of its list when it is duplicated", () => {
   const withGaps = [];
   for (const { file, html, containers } of emails) {
-    for (const { items } of containers.filter(({ isList }) => isList)) {
+    for (const { items } of containers.filter(({ rows }) => rows)) {
       const rows = items.filter(({ kind }) => kind === "section");
       const gap = items[items.indexOf(rows[0]) + 1];
       const hasGaps = gap.kind === "separator";
@@ -369,7 +397,7 @@ test("the only row left still gets the gap of its list when it is duplicated", (
         const rowHtml = html.slice(row.start, row.end).trim();
         const between = hasGaps ? html.slice(gap.start, gap.end).trim() : "";
         assert.equal(
-          next.replace(/\s+/g, "").includes(`${rowHtml}${between}${rowHtml}`.replace(/\s+/g, "")),
+          withoutStyles(next).includes(withoutStyles(`${rowHtml}${between}${rowHtml}`)),
           true,
           file,
         );
@@ -382,6 +410,7 @@ test("the only row left still gets the gap of its list when it is duplicated", (
     "abandoned-cart.html",
     "ecommerce-order.html",
     "music-event-promotion.html",
+    "reengagement.html",
   ]);
 });
 
@@ -389,7 +418,7 @@ test("a heading or a total selects the whole block, which cannot be duplicated",
   const { doc, html, containers } = emails.find(({ file }) => file === "abandoned-cart.html");
   const total = findSection(containers, ORIGINAL, findText(doc, "Total"));
   const tax = findSection(containers, ORIGINAL, findText(doc, "Tax"));
-  assert.equal(isListBlock(total), true);
+  assert.equal(isBlock(total), true);
   assert.equal(isRow(total), false);
   assert.equal(isRow(tax), true);
   assert.equal(duplicateSection(ORIGINAL, total, 1), null);
@@ -398,6 +427,184 @@ test("a heading or a total selects the whole block, which cannot be duplicated",
   const { start, end } = tax.container.items[tax.index];
   const copied = buildEmail(html, NO_EDITS, duplicateSection(ORIGINAL, tax, 1));
   assert.equal(copied.length - html.length, end - start);
+});
+
+const pick = (name) => emails.find(({ file }) => file === `${name}.html`);
+// The styles of the cells around these texts.
+const cellStylesOf = (html, texts) => {
+  const $ = load(html);
+  return texts.map((text) => {
+    const row = $("p, a, td, span").filter((_, item) => $(item).text().trim() === text).first().closest("tr");
+    return row.children("td").toArray().map((cell) => $(cell).css(["padding", "border-top", "border-bottom"]));
+  });
+};
+
+test("the lines and gaps of a list stay in place, whatever row is there", () => {
+  const { html, doc, containers } = pick("order-delivered");
+  const names = ["AeroRun Sneakers", "Happy Mug", "Halloween Magic Hat", "Pulse Watch"];
+  const find = (layout, text, copy = "") => findSection(containers, layout, `${findText(doc, text)}${copy}`);
+  const build = (layout) => buildEmail(html, NO_EDITS, layout);
+  const places = cellStylesOf(html, names);
+  assert.equal(places[0][0]["border-top"], undefined);
+  assert.equal(places[1][0]["border-top"], "1px solid #f1f1f1");
+
+  const [first, second] = names;
+  assert.equal(isRow(find(ORIGINAL, second)), true);
+  const moved = build(moveSection(ORIGINAL, find(ORIGINAL, first), 1));
+  assert.deepEqual(cellStylesOf(moved, [second, first, ...names.slice(2)]), places);
+  const removed = build(removeSection(ORIGINAL, find(ORIGINAL, first)));
+  assert.deepEqual(cellStylesOf(removed, names.slice(1)), places.slice(0, 3));
+  const copied = buildEmail(
+    html,
+    new Map([[`${findText(doc, first)}~1:text0`, "Copy"]]),
+    duplicateSection(ORIGINAL, find(ORIGINAL, first), 1),
+  );
+  assert.deepEqual(cellStylesOf(copied, [first, "Copy", second]), [places[0], places[1], places[1]]);
+});
+
+test("the last row of a list keeps the end of the list below it", () => {
+  // A line below the last row, and one between two rows.
+  for (const [name, texts] of [
+    ["policy-update", ["Data retention", "AI features", "Billing disputes", "Data sharing"]],
+    ["payment-failed", ["Expired card", "Bank declined", "Low balance"]],
+  ]) {
+    const { html, doc, containers } = pick(name);
+    const places = cellStylesOf(html, texts);
+    const last = findSection(containers, ORIGINAL, findText(doc, texts.at(-1)));
+    const kept = texts.slice(0, -1);
+    const next = buildEmail(html, NO_EDITS, removeSection(ORIGINAL, last));
+    assert.deepEqual(cellStylesOf(next, kept), [...places.slice(0, kept.length - 1), places.at(-1)], name);
+  }
+});
+
+test("a background for a cell stays when its row gets another line", () => {
+  const { html, doc, containers } = pick("product-announcements");
+  const section = findSection(containers, ORIGINAL, findText(doc, "Feature title can go here"));
+  const edits = new Map([[`${section.ref}:background`, "#ff0000"]]);
+  const next = buildEmail(html, edits, moveSection(ORIGINAL, section, 1), { withIds: true });
+  const moved = load(next)(`[data-edit-id="${section.ref}"]`);
+  assert.equal(moved.css("background-color"), "#ff0000");
+  assert.equal(moved.css("margin-bottom"), undefined);
+});
+
+// The names of the products in each row, with "" for an empty cell.
+const readCards = (html, cell) => {
+  const $ = load(html);
+  const rows = $(cell).toArray().map((item) => $(item).parent()[0]);
+  return [...new Set(rows)].map((row) =>
+    $(row).children(cell).toArray().map((item) => $(item).find("h3").text().trim()),
+  );
+};
+
+test("the other cards close up when one is removed, and a new one gets a cell", () => {
+  const { html, doc, containers } = pick("shopping-deals");
+  const find = (layout, text, copy = "") => findSection(containers, layout, `${findText(doc, text)}${copy}`);
+  const read = (layout) => {
+    const next = buildEmail(html, NO_EDITS, layout);
+    assertValid(next);
+    return readCards(next, ".offer-column");
+  };
+  const all = [["Nike K-5000", "Puma"], ["Adidas", "Nike"]];
+  assert.deepEqual(read(ORIGINAL), all);
+  assert.equal(isCard(find(ORIGINAL, "Puma")), true);
+
+  let layout = removeSection(ORIGINAL, find(ORIGINAL, "Puma"));
+  assert.deepEqual(read(layout), [["Nike K-5000", "Adidas"], ["Nike", ""]]);
+  assert.equal(countChanges(doc, containers, layout, NO_EDITS), 1);
+  layout = removeSection(layout, find(layout, "Adidas"));
+  assert.deepEqual(read(layout), [["Nike K-5000", "Nike"]]);
+
+  layout = duplicateSection(ORIGINAL, find(ORIGINAL, "Puma"), 1);
+  assert.deepEqual(read(layout), [["Nike K-5000", "Puma"], ["Puma", "Adidas"], ["Nike", ""]]);
+  assert.deepEqual(read(moveSection(ORIGINAL, find(ORIGINAL, "Puma"), 1)), [["Nike K-5000", "Adidas"], ["Puma", "Nike"]]);
+
+  const edits = new Map([[`${findText(doc, "Puma")}~1:text0`, "Copy"]]);
+  const marked = load(buildEmail(html, edits, layout, { withIds: true }));
+  const { ref } = find(layout, "Puma", "~1");
+  assert.equal(marked(`[data-edit-id="${ref}"]`).is("td.offer-column"), true);
+  assert.equal(marked(`[data-edit-id="${ref}"] h3`).text().trim(), "Copy");
+  const ids = marked("[data-edit-id]").toArray().map((item) => marked(item).attr("data-edit-id"));
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test("a cell keeps its side of the row, whatever card is in it", () => {
+  const { html, doc, containers } = pick("birthday");
+  const candle = findSection(containers, ORIGINAL, findText(doc, "Scented candle"));
+  const next = load(buildEmail(html, NO_EDITS, removeSection(ORIGINAL, candle)));
+  const cells = next(".pick-left, .pick-right").toArray().map((cell) => next(cell));
+  assert.deepEqual(
+    cells.map((cell) => [cell.attr("class"), cell.find("p").first().text().trim()]),
+    [
+      ["pick-left", "Ceramic mug"],
+      ["pick-right", "Cupcake gift box"],
+      ["pick-left", "Apple Watch Ultra 2"],
+      ["pick-right", ""],
+    ],
+  );
+});
+
+test("a card below the only row of the file gets a gap above it", () => {
+  const { html, doc, containers } = pick("order-cancelled");
+  const mug = findSection(containers, ORIGINAL, findText(doc, "Happy Mug"));
+  const next = buildEmail(html, NO_EDITS, duplicateSection(ORIGINAL, mug, 1));
+  assertValid(next);
+  assert.equal(next.match(/height: 16px; padding: 0/g).length, 1);
+});
+
+test("the top of Shopping Deals is four sections, and one more around them", () => {
+  const { html, doc, containers } = pick("shopping-deals");
+  const find = (layout, text) => findSection(containers, layout, findText(doc, text));
+  const banner = find(ORIGINAL, "40%");
+  assert.equal(isBlock(banner), false);
+  let next = buildEmail(html, NO_EDITS, removeSection(ORIGINAL, banner));
+  assert.doesNotMatch(next, /CYBER MONDAY/);
+  assert.match(next, /SHOP NOW[\s\S]*SPECIAL OFFERS[\s\S]*Puma/);
+
+  // Its background is of all four.
+  const background = doc.nodes.find(({ start, end }) => html.slice(start, end).includes("hero-gutter")).id;
+  const block = findSection(containers, ORIGINAL, background);
+  assert.equal(isBlock(block), true);
+  next = buildEmail(html, NO_EDITS, removeSection(ORIGINAL, block));
+  assert.doesNotMatch(next, /CYBER MONDAY|SHOP NOW|SPECIAL OFFERS/);
+  assert.match(next, /SHOP BY LABEL/);
+
+  // The last one takes the empty block along.
+  let layout = ORIGINAL;
+  const { items } = banner.container;
+  for (const { first } of items.filter(({ kind }) => kind !== "separator")) {
+    layout = removeSection(layout, findSection(containers, layout, first));
+  }
+  assertValid(buildEmail(html, NO_EDITS, layout));
+  assert.equal(buildEmail(html, NO_EDITS, layout), next);
+});
+
+test("the last card takes the row around it along, also in a block", () => {
+  const { html, doc, containers } = pick("promotional-offer");
+  let layout = ORIGINAL;
+  for (const text of ["Watch Active", "Watch Pro"]) {
+    layout = removeSection(layout, findSection(containers, layout, findText(doc, text)));
+  }
+  assertValid(buildEmail(html, NO_EDITS, layout));
+  assert.doesNotMatch(buildEmail(html, NO_EDITS, layout), /promo-stack-left"|table-layout: fixed/);
+  assert.equal(findSection(containers, layout, findText(doc, "Watch Pro")), null);
+  assert.ok(findSection(containers, layout, findText(doc, "Watch Sport")));
+});
+
+test("a duplicate of a whole list from an earlier version stays one section", () => {
+  const { html, doc } = pick("order-delivered");
+  const [root] = findSections(doc);
+  const id = findText(doc, "Happy Mug");
+  const index = root.items.findIndex(({ first, last }) => first <= id && id <= last);
+  const order = root.items.map((_, at) => ({ index: at, copy: 0 }));
+  order.splice(index + 1, 0, { index, copy: 1, slot: 1 });
+  const layout = new Map([[root.id, order]]);
+  const containers = findSections(doc, layout);
+  const edits = new Map([[`${id}~1:text0`, "Second mug"]]);
+  assert.match(buildEmail(html, edits, layout), /Second mug/);
+  assert.equal(isPresent(containers, layout, `${id}~1`), true);
+  const copy = findSection(containers, layout, `${id}~1`);
+  assert.equal(isRow(copy), false);
+  assert.equal(buildEmail(html, edits, removeSection(layout, copy)), html);
 });
 
 test("a section with two lists has rows in both", () => {
@@ -415,7 +622,7 @@ test("a section with two lists has rows in both", () => {
   assert.equal(countChanges(doc, containers, layout, NO_EDITS), 2);
   layout = removeSection(layout, find(layout, "Watch"));
   assert.equal(words(layout), "Order Mug Mug Prices Shipping Tax");
-  assert.equal(isListBlock(find(ORIGINAL, "Prices")), true);
+  assert.equal(isBlock(find(ORIGINAL, "Prices")), true);
   assert.equal(words(removeSection(layout, find(layout, "Prices"))), "Order");
 });
 
@@ -435,7 +642,9 @@ test("lines between sections stay between sections", () => {
 test("a duplicated line keeps its color and can be edited on its own", () => {
   const { html, doc, containers } = emails.find(({ file }) => file === "reengagement.html");
   const { items } = containers[0];
-  const line = items.findIndex(({ kind }) => kind === "separator");
+  const line = items.findIndex(
+    ({ kind }, at) => kind === "separator" && items[at + 1].kind === "section",
+  );
   const { id } = describeRef(doc, containers, String(items[line].last), NO_EDITS);
   const edits = new Map([[`${id}:background`, "#ff0000"]]);
 

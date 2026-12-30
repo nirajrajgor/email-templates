@@ -24,6 +24,7 @@ import {
   sourceTag,
   splice,
 } from "./email-edits.js";
+import { findLists, fitRow, writeCards } from "./email-lists.js";
 import { addNewLogos, describeNewLogo } from "./new-logo.js";
 import { toText } from "./rich-text.js";
 
@@ -48,91 +49,24 @@ const findStack = (doc, node) => {
   return parts.length && isStacked ? { node, parts } : null;
 };
 
-// Most emails put a footer below a card that holds everything else. The parts
-// of that card are the sections people see. A row with more cells is a line of
-// a list or a price table instead.
-const isMainPart = (doc, { node, parts }, total) =>
+// A row with more cells is a line of a list or a price table.
+const hasNestedSections = (doc, { parts }) =>
   parts.length >= MIN_NESTED_SECTIONS &&
-  countContent(doc, node) > total / 2 &&
   parts.every(
     (part) => part.tag !== "tr" || getChildren(doc, part).length === 1,
   );
 
-const TABLE_TAGS = new Set(["table", "tbody"]);
-const SPACING_STYLE_RE = /^(?:border|padding)/i;
-const TEXT_STYLE_RE = /^(?:font|letter|text)/i;
+// Most emails put a footer below a card that holds everything else. The parts
+// of that card are the sections people see.
+const isMainPart = (doc, stack, total) =>
+  hasNestedSections(doc, stack) && countContent(doc, stack.node) > total / 2;
 
-const describeStyles = (tag, styleRe) =>
-  (getAttribute(tag, "style") ?? "")
-    .split(";")
-    .map((style) => style.replace(/\s+/g, " ").trim())
-    .filter((style) => styleRe.test(style))
-    .sort()
-    .join(";");
-
-// What the cells of a row have in common with those of a similar row.
-const describeCells = (doc, row, styleRe) =>
-  getChildren(doc, row)
-    .map((cell) => {
-      const tag = sourceTag(doc, cell);
-      const attributes = [getAttribute(tag, "colspan"), getAttribute(tag, "align")];
-      return [...attributes, describeStyles(tag, styleRe)].join(";");
-    })
-    .join("|");
-
-// The text style of the element with the first text, which can be deep in a cell.
-const describeLabel = (doc, { id, last }) => {
-  const label = doc.nodes.slice(id, last + 1).find(({ texts }) => texts.length);
-  return label ? describeStyles(sourceTag(doc, label), TEXT_STYLE_RE) : "";
-};
-
-// The value that more than half of them are, if there is one.
-const findCommon = (values) =>
-  values.find(
-    (value) => values.filter((other) => other === value).length > values.length / 2,
-  );
-
-// The rows of a list, such as the items of an order, or null for another table.
-// They share their spacing and lines, so that each one fits in any place.
-const findRows = (doc, table) => {
-  const children = getChildren(doc, table);
-  if (!children.every(({ tag }) => tag === "tr")) return null;
-  const filled = children.filter(
-    (child) => !isHidden(doc, child) && countContent(doc, child),
-  );
-  const spacingOf = (row) => describeCells(doc, row, SPACING_STYLE_RE);
-  const textStyleOf = (row) => describeCells(doc, row, TEXT_STYLE_RE);
-
-  const spacing = findCommon(filled.map(spacingOf));
-  const similar = filled.filter((row) => spacingOf(row) === spacing);
-  // A total below the rows can have their spacing, and only another label style.
-  const labelStyle = findCommon(similar.map((row) => describeLabel(doc, row)));
-  const isTotal = (row) => row === filled.at(-1) && describeLabel(doc, row) !== labelStyle;
-  const rows = similar.filter((row) => !isTotal(row));
-  const textStyles = rows.map(textStyleOf);
-  if (rows.length < 2 || findCommon(textStyles) === undefined) return null;
-
-  // A single text is a line of a footer or a date, and two cells with more than
-  // one are cards beside each other.
-  const isItem = (row) =>
-    countContent(doc, row) > 1 &&
-    getChildren(doc, row).filter((cell) => countContent(doc, cell) > 1).length < 2;
-  // A heading or a total has its own text style. Another row that looks like
-  // these is the first or last one, without a line that a duplicate would need.
-  const isEndRow = (row) => !similar.includes(row) && textStyles.includes(textStyleOf(row));
-  return rows.every(isItem) && !filled.some(isEndRow) ? rows : null;
-};
-
-// A section can have several, such as the products of an order and its prices.
-const findLists = (doc, { id, last }) => {
-  const lists = [];
-  for (const node of doc.nodes.slice(id, last + 1)) {
-    if (!TABLE_TAGS.has(node.tag) || node.id <= lists.at(-1)?.node.last) continue;
-    const rows = findRows(doc, node);
-    if (rows) lists.push({ node, rows });
-  }
-  return lists;
-};
+// A large block that is a stack of its own, such as a logo, a banner and offers on one
+// background. Its parts are sections too, and the block is one more.
+const isLargeBlock = (doc, stack, total) =>
+  hasNestedSections(doc, stack) &&
+  countContent(doc, stack.node) > total / 3 &&
+  stack.parts.every(({ tag }) => tag === "tr");
 
 // A row of colored cells is worth a section. A single line or gap is not.
 const isDrawing = (doc, node) =>
@@ -140,16 +74,43 @@ const isDrawing = (doc, node) =>
     .slice(node.id, node.last + 1)
     .filter(({ id }) => describeElement(doc, id)?.id === id).length > 1;
 
-// Returns the containers. The items of each one follow each other without gaps:
+// Returns the containers. The items of each one follow each other without gaps, except
+// for cards, which have cells around them:
 // - section: what people remove, duplicate and move
 // - group: holds other containers, which are the card or the rows of its lists
 // - separator: a gap or line between sections
 // - fixed: Outlook's own wrappers and hidden text, which never move
-export const findSections = (doc) => {
+//
+// An email that was saved before some lists had rows can have a duplicate of the section
+// around one. Such a section in the layout stays one piece.
+export const findSections = (doc, layout = new Map()) => {
   const containers = [];
   const body = doc.nodes.find(({ tag }) => tag === "body");
   const root = findStack(doc, body);
   const total = countContent(doc, body);
+
+  const addCards = ({ cardRows }) => {
+    const items = cardRows
+      .flatMap((row) => getChildren(doc, row))
+      .map(({ id, last, start, outerEnd }) => ({
+        kind: "section",
+        start,
+        end: outerEnd,
+        first: id,
+        last,
+      }));
+    const [{ id, start }] = cardRows;
+    const container = {
+      id,
+      items,
+      start,
+      end: cardRows.at(-1).outerEnd,
+      isList: true,
+      cardRows,
+    };
+    containers.push(container);
+    return container;
+  };
 
   // The rows are set for a list, where every row is a section.
   const addContainer = ({ node, rows }) => {
@@ -159,7 +120,7 @@ export const findSections = (doc) => {
       items.push({ kind, start, end, first: child?.id, last: child?.last });
       start = end;
     };
-    const container = { id: node.id, items, start, isList: Boolean(rows) };
+    const container = { id: node.id, items, start, isList: Boolean(rows), rows };
     containers.push(container);
 
     getChildren(doc, node).forEach((child) => {
@@ -168,18 +129,29 @@ export const findSections = (doc) => {
       if (outlook) addItem("fixed", start + outlook.index + outlook[0].length);
 
       const hasContent = countContent(doc, child) > 0;
-      const stack = !rows && findStack(doc, child);
+      const isWhole =
+        rows || layout.get(node.id)?.some(({ index, copy }) => index === items.length && copy);
+      const stack = !isWhole && findStack(doc, child);
       const isMain = stack && isMainPart(doc, stack, total);
-      const lists = isMain || rows ? [] : findLists(doc, child);
+      const isBlock = stack && !isMain && isLargeBlock(doc, stack, total);
+      const lists = isMain || isBlock || isWhole ? [] : findLists(doc, child);
       if (isHidden(doc, child) || (rows && hasContent && !rows.includes(child))) {
         addItem("fixed", child.outerEnd, child);
-      } else if (isMain || lists.length) {
+      } else if (isMain || isBlock || lists.length) {
         addItem("group", child.outerEnd, child);
-        items.at(-1).inner = (isMain ? [stack] : lists).map(addContainer);
-        items.at(-1).hasOnlyRows =
-          lists.length === 1 &&
-          countContent(doc, child) ===
-            lists[0].rows.reduce((count, row) => count + countContent(doc, row), 0);
+        const item = items.at(-1);
+        item.inner = lists.length
+          ? lists.map((list) => (list.cardRows ? addCards(list) : addContainer(list)))
+          : [addContainer(stack)];
+        item.isBlock = !isMain;
+        item.hasOnlyItems =
+          isBlock ||
+          (lists.length === 1 &&
+            countContent(doc, child) ===
+              (lists[0].rows ?? lists[0].cardRows).reduce(
+                (count, row) => count + countContent(doc, row),
+                0,
+              ));
       } else {
         const isSection = hasContent || isDrawing(doc, child);
         addItem(isSection ? "section" : "separator", child.outerEnd, child);
@@ -217,7 +189,7 @@ const orderOf = (container, layout) =>
   layout.get(container.id) ?? originalOrder(container);
 
 // Finds the section around an element, or null for the page and the card. In a
-// list that is the row, or the block with the list for its heading or total.
+// list that is the row or the card, or the block with the list for its heading or total.
 export const findSection = (containers, layout, ref) => {
   const { id, copy } = splitRef(ref);
   let block = null;
@@ -226,22 +198,27 @@ export const findSection = (containers, layout, ref) => {
       (item) => isMovable(item.kind) && contains(item, id),
     );
     if (index < 0) continue;
-    const { kind, first, inner } = container.items[index];
+    const { kind, first, isBlock } = container.items[index];
     const copyAt = kind === "group" ? 0 : copy;
     const at = orderOf(container, layout).findIndex(
       (entry) => entry.index === index && entry.copy === copyAt,
     );
     if (at < 0) return null;
-    const section = { container, index, at, copy: copyAt, ref: joinRef(first, copyAt) };
-    if (kind === "section") return { ...section, block };
-    if (inner[0].isList) block = section;
+    const section = { container, index, at, copy: copyAt, ref: joinRef(first, copyAt), block };
+    if (kind === "section") return section;
+    if (isBlock) block = section;
   }
   return block;
 };
 
-export const isRow = ({ container }) => container.isList;
-export const isListBlock = ({ container, index }) =>
-  container.items[index].kind === "group";
+export const isCard = ({ container }) => Boolean(container.cardRows);
+export const isRow = ({ container }) => container.isList && !container.cardRows;
+// A section with others in it, which are the items of its lists or its own parts.
+export const isBlock = ({ container, index }) => container.items[index].kind === "group";
+// One of those, to name it: { container } for isCard and isRow.
+export const getInner = ({ container, index }) => ({
+  container: container.items[index].inner[0],
+});
 
 // The copy numbers that an element is in the email with, where 0 is the original.
 const findCopies = (containers, layout, id) => {
@@ -349,10 +326,10 @@ export const removeSection = (layout, { container, at, copy, block }) => {
   const isSeparator = (entry) => kindAt(container, entry) === "separator";
   let order = orderOf(container, layout);
   // An empty table can still take up space, so its last section stays. The last
-  // row of a list takes the block along, unless that shows something else too.
+  // item of a list takes the block along, unless that shows something else too.
   if (order.filter(isSection).length < 2) {
-    const hasOnlyRows = block?.container.items[block.index].hasOnlyRows;
-    return hasOnlyRows ? removeSection(layout, block) : null;
+    const hasOnlyItems = block?.container.items[block.index].hasOnlyItems;
+    return hasOnlyItems ? removeSection(layout, block) : null;
   }
 
   let removed = order[at];
@@ -374,7 +351,9 @@ export const removeSection = (layout, { container, at, copy, block }) => {
   const place = order.indexOf(removed);
   const [before, after] = [order[place - 1], order[place + 1]];
   const lines = [before, after].filter(isSeparator);
-  const isBetween = lines.length === 1 && before && after;
+  // A heading or a total next to a row had no line there before either.
+  const isEdge = (entry) => !entry || (container.isList && kindAt(container, entry) === "fixed");
+  const isBetween = lines.length === 1 && !isEdge(before) && !isEdge(after);
   const extraLine = lines.find((line) => line.copy) ?? (isBetween ? null : lines[0]);
   return withOrder(
     layout,
@@ -403,9 +382,9 @@ const findSeparator = (layout, { container, at }) => {
   return index < 0 ? undefined : { index, copy: 0 };
 };
 
-// A block with a list cannot be duplicated, since its rows already can.
+// A block cannot be duplicated, since what is in it already can.
 export const duplicateSection = (layout, section, copy) => {
-  if (isListBlock(section)) return null;
+  if (isBlock(section)) return null;
   const { container, at, index } = section;
   const order = [...orderOf(container, layout)];
   const separator = findSeparator(layout, section);
@@ -525,11 +504,37 @@ export const buildEmail = (
     findCopies(containers, layout, id).map((copy) =>
       viewEdits(edits, itemOf(containers, id), copy),
     );
-  const viewSized = (item, copy) =>
-    addLogos(addBarSizes(doc, viewEdits(edits, item, copy), viewCopies));
+  // The rows of a list that need another line or gap in the place they have now. They go
+  // first, so that a color for the row still counts.
+  const listSpacings = (copy) =>
+    containers
+      .filter(({ id, rows }) => rows && layout.has(id))
+      .flatMap((container) => {
+        const order = layout.get(container.id).filter(({ index }) =>
+          isMovable(container.items[index].kind),
+        );
+        return order.flatMap((entry, at) => {
+          if (entry.copy !== copy) return [];
+          const row = doc.nodes[container.items[entry.index].first];
+          const place = { isFirst: at === 0, isLast: at === order.length - 1 };
+          return fitRow(doc, container.rows, row, place);
+        });
+      })
+      .map(([id, spacing]) => [toKey(id, 0, "spacing"), spacing]);
+  const viewSized = (item, copy) => {
+    const view = addLogos(addBarSizes(doc, viewEdits(edits, item, copy), viewCopies));
+    return new Map([...listSpacings(copy), ...view]);
+  };
   const changesFor = (item, copy) =>
     getChanges(doc, viewSized(item, copy), withIds ? ({ id }) => joinRef(id, copy) : null);
   const changes = changesFor(null, 0);
+
+  // The card in a cell, without the cell.
+  const writeCard = (item, copy) => {
+    const { id, end, innerEnd } = doc.nodes[item.first];
+    const own = copy ? changesFor(item, copy) : changes;
+    return { id: withIds && joinRef(id, copy), html: splice(html, own, end, innerEnd) };
+  };
 
   // Writes one item, with the containers inside it in their new order.
   const writeItem = (item, copy) => {
@@ -538,12 +543,20 @@ export const buildEmail = (
     const parts = (item.inner ?? []).map((container) => {
       const before = splice(html, changes, start, container.start);
       start = container.end;
-      const items = orderOf(container, layout).map((entry) =>
-        writeItem(container.items[entry.index], entry.copy),
-      );
-      return before + items.join("");
+      return before + writeContainer(container);
     });
     return parts.join("") + splice(html, changes, start, item.end);
+  };
+  const writeContainer = (container) => {
+    const { id, items, start, end, cardRows } = container;
+    if (!cardRows) {
+      return orderOf(container, layout)
+        .map(({ index, copy }) => writeItem(items[index], copy))
+        .join("");
+    }
+    if (!layout.has(id)) return splice(html, changes, start, end);
+    const cards = layout.get(id).map(({ index, copy }) => writeCard(items[index], copy));
+    return writeCards(doc, cardRows, cards);
   };
   return writeItem({ start: 0, end: html.length, inner: [root] }, 0);
 };
