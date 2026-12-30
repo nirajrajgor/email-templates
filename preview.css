@@ -145,9 +145,29 @@ body {
   display: none;
 }
 
+.back-note {
+  align-items: center;
+  background: #eff4ff;
+  border-bottom: 1px solid #d5e2fd;
+  display: flex;
+  flex: none;
+  font-size: 14px;
+  gap: 4px;
+  height: 48px;
+  padding: 0 8px 0 16px;
+}
+
+.back-note[hidden] {
+  display: none;
+}
+
+.back-text {
+  flex: 1;
+  font-weight: 600;
+  min-width: 0;
+}
+
 .rail-body {
-  /* Not every email has links to add, so the steps are numbered by those that show. */
-  counter-reset: step;
   flex: 1 1 auto;
   overflow-y: auto;
   position: relative;
@@ -155,7 +175,6 @@ body {
 
 .step {
   border-bottom: 1px solid var(--border);
-  counter-increment: step;
 }
 
 .step[hidden] {
@@ -193,36 +212,15 @@ body {
   outline-offset: -3px;
 }
 
-.step-mark {
-  align-items: center;
-  border: 1.5px solid #cbd2dc;
-  border-radius: 50%;
+.step-icon {
   color: var(--muted);
-  display: flex;
   flex: none;
-  font-size: 12px;
-  height: 22px;
-  justify-content: center;
-  width: 22px;
+  height: 20px;
+  width: 20px;
 }
 
-.step-mark::before {
-  content: counter(step);
-}
-
-.step.is-done:not(.is-open) .step-mark {
-  background: #e7f6ec;
-  border-color: #e7f6ec;
-}
-
-.step.is-done:not(.is-open) .step-mark::before {
-  border: solid #15803d;
-  border-width: 0 2px 2px 0;
-  content: "";
-  height: 9px;
-  margin-top: -3px;
-  transform: rotate(45deg);
-  width: 5px;
+.step.is-open .step-icon {
+  color: var(--accent);
 }
 
 .step.is-open .step-head {
@@ -234,12 +232,6 @@ body {
 
 .has-target .step.is-open .step-head {
   cursor: pointer;
-}
-
-.step.is-open .step-mark {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
 }
 
 .step-name {
@@ -255,6 +247,17 @@ body {
   gap: 6px;
   margin-left: auto;
   min-width: 0;
+}
+
+.step.is-done:not(.is-open) .step-status::before {
+  border: solid #15803d;
+  border-width: 0 2px 2px 0;
+  content: "";
+  flex: none;
+  height: 10px;
+  margin: -3px 4px 0 0;
+  transform: rotate(45deg);
+  width: 5px;
 }
 
 .step-status span {
@@ -293,6 +296,59 @@ body {
   display: none;
 }
 
+#step-brand {
+  position: relative;
+}
+
+#step-brand.has-offer:not(.is-open) .step-status {
+  display: none;
+}
+
+#step-brand.has-offer:not(.is-open) .step-arrow {
+  margin-left: auto;
+}
+
+/* It lies on the row, which is a button too. */
+.use-brand {
+  align-items: center;
+  background: #eff4ff;
+  border: 1px solid #c7d7fe;
+  border-radius: 7px;
+  color: var(--accent-hover);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 7px;
+  height: 30px;
+  max-width: 170px;
+  padding: 0 10px;
+  position: absolute;
+  right: 42px;
+  top: 9px;
+}
+
+.use-brand[hidden],
+.step.is-open .use-brand {
+  display: none;
+}
+
+.use-brand:hover {
+  background: #e0eaff;
+}
+
+.use-brand:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.use-brand span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .step-body {
   padding: 0 16px 14px;
 }
@@ -302,6 +358,10 @@ body {
   font-size: 13px;
   line-height: 1.45;
   margin: 0 0 12px;
+}
+
+.step-note.brand-saved {
+  margin-bottom: 0;
 }
 
 .step-note.is-small {
@@ -483,7 +543,8 @@ body {
 }
 
 #show-email,
-#close-changes {
+#close-changes,
+#close-back {
   color: var(--muted);
   display: inline-flex;
   padding: 6px;
@@ -1541,7 +1602,7 @@ body {
     transform: rotate(180deg);
   }
 
-  .customize-rail:not(.is-open) .rail-body {
+  .customize-rail:not(.is-open) :is(.back-note, .rail-body) {
     display: none;
   }
 
@@ -1554,13 +1615,18 @@ body {
     padding-block: 10px 12px;
   }
 
-  .step-head {
+  .step-head,
+  .back-note {
     height: 44px;
+  }
+
+  .use-brand {
+    top: 7px;
   }
 
   /* A small screen needs the height for what was tapped. Its close button brings the
      steps back. */
-  .has-target :is(.rail-footer, .step:not(.is-open), .step-title) {
+  .has-target :is(.back-note, .rail-footer, .step:not(.is-open), .step-title) {
     display: none;
   }
 

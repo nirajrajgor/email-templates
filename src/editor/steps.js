@@ -70,11 +70,15 @@ export const initSteps = ({ onOpen, onShow }) => {
     if (isKeyboard) step.head.focus({ preventScroll: true });
   };
 
-  steps.forEach(({ id, head }) => head.addEventListener("click", () => open(id)));
-
   // The two buttons have the same place, so a double-click must not press both. On a phone
   // the bar that opens the panel was there too.
   const isStray = watchPresses();
+  // After the first click another step can be under the pointer.
+  steps.forEach(({ id, head }) =>
+    head.addEventListener("click", (event) => {
+      if (!isStray(event)) open(id);
+    }),
+  );
   nextButton.addEventListener("click", (event) => {
     if (isStray(event)) return;
     open(findNext().id, { isKeyboard: event.detail === 0 });

@@ -28,7 +28,7 @@ export const initChangeList = ({ email, onReset }) => {
   let shown = null;
 
   const createRow = ({ change, isDone }, index) => {
-    const { id, kind, label, words, detail, color } = change;
+    const { id, kind, label, words, detail, before, color } = change;
     const row = createElement("li", isDone ? "change is-done" : "change");
     row.classList.toggle("is-moved", kind === "moved");
     row.dataset.changeId = id;
@@ -36,9 +36,12 @@ export const initChangeList = ({ email, onReset }) => {
     text.id = `change-${index}`;
     text.tabIndex = -1;
     // People look for the words that they changed, and most labels are the same.
-    const name = createElement("span", "change-name", words || label);
-    name.title = words || label;
-    const about = words ? label : detail;
+    const title = (isDone && before) || words || label;
+    const name = createElement("span", "change-name", title);
+    name.title = title;
+    // With the same words, something else about the text is different, such as a bold word.
+    const isReworded = Boolean(words && before) && words !== before;
+    const about = isReworded ? `Was: ${before}` : words ? label : detail;
     const details = createElement("span", "change-detail", isDone ? describeDone(change) : about);
     if (!isDone) details.title = about;
     if (color && !isDone) {
@@ -84,7 +87,7 @@ export const initChangeList = ({ email, onReset }) => {
     if (container.hidden) return;
     update();
     resetAll.hidden = !email.countChanges();
-    const next = JSON.stringify(rows.map(({ change, isDone }) => [change.id, change.label, change.words, change.detail, isDone]));
+    const next = JSON.stringify(rows.map(({ change, isDone }) => [change.id, change.label, change.words, change.detail, change.before, isDone]));
     if (next === shown) return;
     shown = next;
     render();

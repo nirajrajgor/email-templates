@@ -1,3 +1,4 @@
+import { initBackNote } from "./back-note.js";
 import { findBackPage } from "./back-page.js";
 import { initBrandOffer } from "./brand-offer.js";
 import { describeCount, initChangeList } from "./change-list.js";
@@ -18,6 +19,7 @@ import { createPictureCheck } from "./picture-check.js";
 import { previewTemplates } from "./preview-templates.js";
 import { createSavedEdits, hasSavedEdits } from "./saved-edits.js";
 import { initSteps } from "./steps.js";
+import { watchPresses } from "./stray-press.js";
 
 const params = new URLSearchParams(window.location.search);
 const requestedId = params.get("template") || "purchase-confirmation";
@@ -508,6 +510,7 @@ const showChange = (how) => {
   // The release after a right click can go missing, and an edit means it is over.
   isHeld = false;
   isFromOtherTab = false;
+  backNote.hide();
   savedEdits.save();
   refreshAll(how);
   restartUpdateTimer();
@@ -555,7 +558,10 @@ const emailView = createEmailView({
     changeList.close();
     brandOffer.clearNote();
   },
-  onOpen: (ref, how) => elementPanel.open(ref, how),
+  onOpen: (ref, how) => {
+    backNote.hide();
+    elementPanel.open(ref, how);
+  },
   onEscape: () => elementPanel.deselect(),
 });
 
@@ -586,6 +592,7 @@ const changeList = initChangeList({
 // there.
 const openStep = (id, from) => {
   changeList.close();
+  backNote.hide();
   brandOffer?.clearNote();
   elementPanel.deselect();
   if (id === "view" && from !== "view") {
@@ -631,6 +638,7 @@ const takeNewerEdits = ({ isOtherTab = false } = {}) => {
   isFromOtherTab = isOtherTab;
   const focused = document.activeElement;
   const { selectionStart, selectionEnd } = focused;
+  backNote.hide();
   refreshAll();
   // The fields were drawn again, and people go on typing where they were.
   const field = !focused.isConnected && document.getElementById(focused.id);
@@ -695,13 +703,20 @@ const undoByKey = (event) => {
 };
 document.addEventListener("keydown", undoByKey);
 
-changesButton.addEventListener("click", ({ detail }) => {
+const toggleChanges = ({ isKeyboard }) => {
+  backNote.hide();
   // On a phone the list takes the place of what is in the panel, which can be closed.
   elementPanel.expand();
-  changeList.toggle({ isKeyboard: detail === 0 });
-});
-document.addEventListener("click", ({ target }) => {
-  if (!target.isConnected || target.closest("#change-list, #change-summary")) return;
+  changeList.toggle({ isKeyboard });
+};
+changesButton.addEventListener("click", ({ detail }) => toggleChanges({ isKeyboard: detail === 0 }));
+const backNote = initBackNote({ onSee: toggleChanges });
+const isStrayClick = watchPresses();
+document.addEventListener("click", (event) => {
+  const { target } = event;
+  if (!target.isConnected || target.closest("#change-list, #change-summary, #back-note")) return;
+  // The line that opened the list is gone, so a second click lands beside it.
+  if (isStrayClick(event)) return;
   changeList.close();
 });
 
@@ -799,6 +814,7 @@ const init = async () => {
   });
   // Someone who comes back goes on where they were.
   steps.show(email.countChanges() ? "edit" : "brand");
+  backNote.show(email.countChanges());
   refreshAll({ target: null });
   pictureCheck.update();
 

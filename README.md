@@ -22,7 +22,7 @@ Browse templates for transactional, ecommerce, authentication, newsletter, and m
 
 Open a template and click anything in the email to change it. You don't need to write code.
 
-- **One list from start to finish:** your brand, the email, its links, phone and dark mode, and the HTML. Go through it with one button, or open any step.
+- **One list from start to finish:** your brand, the email, its links, phone and dark mode, and the HTML. Go through it with one button, or open any part of it first.
 - **Text, links and images:** click a text in the email and type, and edit the rest in the side panel. Select words to make them bold or a link.
 - **Company name:** type it once to change it throughout the text, in templates that show one. Web and email addresses stay as they are.
 - **Logo:** paste the link to your logo to put it in the email, if the template has one. It takes about the same space as the old one.

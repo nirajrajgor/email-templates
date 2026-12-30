@@ -1925,7 +1925,7 @@ test("one change can be taken back from the list, and the others stay", async ({
   await expect(page.locator("#undo")).toBeDisabled();
   await page.locator("#show-changes").click();
   await expectChanges(page, 3);
-  await expect(rows).toHaveText([/^Your brand.*Lumen/, /^Time to reorder\?.*Heading/, /^Oat milk.*Removed row/]);
+  await expect(rows).toHaveText([/^Your brand.*Lumen/, /^Time to reorder\?.*Was: Running low\?/, /^Oat milk.*Removed row/]);
 
   await row("Your brand").getByRole("button").click();
   await expectChanges(page, 2);
@@ -2322,6 +2322,103 @@ test("the next email offers the brand, and one undo takes it back", async ({ pag
   await reloadEditor(page);
   await expect(name).toHaveValue("Lumen");
   await expect(offer).toBeHidden();
+});
+
+test("the closed brand step has a button that uses the brand", async ({ page }) => {
+  await openEditor(page, "better-auth-verify-email");
+  const saved = page.locator("#brand-saved");
+  const use = page.locator("#use-brand");
+  const head = page.locator("#step-brand .step-head");
+  const name = page.getByLabel("Company name", { exact: true });
+  await expect(saved).toBeHidden();
+  await name.fill("Lumen");
+  await expect(saved).toBeVisible();
+  await page.getByRole("button", { name: "Undo company name" }).click();
+  await expect(saved).toBeHidden();
+
+  await openWithBrand(page, "referral");
+  // It has the same offer in the step, so one of them is enough.
+  await expect(use).toBeHidden();
+  await openStep(page, "edit");
+  await expect(use).toHaveText("Use Lumen");
+  await expect(head).toHaveAccessibleName("Your brand");
+
+  // The second click lands on the row, which must not open the step.
+  await use.dblclick();
+  await expect(use).toBeHidden();
+  await expect(page.locator("#step-brand .step-status")).toHaveText("Logo to add");
+  await expect(page.locator("#step-edit")).toHaveClass(/is-open/);
+  await expect(head).toBeFocused();
+  await expect(
+    page.frameLocator("#template-frame").getByText("Know someone who'd like Lumen?"),
+  ).toBeVisible();
+  await expectChanges(page, 1);
+  await openBrand(page);
+  await expect(name).toHaveValue("Lumen");
+  await expect(saved).toBeHidden();
+
+  await page.getByRole("button", { name: "Undo your brand" }).click();
+  await page.getByRole("button", { name: "Not now" }).click();
+  await openStep(page, "edit");
+  await expect(use).toBeHidden();
+  await expect(page.locator("#step-brand .step-status")).toHaveText("Add yours");
+
+  await openEditor(page, "supabase-magic-link");
+  await openStep(page, "edit");
+  await expect(use).toHaveText("Use my color");
+});
+
+test("a long brand name is cut short in the closed step", async ({ page }) => {
+  await openEditor(page, "better-auth-verify-email");
+  await page
+    .getByLabel("Company name", { exact: true })
+    .fill("Northwind Outdoor Supply Company");
+  await openEditor(page, "referral");
+  await openStep(page, "edit");
+  const button = await page.locator("#use-brand").boundingBox();
+  const name = await page.locator("#step-brand .step-name").boundingBox();
+  const arrow = await page.locator("#step-brand .step-arrow").boundingBox();
+  expect(button.x).toBeGreaterThan(name.x + name.width);
+  expect(button.x + button.width).toBeLessThanOrEqual(arrow.x);
+});
+
+test("someone who comes back sees their changes from last time", async ({ page }) => {
+  const note = page.locator("#back-note");
+  const list = page.locator("#change-list");
+  const email = page.frameLocator("#template-frame");
+  await openEditor(page, "referral");
+  await expect(note).toBeHidden();
+  await email.getByRole("heading").first().click();
+  await page.getByLabel("Text", { exact: true }).fill("Give and get");
+  await expect(note).toBeHidden();
+
+  await reloadEditor(page);
+  await expect(note).toContainText("1 change from last time");
+  // The second click lands on the step that moved up.
+  await page.getByRole("button", { name: "See changes" }).dblclick();
+  await expect(list).toBeVisible();
+  await expect(list).toContainText("Give and get");
+  await expect(list).toContainText("Was: Give $20, get $20");
+  await expect(note).toBeHidden();
+  await expect(page.locator("#step-edit")).toHaveClass(/is-open/);
+
+  await reloadEditor(page);
+  await note.getByRole("button", { name: "Hide" }).dblclick();
+  await expect(note).toBeHidden();
+  await expect(page.locator("#step-edit")).toHaveClass(/is-open/);
+
+  // Going on is an answer too.
+  await reloadEditor(page);
+  await email.getByText("Give and get").click();
+  await expect(note).toBeHidden();
+  await reloadEditor(page);
+  await openStep(page, "links");
+  await expect(note).toBeHidden();
+
+  await page.locator("#show-changes").click();
+  await page.getByRole("button", { name: "Take back all" }).click();
+  await reloadEditor(page);
+  await expect(note).toBeHidden();
 });
 
 test("an email that turned the brand down can still use it later", async ({ page }) => {
