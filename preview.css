@@ -249,17 +249,6 @@ body {
   min-width: 0;
 }
 
-.step.is-done:not(.is-open) .step-status::before {
-  border: solid #15803d;
-  border-width: 0 2px 2px 0;
-  content: "";
-  flex: none;
-  height: 10px;
-  margin: -3px 4px 0 0;
-  transform: rotate(45deg);
-  width: 5px;
-}
-
 .step-status span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -268,14 +257,6 @@ body {
 
 .step-status.is-to-do {
   color: #b45309;
-}
-
-.step.is-done .step-status {
-  color: #344054;
-}
-
-#step-links.is-done .step-status {
-  color: #15803d;
 }
 
 .color-dot {

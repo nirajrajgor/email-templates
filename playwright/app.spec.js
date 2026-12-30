@@ -1147,17 +1147,16 @@ test("a double-click on the blue button goes one step, and downloads nothing", a
   expect(downloads).toBe(0);
 });
 
-test("each step says what is done and what is left", async ({ page }) => {
+test("each step says what is in it and what is left", async ({ page }) => {
   await openEditor(page, "weekly-report");
-  const done = (id) => page.locator(`#step-${id}.is-done`);
   const status = (id) => page.locator(`#step-${id} .step-status`);
-  await expect(page.locator(".step.is-done")).toHaveCount(0);
+  await expect(status("brand")).toHaveText("");
+  await expect(status("edit")).toHaveText("");
   await expect(status("links")).toHaveText(/^\d+ to add$/);
 
   await page.getByLabel("Company name", { exact: true }).fill("Lumen");
   await openHeading(page);
   // The email would go out with the logo of the template.
-  await expect(done("brand")).toHaveCount(0);
   await expect(status("brand")).toHaveText("Logo to add");
   await openStep(page, "get");
   await expect(page.locator("#logo-check")).toContainText("The logo still says Acme");
@@ -1165,17 +1164,19 @@ test("each step says what is done and what is left", async ({ page }) => {
   await expect(page.getByPlaceholder("Paste your logo's link")).toBeFocused();
   await page.keyboard.type("https://lumen.example/logo.png");
   await openHeading(page);
-  await expect(done("brand")).toHaveCount(1);
   await expect(status("brand")).toHaveText("Lumen");
-  await expect(done("edit")).toHaveCount(0);
   await page.getByLabel("Text", { exact: true }).fill("A good week");
-  await expect(done("edit")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: /^Edit the email ?, done/ })).toBeVisible();
+  await expect(status("edit")).toHaveText("");
+  await openStep(page, "view");
+  await expect(status("edit")).toHaveText("1 edit");
+  await openStep(page, "get");
+  await expect(status("view")).toHaveText("");
 
   await page.locator("#undo").click();
-  await expect(done("edit")).toHaveCount(0);
   await resetAll(page);
-  await expect(done("brand")).toHaveCount(0);
+  await openStep(page, "get");
+  await expect(status("edit")).toHaveText("");
+  await expect(status("brand")).toHaveText("Add yours");
 });
 
 test("an email without links to add skips that step", async ({ page }) => {
@@ -1736,7 +1737,7 @@ test("the links step lists every link until all have an address", async ({ page 
   await link("Email settings").press("Tab");
   await expect(link("Email settings")).toHaveValue("{% manage_preferences_link %}");
   await expect(status).toHaveText("All added");
-  await expect(page.locator("#step-links")).toHaveClass(/is-done/);
+  await expect(page.locator("#step-links .step-status")).toHaveText("All added");
   await expect(rows).toHaveCount(3);
   await expect.poll(() => readDownload(page)).not.toContain('href="#"');
 
