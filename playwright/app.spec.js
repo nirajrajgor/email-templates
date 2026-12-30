@@ -3577,6 +3577,16 @@ test("the menu goes under the logo in a shipping email on a phone", async ({ pag
   await expect(logo).toHaveCSS("width", "97px");
 });
 
+// Gmail's app leaves out all styles in the head for some accounts.
+test("Shopping Deals fits a small phone in an app that ignores phone styles", async ({ page }) => {
+  const html = readFileSync(new URL("../templates/shopping-deals.html", import.meta.url), "utf8");
+  await page.setContent(html.replace(/<style[\s\S]*?<\/style>/g, ""));
+  for (const width of [320, 360, 412]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
 // Logos by the first word of their file name, on a website that lets the browser read
 // them. The ones on "closed.example" can be shown, but not read.
 const serveLogos = async (context) => {
