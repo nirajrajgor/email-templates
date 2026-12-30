@@ -168,7 +168,8 @@ export const createColorInput = ({ label, value, onInput }) => {
   return { row, error, setValue, focus: () => hexInput.focus() };
 };
 
-// A field's label, with a Reset button that shows once the field is changed.
+// A field's label, with a Reset button. It is there once the field is changed, and shows
+// while someone points at the field or is in it.
 export const createFieldHead = ({ tag = "p", label, onReset }) => {
   const head = document.createElement("div");
   head.className = "field-head";
@@ -178,7 +179,7 @@ export const createFieldHead = ({ tag = "p", label, onReset }) => {
 
   const reset = document.createElement("button");
   reset.type = "button";
-  reset.className = "text-button";
+  reset.className = "text-button reset-button";
   reset.textContent = "Reset";
   reset.setAttribute("aria-label", `Reset ${label.toLowerCase()}`);
   reset.hidden = true;
