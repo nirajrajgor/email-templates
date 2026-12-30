@@ -3131,8 +3131,14 @@ const waitForPictures = async (page) => {
     .toBe(true);
 };
 
+// The email is drawn again 150ms after an edit, which moves the place too. This timer is in
+// the same page, so it ends after that one, also on a slow machine.
+const waitForRedraw = (page) =>
+  page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
+
 const clickLetter = async (page, words, { at = 0, clickCount = 1 } = {}) => {
   await waitForEditor(page);
+  await waitForRedraw(page);
   await waitForPictures(page);
   const { x, y } = await findLetter(page, words, at);
   await page.mouse.click(x, y, { clickCount });
