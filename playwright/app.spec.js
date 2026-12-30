@@ -2371,7 +2371,7 @@ test("the closed brand step has a button that uses the brand", async ({ page }) 
 
 test("one button removes the brand from an email, and Undo puts it back", async ({ page }) => {
   await openEditor(page, "price-drop");
-  const remove = page.getByRole("button", { name: "Remove brand" });
+  const remove = page.getByRole("button", { name: "Remove brand", exact: true });
   await expect(remove).toBeHidden();
   const original = await readDownload(page);
 

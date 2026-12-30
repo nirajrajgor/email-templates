@@ -18,6 +18,8 @@ export const watchPresses = (isOwn = () => false) => {
     },
     true,
   );
+  // Someone who typed in between did not double-click.
+  document.addEventListener("input", ({ inputType }) => inputType && (last = null), true);
   return ({ detail, timeStamp, clientX, clientY }) =>
     detail > 0 &&
     before !== null &&
