@@ -152,7 +152,7 @@ const findAttribute = (tag, name) => {
 
 export const getAttribute = (tag, name) => findAttribute(tag, name)?.value ?? null;
 
-const setAttribute = (tag, name, value) => {
+export const setAttribute = (tag, name, value) => {
   const found = findAttribute(tag, name);
   return found
     ? `${tag.slice(0, found.start)}"${value}"${tag.slice(found.end)}`
@@ -173,6 +173,57 @@ const setStyle = (tag, property, value) => {
   // The style came out of this attribute, so it cannot contain a double quote
   // unless the attribute is single-quoted.
   return setAttribute(tag, "style", next.replace(/"/g, "'"));
+};
+
+const removeStyle = (tag, property) => {
+  const style = getAttribute(tag, "style");
+  if (style === null) return tag;
+  const next = style.replace(new RegExp(`(^|;)\\s*${property}\\s*:[^;]*`, "i"), "$1").replace(/;\s*;/g, ";").replace(/^[\s;]+/, "");
+  return next.trim() ? setAttribute(tag, "style", next) : tag.replace(/\s+style\s*=\s*(?:"[^"]*"|'[^']*')/i, "");
+};
+
+const SIDES = ["top", "right", "bottom", "left"];
+
+// The four sides of a padding or margin.
+const getSides = (tag, property) => {
+  const values = getStyle(tag, property)?.split(/\s+/) ?? ["0"];
+  const [top, right = top, bottom = top, left = right] = values;
+  return [top, right, bottom, left].map(
+    (value, at) => getStyle(tag, `${property}-${SIDES[at]}`) ?? value,
+  );
+};
+
+const setSides = (tag, property, sides) => {
+  if (String(sides) === String(getSides(tag, property))) return tag;
+  const next = SIDES.reduce((rest, side) => removeStyle(rest, `${property}-${side}`), tag);
+  return sides.every((side) => parseFloat(side) === 0) && getStyle(next, property) === null
+    ? next
+    : setStyle(next, property, sides.join(" "));
+};
+
+// The lines and gaps above and below an element.
+export const getSpacing = (tag) => {
+  const [padding, margin] = ["padding", "margin"].map((property) => getSides(tag, property));
+  const at = (side) => ({
+    padding: padding[SIDES.indexOf(side)],
+    margin: margin[SIDES.indexOf(side)],
+    border: getStyle(tag, `border-${side}`),
+  });
+  return { above: at("top"), below: at("bottom") };
+};
+
+const setSpacing = (tag, { above, below }) => {
+  const next = ["padding", "margin"].reduce((rest, property) => {
+    const [, right, , left] = getSides(tag, property);
+    return setSides(rest, property, [above[property], right, below[property], left]);
+  }, tag);
+  return [["top", above], ["bottom", below]].reduce(
+    (rest, [side, { border }]) =>
+      border === null
+        ? removeStyle(rest, `border-${side}`)
+        : setStyle(rest, `border-${side}`, border),
+    next,
+  );
 };
 
 const toHex = (value) => {
@@ -841,6 +892,8 @@ export const getChanges = (doc, edits, getMark) => {
       removed.add(node);
     } else if (property === "width" || property === "height") {
       editTag(node, (tag) => setSize(tag, property, value));
+    } else if (property === "spacing") {
+      editTag(node, (tag) => setSpacing(tag, value));
     } else if (property === "size") {
       // Outlook goes by the attributes, and the other apps by the style.
       editTag(node, (tag) => setPictureSize(tag, value));

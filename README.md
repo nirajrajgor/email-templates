@@ -26,7 +26,7 @@ Open a template and click anything in the email to change it. You don't need to 
 - **Company name:** type it once to change it throughout the text, in templates that show one. Web and email addresses stay as they are.
 - **Logo:** paste the link to your logo to put it in the email, if the template has one. It takes about the same space as the old one.
 - **Brand color:** set it once to recolor the email, if the template has one. The panel warns you when your color or logo is clearly hard to read.
-- **Sections:** move, duplicate or remove a section, or a single row of a list such as an order.
+- **Sections:** move, duplicate or remove a section, or a single row or product card of a list such as an order.
 - **Undo and reset:** undo one change at a time, or reset a field or the whole email.
 - **Export:** download or copy the HTML, or copy a plain-text version. All of them include your edits.
 

@@ -923,6 +923,11 @@ body {
   padding: 0;
 }
 
+/* Cards move left and right. */
+.section-buttons.is-sideways .icon {
+  transform: rotate(-90deg);
+}
+
 .section-buttons .icon + span {
   display: none;
 }

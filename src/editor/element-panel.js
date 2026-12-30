@@ -1,11 +1,11 @@
 // The side panel, where people edit what they opened in the email or the section around
-// it. In a list, the section is the row. What happens in the email itself is in
+// it. In a list, the section is the row or the card. What happens in the email itself is in
 // email-view.js.
 
 import { afterPress } from "./after-press.js";
 import { createColorInput, createFieldHead } from "./customizer.js";
 import { getMissingScheme, isLinkProperty, isLocalFile, isSvgLink } from "../email/email-edits.js";
-import { isListBlock, isRow, parseKey } from "../email/email-sections.js";
+import { getInner, isBlock, isCard, isRow, parseKey } from "../email/email-sections.js";
 import { isOpenKey } from "./email-view.js";
 import { createLogoOffer } from "./logo-offer.js";
 import { createLogoThumb } from "./logo-thumb.js";
@@ -51,8 +51,15 @@ const SECTION_ACTIONS = {
   duplicate: { name: "duplicate", done: "duplicated" },
   remove: { name: "remove", done: "removed" },
 };
+// What a section is made of, by the name of one.
+const PART_NAMES = { Row: "row", Card: "card", Section: "part" };
+// Cards are beside each other.
+const CARD_MOVES = { up: "moved left", down: "moved right" };
 
-const nameSection = (section) => (isRow(section) ? "Row" : "Section");
+const nameSection = (section) => {
+  if (isCard(section)) return "Card";
+  return isRow(section) ? "Row" : "Section";
+};
 
 const idOf = (key) => `field-${key.replace(":", "-")}`;
 
@@ -481,14 +488,14 @@ export const initElementPanel = ({
   // Why a button is missing or does nothing, where people would wonder.
   const explainSection = () => {
     const press = hasMouse.matches ? "click" : "tap";
-    if (isListBlock(section)) {
-      return `This is the whole section. To change one row of its list, ${press} that row.`;
+    if (isBlock(section)) {
+      const part = PART_NAMES[nameSection(getInner(section))];
+      const list = part === "row" ? " of its list" : part === "part" ? " of it" : "";
+      return `This is the whole section. To change one ${part}${list}, ${press} that ${part}.`;
     }
-    return (
-      isRow(section) &&
-      !email.canChangeSection("remove", section) &&
-      `The last row can't be removed. To remove the whole section, ${press} its heading or total.`
-    );
+    if (nameSection(section) === "Section" || email.canChangeSection("remove", section)) return "";
+    const [item, around] = isCard(section) ? ["card", "heading"] : ["row", "heading or total"];
+    return `The only ${item} left can't be removed. To remove the whole section, ${press} its ${around}.`;
   };
 
   const syncSection = () => {
@@ -503,7 +510,16 @@ export const initElementPanel = ({
     sectionLabel.textContent = name;
     sectionButtons.setAttribute("aria-label", name);
     removeButton.textContent = `Remove ${name.toLowerCase()}`;
-    actionButton("duplicate").hidden = isListBlock(section);
+    actionButton("duplicate").hidden = isBlock(section);
+    sectionButtons.classList.toggle("is-sideways", isCard(section));
+    ["up", "down"].forEach((action) => {
+      const button = actionButton(action);
+      const { done } = SECTION_ACTIONS[action];
+      const label = (isCard(section) ? CARD_MOVES[action] : done).replace("moved", "Move");
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      button.querySelector("span").textContent = label;
+    });
     // A disabled button would drop the keyboard focus after the last move.
     Object.keys(SECTION_ACTIONS).forEach((action) =>
       actionButton(action).setAttribute(
@@ -511,13 +527,14 @@ export const initElementPanel = ({
         String(!email.canChangeSection(action, section)),
       ),
     );
-    const note = sectionMessage || explainSection() || "";
+    const note = sectionMessage || explainSection();
     if (sectionNote.textContent !== note) sectionNote.textContent = note;
     sectionNote.hidden = !note;
   };
 
   const changeSection = (action, isKeyboard) => {
-    const { name, done } = SECTION_ACTIONS[action];
+    const { name, done: usual } = SECTION_ACTIONS[action];
+    const done = (isCard(section) && CARD_MOVES[action]) || usual;
     const noun = nameSection(section);
     const before = { name: `${name} ${noun.toLowerCase()}`, target };
     const nextTarget = email.changeSection(action, section, target);
