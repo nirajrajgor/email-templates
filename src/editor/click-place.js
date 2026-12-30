@@ -35,16 +35,27 @@ export const readPress = (doc, { clientX, clientY }) => {
 
 // How far the mouse has to move for a drag.
 const DRAG = 4;
+export const isDrag = (press, { clientX, clientY }) =>
+  Math.abs(clientX - press.x) + Math.abs(clientY - press.y) > DRAG;
 
 // root is the element of the text in the email, and text its characters. press is
-// what readPress returned for this click. Returns where the click was, or the words that
-// a double-click or a drag selected. It is null for a click beside the text.
+// what readPress returned for this click, with typing as { start, end } when someone was
+// typing in this text. Returns where the click was, or the words that a double-click, a
+// drag or a click with Shift selected. It is null for a click beside the text.
 export const findClickedPlace = (root, click, text, press) => {
   const doc = root.ownerDocument;
   const selection = doc.getSelection();
   const isIn = (node) => node !== null && root.contains(node);
   const shown = read(root);
   const toPlace = (point) => findShownPlace(text, shown, readBefore(root, point));
+
+  const point = findPoint(doc, click.clientX, click.clientY);
+  // The browser would select from where the last click was, and not from the caret.
+  if (click.shiftKey && press.typing) {
+    if (!point || !isIn(point[0])) return press.typing;
+    const [{ start, end }, place] = [press.typing, toPlace(point)];
+    return place < start ? { start: place, end } : { start, end: place };
+  }
 
   // The words that were selected before stay selected after a click on a link.
   const isNew = readPress(doc, click).selected.some((value, index) => value !== press.selected[index]);
@@ -63,15 +74,21 @@ export const findClickedPlace = (root, click, text, press) => {
     }
   }
 
-  const point = findPoint(doc, click.clientX, click.clientY);
-  if (!point || !isIn(point[0])) return null;
+  const from = findPoint(doc, press.x, press.y);
+  const isDragged = isDrag(press, click) && from !== null && isIn(from[0]);
+  if (!point || !isIn(point[0])) {
+    if (!isDragged) return null;
+    // A drag that goes on past the text selects up to its start or its end.
+    const { top, bottom } = root.getBoundingClientRect();
+    const isBefore = click.clientY < top || (click.clientY <= bottom && click.clientX < press.x);
+    const other = toPlace(from);
+    return isBefore ? { start: 0, end: other } : { start: other, end: text.length };
+  }
   const place = toPlace(point);
   // A browser selects nothing in a link or a button, so the same words are found here.
   if (click.detail > 2) return { start: 0, end: text.length };
   if (click.detail === 2) return findWord(text, place);
-  const from = findPoint(doc, press.x, press.y);
-  const isDrag = Math.abs(click.clientX - press.x) + Math.abs(click.clientY - press.y) > DRAG;
-  if (!isDrag || !from || !isIn(from[0])) return { start: place, end: place };
+  if (!isDragged) return { start: place, end: place };
   const other = toPlace(from);
   return { start: Math.min(place, other), end: Math.max(place, other) };
 };
@@ -136,4 +153,22 @@ export const findShownRange = (root, text, { start, end }) => {
   range.setStart(from.node, from.offset);
   range.setEnd(to.node, to.offset);
   return range;
+};
+
+// Where a key goes from a place in the text, by the lines that the email shows. The box can
+// break its lines at other words. direction is "backward" or "forward", and unit is "line"
+// or "lineboundary", as Selection.modify has them.
+export const findLinePlace = (root, text, place, { direction, unit }) => {
+  const range = findShownRange(root, text, { start: place, end: place });
+  const edge = direction === "backward" ? 0 : text.length;
+  if (!range) return edge;
+  const doc = root.ownerDocument;
+  const selection = doc.getSelection();
+  selection.collapse(range.startContainer, range.startOffset);
+  selection.modify("move", direction, unit);
+  const { focusNode, focusOffset } = selection;
+  selection.removeAllRanges();
+  // There is no other line in this text.
+  if (!root.contains(focusNode)) return edge;
+  return findShownPlace(text, read(root), readBefore(root, [focusNode, focusOffset]));
 };

@@ -5,7 +5,7 @@
 // and hears what was opened. A redraw replaces every element, so the outlines and the
 // focus are put back after each one.
 
-import { findClickedPlace, readPress } from "./click-place.js";
+import { findClickedPlace, findLinePlace, isDrag, readPress } from "./click-place.js";
 import { markTyping, TYPING_CSS } from "./typing-mark.js";
 
 // The keyboard focus ring: a blue line with a white one inside it, which keeps
@@ -179,18 +179,42 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
     let press = null;
     doc.addEventListener("pointerdown", (event) => {
       pointer = event.pointerType;
-      press = readPress(doc, event);
+      const text = event.target.closest?.("[data-edit-text]");
+      press = { ...readPress(doc, event), text: text ? findHovered(text) : null, typing, isHeld: true };
+    });
+    const openAt = (ref, event) => {
+      const findPlace = (textRef, text) =>
+        findClickedPlace(find(textRef), event, text, {
+          ...press,
+          typing: press.typing?.ref === textRef ? press.typing : null,
+        });
+      onOpen(ref, { isKeyboard: false, ...(pointer === "mouse" && { findPlace }) });
+    };
+    // A drag that starts in a text is about that text, wherever it ends. The browser would
+    // click on what is around both places, or on nothing when it ends outside the email.
+    doc.addEventListener("mouseup", (event) => {
+      // A press that started in the panel can end here too.
+      if (event.button || !press?.isHeld) return;
+      press.isHeld = false;
+      const { text } = press;
+      if (pointer !== "mouse" || !text || !isDrag(press, event)) return;
+      if (findHovered(event.target) === text) return;
+      press.isOver = true;
+      // The click comes right after this, if there is one.
+      setTimeout(() => (press.isOver = false));
+      onPress();
+      openAt(text, event);
     });
     doc.addEventListener("click", (event) => {
       // The email's own links would replace the preview.
       event.preventDefault();
+      if (press?.isOver) return;
       onPress();
       const ref = findRef(event.target);
       if (!ref) return;
       // A screen reader clicks without a mouse, which leaves the detail at 0.
-      const isKeyboard = event.detail === 0;
-      const findPlace = (textRef, text) => findClickedPlace(find(textRef), event, text, press);
-      onOpen(ref, { isKeyboard, ...(!isKeyboard && pointer === "mouse" && { findPlace }) });
+      if (event.detail === 0) onOpen(ref, { isKeyboard: true });
+      else openAt(ref, event);
     });
     doc.addEventListener("keydown", (event) => {
       if (event.key === "Escape") onEscape();
@@ -242,6 +266,8 @@ export const createEmailView = ({ frame, email, onPress, onOpen, onEscape }) => 
     // Shows in red what the Remove button would take, or nothing for null.
     markRemoval,
     isTyping: () => typing !== null,
+    // See findLinePlace.
+    findLinePlace: (ref, text, place, how) => findLinePlace(find(ref), text, place, how),
     // Takes the text that someone types in from a newer version of the email. Returns
     // whether it is in both. Call showRedrawn after it.
     replaceTyped: (next) => {

@@ -3534,6 +3534,82 @@ test("the caret has a place after spaces, on a new line and in an empty text", a
   );
 });
 
+test("a drag past the end of a text and a click with Shift select in that text", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openEditor(page, "policy-update");
+  const box = page.getByLabel("Text", { exact: true });
+  const drag = async (from, x, y) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 4 });
+    await page.mouse.up();
+  };
+
+  await clickLetter(page, "Billing disputes", { at: 8 });
+  const word = await findLetter(page, "Billing disputes", 8);
+  await drag(word, word.x - 120, word.y);
+  expect(await readCaret(box)).toEqual(["", "Billing "]);
+  await drag(word, word.x, word.y + 90);
+  expect(await readCaret(box)).toEqual(["Billing ", "disputes"]);
+  // Out of the email, over the panel.
+  await drag(word, 1100, word.y);
+  expect(await readCaret(box)).toEqual(["Billing ", "disputes"]);
+  expect(await readTyping(page)).toEqual({ words: ["disputes"] });
+
+  await clickLetter(page, "Review the changes", { at: 7 });
+  const label = await findLetter(page, "Review the changes", 7);
+  await drag(label, label.x, label.y + 70);
+  await expect(page.getByRole("heading", { name: "Button" })).toBeVisible();
+  expect(await readCaret(box)).toEqual(["Review ", "the changes"]);
+
+  // From the caret, and not from where the last click was.
+  await clickLetter(page, "Using Acme");
+  await page.keyboard.type("Still ");
+  await page.keyboard.down("Shift");
+  await clickLetter(page, "Privacy settings", { at: 7 });
+  await page.keyboard.up("Shift");
+  const [before, selected] = await readCaret(box);
+  expect(before).toBe("No action needed. Still ");
+  expect(selected).toMatch(/^Using Acme .* Privacy$/);
+});
+
+test("Home, End, Up and Down go by the lines of the email after a click there", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openEditor(page, "policy-update");
+  const box = page.getByLabel("Text", { exact: true });
+  await clickLetter(page, "No action", { at: 3 });
+  const readLine = async () => {
+    const { caret } = await readTyping(page);
+    return caret.y;
+  };
+  const first = await readLine();
+  await page.keyboard.press("End");
+  expect(await readLine()).toBeCloseTo(first, 0);
+  const [end] = await readCaret(box);
+  expect(end.length).toBeGreaterThan(20);
+  await page.keyboard.press("ArrowDown");
+  expect(await readLine()).toBeGreaterThan(first + 10);
+  await page.keyboard.press("Home");
+  // The line starts behind the space that the last one ends with.
+  expect((await readCaret(box))[0].trimEnd()).toBe(end.trimEnd());
+  await page.keyboard.press("Shift+ArrowUp");
+  expect((await readCaret(box))[1].trimEnd()).toBe(end.trimEnd());
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
+  expect(await readCaret(box)).toEqual(["", ""]);
+});
+
+test("a selected space can't be bold or a link, and stays one space", async ({ page }) => {
+  const box = await openSentence(page);
+  const text = await box.textContent();
+  await clickLetter(page, "Using Acme after", { at: 5 });
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.getByRole("button", { name: "Bold", exact: true }).click();
+  await page.getByRole("button", { name: "Link", exact: true }).click();
+  await expect(page.getByText("Select some words first")).toBeVisible();
+  expect(await box.textContent()).toBe(text);
+});
+
 test("the pointer shows which parts of the email are text", async ({ page }) => {
   await openEditor(page, "policy-update");
   const email = page.frameLocator("#template-frame");

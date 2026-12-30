@@ -632,6 +632,7 @@ export const initElementPanel = ({
         onLink: (mark) => focusLink(selected.fields.find((other) => other.mark === mark).key),
         onSelect: (place) =>
           view.showTyping(place && hasMouse.matches ? { ref: selected.id, ...place } : null),
+        findLinePlace: (...place) => view.findLinePlace(selected.id, ...place),
       });
       ({ input } = box);
       text.addEventListener("click", () => input.focus());
