@@ -1,5 +1,5 @@
 // The list of everything that people changed in the email, where each change can be taken
-// back on its own. It opens in the panel, in place of the fields.
+// back on its own. It opens over the panel, above the button for it.
 
 import { createButton, createElement } from "./offer-box.js";
 
@@ -19,15 +19,16 @@ export const describeCount = (count) =>
 export const initChangeList = ({ email, onReset }) => {
   const container = document.getElementById("change-list");
   const list = document.getElementById("change-rows");
-  const note = document.getElementById("change-note");
   const resetAll = document.getElementById("reset-all");
+  const title = document.getElementById("change-title");
+  const opener = document.getElementById("show-changes");
   // A change that was taken back stays in its place until the list closes. Otherwise the
   // next one would move up, and a second click would take that back too.
   let rows = [];
   let shown = null;
 
   const createRow = ({ change, isDone }, index) => {
-    const { id, kind, label, words, detail } = change;
+    const { id, kind, label, words, detail, before, color } = change;
     const row = createElement("li", isDone ? "change is-done" : "change");
     row.classList.toggle("is-moved", kind === "moved");
     row.dataset.changeId = id;
@@ -35,15 +36,23 @@ export const initChangeList = ({ email, onReset }) => {
     text.id = `change-${index}`;
     text.tabIndex = -1;
     // People look for the words that they changed, and most labels are the same.
-    const name = createElement("span", "change-name", words || label);
-    name.title = words || label;
-    const about = words ? label : detail;
+    const title = (isDone && before) || words || label;
+    const name = createElement("span", "change-name", title);
+    name.title = title;
+    // With the same words, something else about the text is different, such as a bold word.
+    const isReworded = Boolean(words && before) && words !== before;
+    const about = isReworded ? `Was: ${before}` : words ? label : detail;
     const details = createElement("span", "change-detail", isDone ? describeDone(change) : about);
     if (!isDone) details.title = about;
+    if (color && !isDone) {
+      const dot = createElement("i", "color-dot");
+      dot.style.background = color.to;
+      details.prepend(dot);
+    }
     text.append(name, " ", details);
     row.append(text);
     if (!isDone) {
-      const button = createButton("text-button", ACTIONS[kind] ?? "Reset", () => onReset(change));
+      const button = createButton("text-button", ACTIONS[kind] ?? "Take back", () => onReset(change));
       button.setAttribute("aria-describedby", text.id);
       row.append(button);
     }
@@ -61,11 +70,6 @@ export const initChangeList = ({ email, onReset }) => {
   // Puts the changes that are there now in the rows, and marks the others as taken back.
   const update = () => {
     const changes = email.listChanges();
-    // After "Reset all" there is nothing left to list.
-    if (!changes.length && email.lastStep()?.name === "reset all") {
-      rows = [];
-      return;
-    }
     const next = rows.map(({ change }) => {
       const current = changes.find(({ id }) => id === change.id);
       return { change: current ?? change, isDone: !current };
@@ -79,24 +83,43 @@ export const initChangeList = ({ email, onReset }) => {
     rows = next;
   };
 
+  const sync = () => {
+    if (container.hidden) return;
+    update();
+    resetAll.hidden = !email.countChanges();
+    const next = JSON.stringify(rows.map(({ change, isDone }) => [change.id, change.label, change.words, change.detail, change.before, isDone]));
+    if (next === shown) return;
+    shown = next;
+    render();
+  };
+
+  const setOpen = (isOpen) => {
+    if (container.hidden === !isOpen) return;
+    // The button that is pressed to close it would drop the keyboard focus.
+    const hadFocus = container.contains(document.activeElement);
+    container.hidden = !isOpen;
+    opener.setAttribute("aria-expanded", String(isOpen));
+    rows = [];
+    shown = null;
+    if (isOpen) container.scrollTop = 0;
+    else if (hadFocus) (opener.hidden ? document.getElementById("next-step") : opener).focus();
+    sync();
+  };
+  const close = () => setOpen(false);
+
+  document.getElementById("close-changes").addEventListener("click", close);
+  container.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+  });
+
   return {
-    // Call this after each change while the list is open, and when it opens or closes.
-    sync: ({ isOpen }) => {
-      container.hidden = !isOpen;
-      if (!isOpen) {
-        rows = [];
-        shown = null;
-        return;
-      }
-      update();
-      const count = email.countChanges();
-      resetAll.hidden = !count;
-      note.hidden = rows.length > 0;
-      note.textContent = `This is the original template.${email.lastStep() ? " Undo brings your changes back." : ""}`;
-      const next = JSON.stringify(rows.map(({ change, isDone }) => [change.id, change.label, change.words, change.detail, isDone]));
-      if (next === shown) return;
-      shown = next;
-      render();
+    // Call this after each change.
+    sync,
+    isOpen: () => !container.hidden,
+    toggle: ({ isKeyboard }) => {
+      setOpen(container.hidden);
+      if (isKeyboard && !container.hidden) title.focus();
     },
+    close,
   };
 };

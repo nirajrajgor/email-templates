@@ -1,3 +1,4 @@
+import { initBackNote } from "./back-note.js";
 import { findBackPage } from "./back-page.js";
 import { initBrandOffer } from "./brand-offer.js";
 import { describeCount, initChangeList } from "./change-list.js";
@@ -8,12 +9,17 @@ import { initElementPanel } from "./element-panel.js";
 import { createEditedEmail } from "../email/edited-email.js";
 import { createEmailView } from "./email-view.js";
 import { describeStep } from "../email/history.js";
+import { isLinkProperty } from "../email/email-edits.js";
+import { parseKey } from "../email/email-sections.js";
 import { emailToText } from "../email/email-to-text.js";
+import { initLinkList } from "./link-list.js";
 import { createLogoPixels } from "./logo-pixels.js";
 import { isSampleLogoLink } from "../email/new-logo.js";
 import { createPictureCheck } from "./picture-check.js";
 import { previewTemplates } from "./preview-templates.js";
 import { createSavedEdits, hasSavedEdits } from "./saved-edits.js";
+import { initSteps } from "./steps.js";
+import { watchPresses } from "./stray-press.js";
 
 const params = new URLSearchParams(window.location.search);
 const requestedId = params.get("template") || "purchase-confirmation";
@@ -30,31 +36,27 @@ const frameScaler = document.getElementById("frame-scaler");
 const stage = document.getElementById("preview-stage");
 const toolbar = document.querySelector(".preview-toolbar");
 const downloadLink = document.getElementById("download-link");
-const copyMenu = document.getElementById("copy-menu");
-const copyMenuButton = document.getElementById("copy-menu-button");
-const copyMenuList = document.getElementById("copy-menu-list");
-const copyHtmlMenuItem = document.getElementById("copy-html-menu-item");
-const copyTextMenuItem = document.getElementById("copy-text-menu-item");
-const changeSummary = document.getElementById("change-summary");
+const copyHtmlButton = document.getElementById("copy-html");
+const copyTextButton = document.getElementById("copy-text");
+const linkCheck = document.getElementById("link-check");
+const linkCount = document.getElementById("link-count");
+const logoCheck = document.getElementById("logo-check");
+const logoCount = document.getElementById("logo-count");
+const getNote = document.getElementById("get-note");
+const GET_NOTE = getNote.textContent;
+const addLinksButton = document.getElementById("add-links");
 const changeStatus = document.getElementById("change-status");
 const lastChange = document.getElementById("last-change");
-const rail = document.getElementById("customize-panel");
 const undoButton = document.getElementById("undo");
 const resetButton = document.getElementById("reset-all");
 const changesButton = document.getElementById("show-changes");
 const changeCount = document.getElementById("change-count");
+const savedNote = document.getElementById("saved-note");
 const overflowWarning = document.getElementById("overflow-warning");
 const editsWarning = document.getElementById("edits-warning");
-const darkMenu = document.getElementById("dark-menu");
-const darkMenuButton = document.getElementById("dark-menu-button");
-const darkMenuList = document.getElementById("dark-menu-list");
-const darkMenuLabel = document.getElementById("dark-menu-label");
-const darkMenuItems = document.querySelectorAll("[data-dark-mode]");
-const viewportMenu = document.getElementById("viewport-menu");
-const viewportMenuButton = document.getElementById("viewport-menu-button");
-const viewportMenuList = document.getElementById("viewport-menu-list");
-const viewportMenuLabel = document.getElementById("viewport-menu-label");
+const darkButtons = document.querySelectorAll("[data-dark-mode]");
 const viewportButtons = document.querySelectorAll("[data-viewport]");
+const moreChecks = document.getElementById("view-more");
 // Must exceed the largest template mobile breakpoint (623px, product-promotion).
 const FRAME_MIN_WIDTH = 624;
 const MOBILE_FRAME_WIDTH = 375;
@@ -146,8 +148,7 @@ if (backPage.label) {
   backLink.setAttribute("aria-label", `Back to ${backPage.label} templates`);
 }
 if (template.integration) {
-  copyHtmlMenuItem.querySelector("span").textContent =
-    `Copy ${template.integration} HTML`;
+  copyHtmlButton.textContent = `Copy ${template.integration} HTML`;
 }
 
 const getFrameContentHeight = () => {
@@ -243,73 +244,27 @@ frame.addEventListener("load", () => {
 window.addEventListener("resize", syncSoon);
 syncSoon();
 
-// Coordinate all toolbar dropdowns so only one can remain open.
-const dropdowns = [];
+const hasMouse = window.matchMedia("(pointer: fine)");
 
-const closeDropdowns = () => dropdowns.forEach((menu) => menu.setOpen(false));
+// The stricter versions of a view, by the view that they belong to.
+const STRICTER = { "mobile-nocss": "mobile", full: "partial" };
 
-const createDropdown = ({ root, button, list }) => {
-  const menu = {
-    button,
-    root,
-    isOpen: () => !list.hidden,
-    setOpen: (isOpen) => {
-      // Hiding the item that was picked would drop the keyboard focus.
-      if (!isOpen && list.contains(document.activeElement)) button.focus();
-      list.hidden = !isOpen;
-      button.setAttribute("aria-expanded", String(isOpen));
-    },
-  };
-
-  button.addEventListener("click", () => {
-    if (button.getAttribute("aria-disabled") !== "true") menu.setOpen(!menu.isOpen());
+const markPressed = (buttons, name, mode) =>
+  buttons.forEach((button) => {
+    const isPressed = [mode, STRICTER[mode]].includes(button.dataset[name]);
+    button.setAttribute("aria-pressed", String(isPressed));
   });
-  // Holding Enter on an item would open the menu again from the button.
-  root.addEventListener("keydown", (event) => {
-    if (event.repeat && event.key === "Enter") event.preventDefault();
-  });
-
-  dropdowns.push(menu);
-  return menu;
-};
-
-document.addEventListener("click", (event) => {
-  dropdowns.forEach((menu) => {
-    if (!menu.root.contains(event.target)) menu.setOpen(false);
-  });
-});
-
-document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape") return;
-  dropdowns.forEach((menu) => {
-    if (!menu.isOpen()) return;
-    menu.setOpen(false);
-    menu.button.focus();
-  });
-});
-
-const viewportDropdown = createDropdown({
-  root: viewportMenu,
-  button: viewportMenuButton,
-  list: viewportMenuList,
-});
-
-const VIEWPORT_LABELS = {
-  desktop: "Desktop",
-  mobile: "Phone",
-  "mobile-nocss": "Phone, basic styles",
+// A second press on a stricter version goes back to the usual one.
+const readMode = (button, name) => {
+  const mode = button.dataset[name];
+  const isOn = button.getAttribute("aria-pressed") === "true";
+  return isOn && STRICTER[mode] ? STRICTER[mode] : mode;
 };
 
 const setViewportMode = (mode) => {
   const previous = viewportMode;
   viewportMode = mode;
-
-  viewportButtons.forEach((button) => {
-    const isActive = button.dataset.viewport === mode;
-    button.classList.toggle("is-active", isActive);
-    button.setAttribute("aria-checked", String(isActive));
-  });
-  viewportMenuLabel.textContent = VIEWPORT_LABELS[mode];
+  markPressed(viewportButtons, "viewport", mode);
 
   // Stripping <style> changes the document, so re-render rather than resize.
   if (stripsEmbeddedCss(previous) !== stripsEmbeddedCss(mode)) {
@@ -319,59 +274,44 @@ const setViewportMode = (mode) => {
   }
 };
 
-viewportButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    setViewportMode(button.dataset.viewport);
-    viewportDropdown.setOpen(false);
-  });
-});
-
 let darkMode = "none";
-
-const DARK_MODE_LABELS = {
-  none: "Light",
-  partial: "Dark",
-  full: "Dark, all flipped",
-};
 
 const syncFrameDarkSimulation = () =>
   applyDarkSimulation(frame.contentDocument, darkMode === "none" ? null : darkMode);
 
-const darkDropdown = createDropdown({
-  root: darkMenu,
-  button: darkMenuButton,
-  list: darkMenuList,
-});
-
 const setDarkSimulation = (mode) => {
   darkMode = mode;
-  const isSimulating = mode !== "none";
-
-  stage.classList.toggle("is-dark-sim", isSimulating);
-  darkMenuButton.classList.toggle("is-active", isSimulating);
-  darkMenuLabel.textContent = DARK_MODE_LABELS[mode];
-
-  darkMenuItems.forEach((item) => {
-    const isActive = item.dataset.darkMode === mode;
-    item.classList.toggle("is-active", isActive);
-    item.setAttribute("aria-checked", String(isActive));
-  });
-
+  stage.classList.toggle("is-dark-sim", mode !== "none");
+  markPressed(darkButtons, "darkMode", mode);
   syncFrameDarkSimulation();
 };
 
-darkMenuItems.forEach((item) => {
-  item.addEventListener("click", () => {
-    setDarkSimulation(item.dataset.darkMode);
-    darkDropdown.setOpen(false);
+viewportButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    const mode = readMode(button, "viewport");
+    if (stripsEmbeddedCss(mode) && darkMode === "full") setDarkSimulation("partial");
+    setViewportMode(mode);
+    syncSteps();
+  });
+});
+darkButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    const mode = readMode(button, "darkMode");
+    // The two stricter checks are of different email apps.
+    if (mode === "full" && stripsEmbeddedCss(viewportMode)) setViewportMode("mobile");
+    setDarkSimulation(mode);
+    syncSteps();
   });
 });
 
-const copyDropdown = createDropdown({
-  root: copyMenu,
-  button: copyMenuButton,
-  list: copyMenuList,
-});
+// What the email looks like while that is not how it is edited.
+const describeView = () =>
+  [
+    viewportMode !== "desktop" && "Phone",
+    darkMode !== "none" && (viewportMode === "desktop" ? "Dark" : "dark"),
+  ]
+    .filter(Boolean)
+    .join(", ");
 
 const getFileContent = async (file) => {
   const response = await fetch(file);
@@ -379,20 +319,25 @@ const getFileContent = async (file) => {
   return response.text();
 };
 
-const copyToClipboard = async (getContent, message) => {
-  const original = copyMenuButton.innerHTML;
+const copyToClipboard = async (button, getContent) => {
+  if (button.getAttribute("aria-disabled") === "true") return;
+  const original = button.textContent;
+  // The other button would move beside a narrower one.
+  button.style.minWidth = `${button.offsetWidth}px`;
   // A disabled button would drop the keyboard focus.
-  copyMenuButton.setAttribute("aria-disabled", "true");
+  button.setAttribute("aria-disabled", "true");
   try {
-    const content = await getContent();
-    await navigator.clipboard.writeText(content);
-    copyMenuButton.textContent = message;
-  } catch (error) {
-    copyMenuButton.textContent = "Copy failed";
+    await navigator.clipboard.writeText(await getContent());
+    button.textContent = "Copied";
+    getNote.textContent = GET_NOTE;
+  } catch {
+    button.textContent = "Copy failed";
+    if (downloadLink.href) getNote.textContent = "Your browser didn't allow that. Download the HTML instead.";
   }
   setTimeout(() => {
-    copyMenuButton.innerHTML = original;
-    copyMenuButton.removeAttribute("aria-disabled");
+    button.textContent = original;
+    button.style.minWidth = "";
+    button.removeAttribute("aria-disabled");
   }, 1400);
 };
 
@@ -417,71 +362,93 @@ let brandOffer = null;
 let companyName = null;
 let customizer = null;
 const RESET_ALL = "reset all";
-
-// Beside the changes it says once, for a moment, that the edits are saved. With something
-// selected the title takes that room, so it waits until nothing is.
-const SAVED_NOTE = "Saved in this browser";
-const SAVED_NOTE_TIME = 4000;
-let isSavedNoteDue = false;
-// undefined until the note shows, and null once it is over.
-let savedTimer;
-// What else there is to say there, when the email itself can't show it.
-let message = "";
 // Until something is changed here, this is where the email's last change came from.
 let isFromOtherTab = false;
 // Once there was a step to undo, the button stays, or the next tap would hit what is there.
 let hasUndone = false;
-
-const showLastChange = () => {
-  lastChange.textContent = savedTimer ? "Saved" : message;
-  lastChange.title = savedTimer ? SAVED_NOTE : message;
-};
-
-const endSavedNote = () => {
-  clearTimeout(savedTimer);
-  savedTimer = null;
-  showLastChange();
-};
-
-const startSavedNote = () => {
-  const isSaved = email.countChanges() > 0 && savedEdits.isSaved();
-  if (!isSavedNoteDue || !isSaved || rail.matches(".has-target")) return;
-  isSavedNoteDue = false;
-  savedTimer = setTimeout(endSavedNote, SAVED_NOTE_TIME);
-  showLastChange();
-};
+let hasSaidSaved = false;
 
 const syncChangeSummary = () => {
   const count = email.countChanges();
   const step = email.lastStep();
-  // Moving a section and moving it back leaves no change, but two steps.
-  changeSummary.hidden = !count && !step && !isFromOtherTab && !hasUndone;
+  const isSaved = savedEdits.isSaved();
   // Changes without a step are from an earlier visit.
   const back = count ? "Your edits are back" : "";
-  const restored = isFromOtherTab ? "Updated in another tab" : back;
-  const lastText = step ? describeStep(step) : restored;
-  // Beside the title there is room for a few words.
-  const shortText = { [back]: "Edits are back", "Updated in another tab": "From another tab" };
-  // The button for the changes goes away with the last one, and this takes its place.
-  message = step && (count || step.name !== RESET_ALL) ? "" : (shortText[lastText] ?? lastText);
-  const isKept = count > 0 && savedEdits.isSaved();
-  const isFirstSave = Boolean(step) && isKept && savedTimer === undefined && !isSavedNoteDue;
-  if (isFirstSave) isSavedNoteDue = true;
-  if (savedTimer && !isKept) endSavedNote();
-  showLastChange();
-  startSavedNote();
+  const lastText = step
+    ? describeStep(step)
+    : isFromOtherTab
+      ? "Updated in another tab"
+      : back;
+  const isFirstSave = Boolean(step) && count > 0 && isSaved && !hasSaidSaved;
+  if (isFirstSave) hasSaidSaved = true;
   const included = count ? `${describeCount(count)} included` : describeCount(0);
-  changeStatus.textContent = [included, lastText, isFirstSave && SAVED_NOTE]
+  changeStatus.textContent = [included, lastText, isFirstSave && "Saved in this browser"]
     .filter(Boolean)
     .join(". ");
+
   changesButton.hidden = !count;
   changeCount.textContent = describeCount(count);
+  savedNote.textContent = isSaved ? " saved" : ", not saved";
+  savedNote.classList.toggle("is-warning", !isSaved);
   changesButton.title = "See your changes, and take back any of them";
+  // Beside the count there is room for a few words.
+  let note = isFromOtherTab ? "From another tab" : "";
+  if (!count && !note) note = step?.name === RESET_ALL ? lastText : "Changes save by themselves";
+  lastChange.textContent = note;
+  lastChange.title = isFromOtherTab ? lastText : "Saved in this browser";
+  undoButton.hidden = !step && !hasUndone;
   // It stays in its place, or one more click would hit what is beside it.
   undoButton.setAttribute("aria-disabled", String(!step));
   const label = step ? `Undo ${step.name}` : "Undo";
   undoButton.setAttribute("aria-label", label);
   undoButton.title = step ? label : "Nothing to undo";
+};
+
+// The changes to the brand have a step of their own, and so do the links.
+const isBrandChange = ({ id }) => ["brand", "name", "logo", "fixes"].includes(id) || id.startsWith("color:");
+const isLinkChange = ({ keys }) =>
+  Boolean(keys?.length) && keys.every((key) => isLinkProperty(parseKey(key).property));
+
+// The email would go out with the logo of the template, which is easy to miss.
+const hasOldLogo = () =>
+  email.name.from !== email.name.to &&
+  email.findOldNames().has("logo") &&
+  email.findLogos().logos.some(({ link }) => link === undefined);
+
+let hasCheckedView = false;
+const syncSteps = () => {
+  const changes = email.listChanges();
+  const links = email.listLinks();
+  const toDo = links.filter(({ isUnfinished }) => isUnfinished).length;
+  const { name, color, logo } = email.getBrandParts();
+  const isBrandDone = changes.some((change) => isBrandChange(change) && change.id !== "fixes");
+  const isCurrent = (id) => steps.current() === id;
+
+  let brand = { text: "Add yours" };
+  if (isBrandDone) {
+    const isNamed = name && name.from !== name.to;
+    const text = isNamed ? name.to : logo?.to ? "Your logo" : color?.to ?? "";
+    brand = { text, color: color && color.from !== color.to ? color.to : undefined };
+  }
+  const isLogoOld = hasOldLogo();
+  if (isLogoOld) brand = { text: "Logo to add", isToDo: true };
+  steps.sync({
+    brand: { isDone: isBrandDone && !isLogoOld, ...(isCurrent("brand") ? {} : brand) },
+    edit: { isDone: changes.some((change) => !isBrandChange(change) && !isLinkChange(change)) },
+    links: {
+      isHidden: !links.length,
+      isDone: !toDo,
+      isToDo: toDo > 0,
+      text: toDo ? `${toDo} to add` : "All added",
+    },
+    view: { isDone: hasCheckedView, text: isCurrent("view") ? "" : describeView() },
+  });
+
+  logoCheck.hidden = !isLogoOld;
+  logoCount.textContent = `The logo still says ${email.name.from}`;
+  linkCheck.hidden = !toDo;
+  linkCount.textContent = `${toDo} ${toDo === 1 ? "link needs" : "links need"} an address`;
+  addLinksButton.textContent = toDo === 1 ? "Add it" : "Add them";
 };
 
 // Redraw once after a burst of picker or keyboard input.
@@ -528,9 +495,14 @@ const refreshAll = ({ from, target, isUndo = false } = {}) => {
   if (from === "name") companyName.sync();
   else companyName.refresh();
   if (from !== "colors") customizer.refresh();
-  if (isUndo) elementPanel.showUndone(target);
+  // In the list of links the email shows which one came back.
+  const isKept = changeList.isOpen() || steps.current() === "links";
+  if (isUndo) elementPanel.showUndone(target, { isKept });
   else if (from !== "panel") elementPanel.refresh(target);
+  linkList.sync({ isTyped: from === "links" });
+  changeList.sync();
   syncChangeSummary();
+  syncSteps();
   brandOffer.sync({ isUndo });
 };
 
@@ -538,6 +510,7 @@ const showChange = (how) => {
   // The release after a right click can go missing, and an edit means it is over.
   isHeld = false;
   isFromOtherTab = false;
+  backNote.hide();
   savedEdits.save();
   refreshAll(how);
   restartUpdateTimer();
@@ -582,10 +555,13 @@ const emailView = createEmailView({
   frame,
   email,
   onPress: () => {
-    closeDropdowns();
+    changeList.close();
     brandOffer.clearNote();
   },
-  onOpen: (ref, how) => elementPanel.open(ref, how),
+  onOpen: (ref, how) => {
+    backNote.hide();
+    elementPanel.open(ref, how);
+  },
   onEscape: () => elementPanel.deselect(),
 });
 
@@ -611,17 +587,43 @@ const changeList = initChangeList({
   },
 });
 
+// Looking at the email on a phone or in dark mode is a step of its own, so it is over when
+// someone goes on to another one. A click in the email keeps the view, to fix what is wrong
+// there.
+const openStep = (id, from) => {
+  changeList.close();
+  backNote.hide();
+  brandOffer?.clearNote();
+  elementPanel.deselect();
+  if (id === "view" && from !== "view") {
+    hasCheckedView = true;
+    if (viewportMode === "desktop" && darkMode === "none") setViewportMode("mobile");
+  }
+  if (id !== "view" && id !== from) {
+    if (viewportMode !== "desktop") setViewportMode("desktop");
+    if (darkMode !== "none") setDarkSimulation("none");
+    moreChecks.open = false;
+  }
+  // This is about the whole email.
+  if (id === "view" && id !== from) stage.scrollTop = 0;
+  if (id === "links" && from !== "links") {
+    linkList.sync();
+    if (hasMouse.matches) linkList.focusFirst();
+  }
+  syncSteps();
+};
+const steps = initSteps({ onOpen: openStep, onShow: () => syncSteps() });
+
 const elementPanel = initElementPanel({
   email,
   view: emailView,
-  changeList,
+  steps,
   onChange: (change) => {
     recordChange(change, { from: "panel" });
     renderTypedSoon();
   },
-  onView: startSavedNote,
   onOpenName: () => {
-    elementPanel.deselect();
+    steps.open("brand");
     companyName.focus();
   },
   hasPictureFailed: pictureCheck.hasFailed,
@@ -636,6 +638,7 @@ const takeNewerEdits = ({ isOtherTab = false } = {}) => {
   isFromOtherTab = isOtherTab;
   const focused = document.activeElement;
   const { selectionStart, selectionEnd } = focused;
+  backNote.hide();
   refreshAll();
   // The fields were drawn again, and people go on typing where they were.
   const field = !focused.isConnected && document.getElementById(focused.id);
@@ -646,12 +649,32 @@ const takeNewerEdits = ({ isOtherTab = false } = {}) => {
   restartUpdateTimer();
 };
 
+const linkList = initLinkList({
+  email,
+  view: emailView,
+  getWarning: elementPanel.getLinkWarning,
+  onChange: (change) => recordChange(change, { from: "links" }),
+});
+document.getElementById("change-logo").addEventListener("click", () => {
+  steps.open("brand");
+  elementPanel.focusLogo();
+});
+addLinksButton.addEventListener("click", ({ detail }) =>
+  steps.open("links", { isKeyboard: detail === 0 }),
+);
+
+const readBrandChanges = () => JSON.stringify(email.listChanges().filter(isBrandChange));
+
 const undo = () => {
+  const brandBefore = readBrandChanges();
   const step = email.undo();
   if (!step) return;
   hasUndone = true;
   const focused = document.activeElement;
   showChange({ target: step.target, isUndo: true });
+  // What came back has to show, and an element opened the step for the email already.
+  const isBrand = !step.target && readBrandChanges() !== brandBefore;
+  if (isBrand && !changeList.isOpen()) steps.show("brand");
 
   // The fields were drawn again, so the one that had the focus can be gone.
   const isShown = (element) => element?.isConnected && element.offsetParent;
@@ -680,27 +703,50 @@ const undoByKey = (event) => {
 };
 document.addEventListener("keydown", undoByKey);
 
-changesButton.addEventListener("click", ({ detail }) =>
-  elementPanel.openChanges({ isKeyboard: detail === 0 }),
-);
+const toggleChanges = ({ isKeyboard }) => {
+  backNote.hide();
+  // On a phone the list takes the place of what is in the panel, which can be closed.
+  elementPanel.expand();
+  changeList.toggle({ isKeyboard });
+};
+changesButton.addEventListener("click", ({ detail }) => toggleChanges({ isKeyboard: detail === 0 }));
+const backNote = initBackNote({ onSee: toggleChanges });
+const isStrayClick = watchPresses();
+document.addEventListener("click", (event) => {
+  const { target } = event;
+  if (!target.isConnected || target.closest("#change-list, #change-summary, #back-note")) return;
+  // The line that opened the list is gone, so a second click lands beside it.
+  if (isStrayClick(event)) return;
+  changeList.close();
+});
 
 resetButton.addEventListener("click", () => {
   email.reset();
+  // There is nothing left to list, and the line below says so, beside Undo.
+  changeList.close();
   recordChange({ name: RESET_ALL }, { target: null });
   undoButton.focus();
 });
 
 // Clicking beside the email clears the outline, for a clean look at the email.
 stage.addEventListener("click", () => {
-  if (dropdowns.some((menu) => menu.isOpen())) return;
   elementPanel.deselect();
   brandOffer?.clearNote();
 });
+
+// Not every browser shows that a download started.
+let downloadedTimer;
+const showDownloaded = () => {
+  clearTimeout(downloadedTimer);
+  downloadLink.textContent = "Downloaded";
+  downloadedTimer = setTimeout(() => (downloadLink.textContent = "Download HTML"), 1400);
+};
 
 // The last keystroke may still be waiting for the redraw, and a new logo for its size.
 downloadLink.addEventListener("click", async (event) => {
   updateDownload();
   if (!email.isLoaded()) return;
+  showDownloaded();
   pictureCheck.update();
   if (!pictureCheck.isLoading()) return;
   event.preventDefault();
@@ -726,15 +772,10 @@ const readEmail = async () => {
   return getFileContent(template.file);
 };
 
-copyHtmlMenuItem.addEventListener("click", () => {
-  copyDropdown.setOpen(false);
-  copyToClipboard(readEmail, "HTML copied");
-});
-
-copyTextMenuItem.addEventListener("click", () => {
-  copyDropdown.setOpen(false);
-  copyToClipboard(async () => emailToText(await readEmail()), "Text copied");
-});
+copyHtmlButton.addEventListener("click", () => copyToClipboard(copyHtmlButton, readEmail));
+copyTextButton.addEventListener("click", () =>
+  copyToClipboard(copyTextButton, async () => emailToText(await readEmail())),
+);
 
 const init = async () => {
   let html;
@@ -744,6 +785,7 @@ const init = async () => {
     frame.src = template.file;
     if (hasSavedEdits(id)) editsWarning.hidden = false;
     else downloadLink.href = template.file;
+    steps.showOnly("get");
     return;
   }
   savedEdits.open(html);
@@ -770,6 +812,9 @@ const init = async () => {
       recordChange({ name: "your brand" });
     },
   });
+  // Someone who comes back goes on where they were.
+  steps.show(email.countChanges() ? "edit" : "brand");
+  backNote.show(email.countChanges());
   refreshAll({ target: null });
   pictureCheck.update();
 

@@ -11,7 +11,7 @@ const DONE = {
   duplicate: "duplicated",
   remove: "removed",
 };
-const SENTENCES = { "reset all": "All changes reset", "your brand": "Your brand added" };
+const SENTENCES = { "reset all": "All changes taken back", "your brand": "Your brand added" };
 
 // Says what a step did, from its name: "text color change" is "Text color changed", and
 // "remove section" is "Section removed".

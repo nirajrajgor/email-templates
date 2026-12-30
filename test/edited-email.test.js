@@ -252,7 +252,7 @@ test("what an email says after any change is what a newly opened one says", () =
     other.getHtml(),
     other.getHtml({ withIds: true }),
     other.findLogos(),
-    other.findUnfinishedLinks(),
+    other.listLinks(),
     other.checkReadability(() => null),
     [...other.findOldNames()],
   ];
@@ -281,5 +281,31 @@ test("what an email says after any change is what a newly opened one says", () =
     step();
     assert.notEqual(email.getHtml(), before, `step ${index}`);
     assert.deepEqual(ask(email), ask(reopen()), `step ${index}`);
+  });
+});
+
+test("the links to add keep their place in the list once they have an address", () => {
+  const email = createEditedEmail(previewTemplates["replenishment-reminder"]);
+  email.load(templates.get("replenishment-reminder.html"));
+  const read = () => email.listLinks().map(({ words, isUnfinished }) => [words, isUnfinished]);
+  const words = ["Reorder all, $49.00", "1 week", "2 weeks", "Subscribe and save 10%", "Stop reorder reminders"];
+  assert.deepEqual(read(), words.map((text) => [text, true]));
+
+  const [, { field }] = email.listLinks();
+  email.setEdit(field, "https://a.example/week");
+  assert.deepEqual(read(), words.map((text) => [text, text !== "1 week"]));
+  assert.equal(email.listLinks()[1].link, "https://a.example/week");
+  email.setEdit(field, field.source);
+  assert.deepEqual(read(), words.map((text) => [text, true]));
+});
+
+test("every link without an address can be given one from the list", () => {
+  templates.forEach((html, file) => {
+    const email = createEditedEmail(previewTemplates[file.replace(".html", "")]);
+    email.load(html);
+    const count = (html.replace(/<!--[\s\S]*?-->/g, "").match(/<a\b[^>]*\shref="#"/g) ?? []).length;
+    assert.equal(email.listLinks().length, count, file);
+    email.listLinks().forEach(({ field }) => email.setEdit(field, "https://a.example"));
+    assert.ok(email.listLinks().every(({ isUnfinished }) => !isUnfinished), file);
   });
 });

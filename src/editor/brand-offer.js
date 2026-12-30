@@ -1,11 +1,12 @@
 // The box at the top of the panel that offers the name, the logo and the color from
 // another email. After "Not now", or with another color, it is one line, for someone who
-// changes their mind.
+// changes their mind. While the step is closed, its row in the list has a button for it.
 
 import { afterPress } from "./after-press.js";
 import { createBrandMemory } from "./brand-memory.js";
 import { createLogoThumb } from "./logo-thumb.js";
 import { createButton, createElement } from "./offer-box.js";
+import { watchPresses } from "./stray-press.js";
 
 const FIELDS = "#company-name input, #brand-colors input";
 
@@ -16,6 +17,9 @@ const describeOnly = (parts) => PARTS[Object.keys(PARTS).find((key) => parts[key
 
 export const initBrandOffer = ({ id, email, onUse }) => {
   const container = document.getElementById("brand-offer");
+  const root = document.getElementById("step-brand");
+  const rowButton = document.getElementById("use-brand");
+  const savedNote = document.getElementById("brand-saved");
   const memory = createBrandMemory({ id, getParts: email.getBrandParts });
   // Logos that are not there anymore, so nobody can use them.
   const brokenLogos = new Set();
@@ -24,6 +28,7 @@ export const initBrandOffer = ({ id, email, onUse }) => {
   let shown = null;
   // The logo on offer, which the line has no room for.
   let logoImage = null;
+  const isStray = watchPresses();
 
   const readParts = () => JSON.stringify(email.getBrandParts());
 
@@ -42,10 +47,12 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     document.getElementById("brand-note").focus();
   };
 
-  const use = (offer) => {
+  const use = (offer, { isFromRow = false } = {}) => {
     // With its size, the logo fits right away.
     const { naturalWidth: width, naturalHeight: height } = logoImage ?? {};
     onUse({ ...offer, logoSize: width && height ? { width, height } : null });
+    // The row itself shows the brand then, but the button in it is gone.
+    if (isFromRow) return root.querySelector(".step-head").focus({ preventScroll: true });
     const { name, logo, color } = offer;
     const parts = [name && "name", logo && "logo", color && "color"].filter(Boolean);
     showNote(
@@ -118,6 +125,22 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     );
   };
 
+  // Someone who turned the offer down finds it in the step.
+  const renderRow = (offer) => {
+    rowButton.hidden = !offer;
+    root.classList.toggle("has-offer", Boolean(offer));
+    if (!offer) return rowButton.replaceChildren();
+    const words = isWhole(offer) ? "my brand" : `my ${describeOnly(offer)}`;
+    const label = createElement("span", "", `Use ${offer.name || words}`);
+    const dot = createElement("i", "color-dot");
+    dot.style.background = offer.color;
+    rowButton.replaceChildren(...(offer.color ? [dot] : []), label);
+    rowButton.title = label.textContent;
+    rowButton.onclick = (event) => {
+      if (!isStray(event)) use(offer, { isFromRow: true });
+    };
+  };
+
   const findOffer = () => {
     const { logo, ...rest } = memory.findOffer() ?? {};
     if (logo && !brokenLogos.has(logo)) return { ...rest, logo };
@@ -126,6 +149,7 @@ export const initBrandOffer = ({ id, email, onUse }) => {
 
   const sync = ({ isUndo = false } = {}) => {
     memory.sync();
+    savedNote.hidden = !memory.isFirst();
     // The box is above these fields, so they would jump while someone types in them.
     if (!isUndo && document.activeElement?.matches(FIELDS)) return;
     const parts = readParts();
@@ -140,9 +164,10 @@ export const initBrandOffer = ({ id, email, onUse }) => {
     if (note) renderNote();
     else if (offer) renderOffer(offer, isAnswered);
     else container.replaceChildren();
+    renderRow(isAnswered ? null : offer);
   };
 
-  document.getElementById("email-settings").addEventListener("focusout", (event) => {
+  document.getElementById("step-brand-body").addEventListener("focusout", (event) => {
     // The box would move the button below it that someone may be pressing. The field also
     // still has the focus during this event.
     if (event.target.matches(FIELDS)) afterPress(sync);

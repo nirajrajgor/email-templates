@@ -27,6 +27,9 @@ const isLink = (mark) => mark === LINK;
 const isBold = (mark) => mark === BOLD;
 const RUNS = [["Nothing to do.", BOLD], [" Open your "], ["settings", LINK], [" today."]];
 
+const findUnfinished = (email) =>
+  email.listLinks().filter(({ isUnfinished }) => isUnfinished).map(({ key }) => key);
+
 const type = (runs, start, end, characters) =>
   replaceRuns(runs, start, end, characters, findTypingMarks(runs, start, end, isLink));
 
@@ -207,7 +210,7 @@ test("the address of a link that was taken out is kept, but not counted", () => 
   const email = open(HTML);
   email.setEdit(fieldOf(email, "Link on"), "https://a.co");
   assert.equal(email.countChanges(), 1);
-  assert.deepEqual(email.findUnfinishedLinks(null), []);
+  assert.deepEqual(findUnfinished(email), []);
   email.setEdit(fieldOf(email, "Text"), [["All new"]]);
   assert.equal(email.countChanges(), 1);
   assert.equal(fieldOf(email, "Link on"), undefined);
@@ -215,8 +218,7 @@ test("the address of a link that was taken out is kept, but not counted", () => 
   assert.equal(email.countChanges(), 1);
   assert.equal(email.listChanges()[0].keys.length, 2);
   assert.match(email.getHtml(), /All <a href="https:\/\/a\.co"[^>]*>new<\/a> <a href="#"/);
-  assert.deepEqual(email.findUnfinishedLinks(null), ["1:link1"]);
-  assert.deepEqual(email.findUnfinishedLinks("1:link1"), ["1:link1"]);
+  assert.deepEqual(findUnfinished(email), ["1:link1"]);
   assert.doesNotMatch(email.getHtml(), /data-edit/);
 });
 
@@ -269,7 +271,7 @@ test("a duplicate has its own links, and a new name changes every part of a text
   const field = email.describe(copy).fields.find(({ mark }) => mark === "link1");
   assert.deepEqual([field.key, field.value], ["1~1:link1", "https://a.co"]);
   email.setEdit(field, "#");
-  assert.deepEqual(email.findUnfinishedLinks(null), ["1~1:link1"]);
+  assert.deepEqual(findUnfinished(email), ["1~1:link1"]);
   email.setName("Lumen");
   assert.equal(email.countNamePlaces(), 4);
   const later = open(html, JSON.parse(JSON.stringify(email.getSaved())));

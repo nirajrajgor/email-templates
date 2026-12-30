@@ -10,6 +10,7 @@ import {
   describeInboxPreview,
   findWrittenLink,
   isAddedLink,
+  isUnfinishedLink,
   isTextProperty,
   parseEmail,
   readSource,
@@ -31,11 +32,11 @@ import {
   duplicateSection,
   findCurrentMoves,
   findLinkMismatches,
+  findLinks,
   findPlaceBefore,
   findRefs,
   findSection,
   findSections,
-  findUnfinishedLinks,
   isPresent,
   listShownEdits,
   moveEdits,
@@ -501,8 +502,18 @@ export const createEditedEmail = ({
     describe: (ref) => describeRef(doc, containers, ref, edits, getLogoName()),
     describeInboxPreview: () => describeInboxPreview(doc, edits),
     findLinkMismatches: () => findLinkMismatches(writtenLink, containers, layout, edits),
-    // The keys of the links, starting with the next one after this key or element.
-    findUnfinishedLinks: (after) => findUnfinishedLinks(getShownDoc(), after),
+    // The links that people have to give an address, with those that have got one, so that
+    // they can still be changed. Each has the key and the field of the link, its words, and
+    // whether it is still to do.
+    listLinks: () =>
+      findLinks(getShownDoc()).flatMap(({ key, link, words }) => {
+        const isUnfinished = isUnfinishedLink(link);
+        if (!isUnfinished && !edits.has(key)) return [];
+        const element = describeRef(doc, containers, parseKey(key).ref, edits, getLogoName());
+        const field = element?.fields.find((other) => other.key === key);
+        if (!field || !(isUnfinished || isUnfinishedLink(field.source))) return [];
+        return [{ key, field, link, words, isUnfinished }];
+      }),
 
     // The texts and logos that a change made hard to read. See checkReadability.
     checkReadability: (getPicture, after) =>

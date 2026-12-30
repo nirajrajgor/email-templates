@@ -41,6 +41,17 @@ test("the next email offers the name and the color that were set last", () => {
   assert.deepEqual(open("b").findOffer(), { name: "Nova" });
 });
 
+test("only the first email with a brand counts as the first one", () => {
+  const { open } = setUp();
+  const first = open("a");
+  assert.equal(first.isFirst(), false);
+  first.set({ name: "Lumen" });
+  assert.equal(first.isFirst(), true);
+  assert.equal(open("b").isFirst(), false);
+  open("b").set({ name: "Lumen" });
+  assert.equal(first.isFirst(), false);
+});
+
 test("an email with its own name or logo gets no offer", () => {
   const { open } = setUp();
   open("a", { hasLogo: true }).set({ name: "Lumen", color: "#222222" });

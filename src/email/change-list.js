@@ -51,10 +51,12 @@ const describeElement = ({ label, fields }, keys) => {
   const description = fields.find((field) => partOf(field) === "description");
   const shown = texts.length ? texts : [description].filter(Boolean);
   const missing = texts.length ? "Empty text" : "No description";
+  const isTextOnly = parts.length === 1 && parts[0] === "text";
   return {
     label: isPlain ? label : `${label} ${listWords(parts)}`,
     words: toLine(shown.map(({ value }) => toText(value)).join(" ")),
     detail: shown.length ? missing : own[0].value,
+    before: isTextOnly ? toLine(texts.map(({ source }) => toText(source)).join(" ")) : "",
   };
 };
 
@@ -63,6 +65,7 @@ const describeElement = ({ label, fields }, keys) => {
 // - label: what it is
 // - words: what it says in the email, by which people know it, if it has any
 // - detail: what there is to say about one without words
+// - before: what it said in the file, if only its text was changed
 // - kind: "removed", "copied", "moved" or "edited"
 // - ref: where to look at it once it was taken back, if there is one place
 // - keys: the edits that it is made of, if any

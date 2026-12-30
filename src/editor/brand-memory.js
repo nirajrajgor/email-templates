@@ -66,6 +66,12 @@ export const createBrandMemory = ({ id, getParts, getStorage = () => localStorag
       write({ ...state, brands });
     },
 
+    // Whether this is the first email that anyone set a brand in.
+    isFirst: () => {
+      const { brands } = read();
+      return brands.length === 1 && brands[0].id === id;
+    },
+
     // What of the brand this email can take over, or null. Someone who has set another name
     // or logo here has made their choice.
     findOffer: () => {
