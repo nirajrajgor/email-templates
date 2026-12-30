@@ -2592,6 +2592,86 @@ test("edits stay on the template they were made on, until a reset", async ({ pag
   await expect(email.getByText("New template")).toHaveCount(0);
 });
 
+// One of each kind: a store, a receipt, a newsletter, sign-in emails for two services, an
+// account notice, a ticket and a welcome.
+const EXPORTED = [
+  "price-drop",
+  "purchase-confirmation",
+  "weekly-report",
+  "better-auth-verify-email",
+  "supabase-magic-link",
+  "payment-failed",
+  "event-ticket",
+  "welcome-onboarding",
+];
+
+// Uses the three buttons, and returns what someone gets from each.
+const readExports = async (page) => {
+  const readCopied = async (id) => {
+    await page.evaluate(() => navigator.clipboard.writeText(""));
+    await page.locator(id).click();
+    await expect(page.locator(id)).toHaveText("Copied");
+    return page.evaluate(() => navigator.clipboard.readText());
+  };
+  await openStep(page, "get");
+  const html = await readCopied("#copy-html");
+  const text = await readCopied("#copy-text");
+  const download = page.waitForEvent("download");
+  await page.locator("#download-link").click();
+  const file = readFileSync(await (await download).path(), "utf8");
+  return { html, text, file, name: (await download).suggestedFilename() };
+};
+
+for (const template of EXPORTED) {
+  test(`the HTML, plain text and file of ${template} have the edits`, async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openEditor(page, template);
+    const original = await readExports(page);
+    expect(original.file).toBe(original.html);
+    await openBrand(page);
+    const name = page.getByLabel("Company name", { exact: true });
+    const hasName = await name.isVisible();
+    if (hasName) await name.fill("Fjordline");
+    await page.getByLabel("Brand color hex value").fill("#13579b");
+    const hasLinks = await page.locator("#step-links").isVisible();
+    if (hasLinks) {
+      await openStep(page, "links");
+      await page
+        .locator("#step-links-body input")
+        .first()
+        .fill("https://northwind.example/edited?a=1&b=2");
+    }
+    await page.frameLocator("#template-frame").locator("h1, h2").first().click();
+    const text = page.getByLabel("Text", { exact: true });
+    await text.fill("Edited & checked");
+
+    const expectEdits = ({ html, text: plain, file, name: fileName }) => {
+      expect(fileName).toBe(`${template}.html`);
+      expect(file).toBe(html);
+      expect(html).toContain("Edited &amp; checked");
+      expect(html).toContain("#13579b");
+      expect(html).not.toMatch(/data-edit|data-dark-sim/);
+      expect(plain).toContain("Edited & checked");
+      expect(html).not.toBe(original.html);
+      // Some emails have the name in capitals.
+      if (hasName) expect(html).toMatch(/fjordline/i);
+      if (hasName) expect(plain).toMatch(/fjordline/i);
+      if (hasLinks) expect(html).toContain("https://northwind.example/edited?a=1&amp;b=2");
+      if (hasLinks) expect(plain).toContain("https://northwind.example/edited?a=1&b=2");
+    };
+    const exports = await readExports(page);
+    expectEdits(exports);
+
+    // The same goes for someone who comes back later.
+    await reloadEditor(page);
+    expect(await readExports(page)).toEqual(exports);
+
+    // Nothing of an edit that was taken back may stay behind.
+    await resetAll(page);
+    expect(await readExports(page)).toEqual(original);
+  });
+}
+
 test("an export before the email has loaded has the saved edits", async ({ page, context }) => {
   await page.addInitScript(() => {
     navigator.clipboard.writeText = async (text) => {
