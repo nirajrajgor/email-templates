@@ -3587,10 +3587,15 @@ const waitForPictures = async (page) => {
 const waitForRedraw = (page) =>
   page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
 
-const clickLetter = async (page, words, { at = 0, clickCount = 1 } = {}) => {
+// Call this before looking up a place in the email to click.
+const waitUntilStill = async (page) => {
   await waitForEditor(page);
   await waitForRedraw(page);
   await waitForPictures(page);
+};
+
+const clickLetter = async (page, words, { at = 0, clickCount = 1 } = {}) => {
+  await waitUntilStill(page);
   const { x, y } = await findLetter(page, words, at);
   await page.mouse.click(x, y, { clickCount });
 };
@@ -3720,7 +3725,7 @@ test("a button and a heading take the caret too, and a picture leaves the focus 
   await expect(email.getByText("Open your dashboard")).toBeVisible();
 
   // Beside the words, but still on the button.
-  await waitForPictures(page);
+  await waitUntilStill(page);
   const button = await email.getByText("Open your dashboard").boundingBox();
   await page.mouse.click(button.x + button.width - 3, button.y + button.height / 2);
   expect(await readCaret(box)).toEqual(["Open your dashboard", ""]);
