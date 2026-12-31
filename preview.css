@@ -1214,6 +1214,13 @@ body {
   padding: 0 16px;
 }
 
+/* The panel is narrower here, and "Changes save by themselves" has to fit too. */
+@media (min-width: 60rem) and (max-width: 63.75rem) {
+  .change-summary {
+    gap: 0;
+  }
+}
+
 .change-summary .text-button {
   color: #475467;
   margin: 0;
@@ -1223,14 +1230,22 @@ body {
   color: var(--text);
 }
 
-#undo {
+#undo,
+#redo {
   align-items: center;
   display: inline-flex;
   gap: 5px;
-  margin: 0 -6px 0 auto;
 }
 
-#undo[aria-disabled="true"] {
+#undo {
+  margin-left: auto;
+}
+
+#redo {
+  margin-right: -6px;
+}
+
+:is(#undo, #redo)[aria-disabled="true"] {
   color: #98a2b3;
   cursor: default;
 }
@@ -1244,7 +1259,8 @@ body {
 }
 
 #show-changes[hidden],
-#undo[hidden] {
+#undo[hidden],
+#redo[hidden] {
   display: none;
 }
 
@@ -1628,7 +1644,7 @@ body {
     max-height: max(50vh, 320px);
   }
 
-  /* Undo is in the bar on top of it, which must not move away under a finger. */
+  /* Undo and Redo are in the bar on top of it, which must not move away under a finger. */
   .customize-rail.is-open {
     height: max(50vh, 320px);
   }
@@ -1685,9 +1701,21 @@ body {
   }
 }
 
-/* Beside the number of changes there is only room for the arrow of Undo. */
+/* "Edit this email" and the number of changes leave only room for the arrows. */
+@media (max-width: 27rem) {
+  .customize-rail:not(.is-open) :is(#undo, #redo) span {
+    display: none;
+  }
+}
+
+/* Here the number of changes is enough for that. */
 @media (max-width: 23rem) {
-  #undo span {
+  .change-summary {
+    gap: 0;
+  }
+
+  :is(#undo, #redo) span,
+  #show-changes .icon {
     display: none;
   }
 }

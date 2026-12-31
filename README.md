@@ -28,7 +28,7 @@ Open a template and click anything in the email to change it. You don't need to 
 - **Logo:** paste the link to your logo to put it in the email, if the template has one. It takes about the same space as the old one.
 - **Brand color:** set it once to recolor the email, if the template has one. The panel warns you when your color or logo is clearly hard to read.
 - **Sections:** move, duplicate or remove a section, or a single row or product card of a list such as an order.
-- **Undo:** undo one change at a time, or reset any single change from a list, also on a later visit.
+- **Undo and redo:** undo one change at a time and bring it back, or reset any single change from a list, also on a later visit.
 - **Export:** download or copy the HTML, or copy a plain-text version. All of them include your edits.
 
 Your edits are saved in your browser, so they are there when you come back. The next template you open offers the same company name, logo and brand color.

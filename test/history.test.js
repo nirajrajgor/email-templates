@@ -19,7 +19,12 @@ const setUp = () => {
     if (step) page.value = step.state.value;
     return step && page.value;
   };
-  return { history, change, undo };
+  const redo = () => {
+    const step = history.redo();
+    if (step) page.value = step.state.value;
+    return step && page.value;
+  };
+  return { history, change, undo, redo };
 };
 
 test("undo steps back through every change", () => {
@@ -70,6 +75,54 @@ test("typing something and deleting it again is no step", () => {
   change("one", { key: "text", wait: 100 });
   assert.equal(history.last().name, "one");
   assert.equal(undo(), "original");
+});
+
+test("redo brings back what was undone, step by step", () => {
+  const { history, change, undo, redo } = setUp();
+  assert.equal(history.next(), null);
+  assert.equal(redo(), null);
+  change("one", { target: "4" });
+  change("two");
+  undo();
+  undo();
+  assert.equal(history.next().name, "one");
+  assert.equal(history.next().target, "4");
+  assert.equal(redo(), "one");
+  assert.equal(history.last().name, "one");
+  assert.equal(redo(), "two");
+  assert.equal(redo(), null);
+  assert.equal(undo(), "one");
+  assert.equal(undo(), "original");
+});
+
+test("a new change leaves nothing to redo", () => {
+  const { history, change, undo, redo } = setUp();
+  change("one");
+  change("two");
+  undo();
+  change("three");
+  assert.equal(history.next(), null);
+  assert.equal(redo(), null);
+  assert.equal(undo(), "one");
+  assert.equal(redo(), "three");
+});
+
+test("a change to the same value keeps what can be redone", () => {
+  const { change, undo, redo } = setUp();
+  change("one");
+  change("two");
+  undo();
+  change("one", { key: "color" });
+  assert.equal(redo(), "two");
+});
+
+test("typing after a redo is a new step", () => {
+  const { change, undo, redo } = setUp();
+  change("a", { key: "text" });
+  undo();
+  redo();
+  change("ab", { key: "text", wait: 0 });
+  assert.equal(undo(), "a");
 });
 
 test("a step is described as what happened", () => {

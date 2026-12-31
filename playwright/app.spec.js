@@ -592,6 +592,49 @@ test("a reset can be undone, also after another change", async ({ page }) => {
   await expect.poll(() => readDownload(page)).toBe(edited);
 });
 
+test("redo brings back what was undone, by button and by keyboard", async ({ page }) => {
+  await openEditor(page, "weekly-report");
+  const heading = page.frameLocator("#template-frame").locator("h1");
+  const undo = page.locator("#undo");
+  const redo = page.locator("#redo");
+  const brand = page.getByLabel("Brand color hex value");
+  await openHeading(page);
+  await expect(redo).toBeHidden();
+
+  await page.getByLabel("Text", { exact: true }).fill("Hello");
+  await expect(redo).toHaveAttribute("aria-disabled", "true");
+  await expect(redo).toHaveAttribute("title", "Nothing to redo");
+  await page.locator('[data-section-action="remove"]').click();
+  await expect(heading).toHaveCount(0);
+  await openBrand(page);
+  await brand.fill("#123456");
+  await expect.poll(() => readDownload(page)).toContain("#123456");
+  const edited = await readDownload(page);
+
+  // The buttons must not move, or a second click would hit the other one.
+  const place = await undo.boundingBox();
+  await undo.click();
+  await undo.click();
+  await undo.click();
+  await expect(undo).toHaveAttribute("aria-disabled", "true");
+  expect(await undo.boundingBox()).toEqual(place);
+  await expect(heading).toHaveText(/8,420 visitors/);
+
+  await page.getByRole("button", { name: "Redo text change" }).click();
+  await expect(heading).toHaveText("Hello");
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(heading).toHaveCount(0);
+  await page.keyboard.press("Control+y");
+  await expect(brand).toHaveValue("#123456");
+  await expect(redo).toHaveAttribute("aria-disabled", "true");
+  await expect.poll(() => readDownload(page)).toBe(edited);
+
+  // A new change takes the place of what was undone.
+  await undo.click();
+  await brand.fill("#654321");
+  await expect(redo).toHaveAttribute("aria-disabled", "true");
+});
+
 test("the panel shows the page color after the card changes", async ({ page }) => {
   await openEditor(page, "better-auth-change-email");
   const email = page.frameLocator("#template-frame");
@@ -1097,7 +1140,9 @@ test("pressing Enter again after the last Undo downloads nothing", async ({ page
   await expect(page.locator("#undo")).toBeFocused();
   await expect(page.locator("#undo")).toBeDisabled();
 
-  // The next step comes after it, and a download that is asked for still starts.
+  // Redo and the next step come after it, and a download that is asked for still starts.
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#redo")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.locator("#next-step")).toBeFocused();
   expect(downloads).toBe(0);
@@ -1884,7 +1929,7 @@ test("a click right after a half-typed color is not lost", async ({ page }) => {
   await expect(page.locator("#element-fields .customize-error:visible")).toHaveCount(0);
 });
 
-test("the changes, what is said about them and Undo fit on one line", async ({ page }) => {
+test("the changes, what is said about them, Undo and Redo fit on one line", async ({ page }) => {
   const box = (selector) => page.locator(selector).boundingBox();
   const expectOneLine = async (selectors, size) => {
     let right = 0;
@@ -1899,14 +1944,17 @@ test("the changes, what is said about them and Undo fit on one line", async ({ p
   await page.getByLabel("Brand color hex value").fill("#123456");
   await expect(page.locator("#show-changes")).toContainText("1 change saved");
   await page.setViewportSize({ width: 961, height: 720 });
-  await expectOneLine(["#show-changes", "#undo"], 961);
-  await page.setViewportSize({ width: 320, height: 640 });
-  await expectOneLine(["#rail-toggle-label", "#show-changes", "#undo", "#rail-toggle .icon"], 320);
+  await expectOneLine(["#show-changes", "#undo", "#redo"], 961);
+  const bar = ["#rail-toggle-label", "#show-changes", "#undo", "#redo", "#rail-toggle .icon"];
+  for (const width of [320, 368, 390, 412, 440]) {
+    await page.setViewportSize({ width, height: 640 });
+    await expectOneLine(bar, width);
+  }
 
   await page.setViewportSize({ width: 961, height: 720 });
   await resetAll(page);
   await expect(page.locator("#last-change")).toHaveText("All changes reset");
-  await expectOneLine(["#last-change", "#undo"], 961);
+  await expectOneLine(["#last-change", "#undo", "#redo"], 961);
 });
 
 test("one change can be reset from the list, and the others stay", async ({ page }) => {
@@ -4431,7 +4479,7 @@ const openLogoSetting = async (page, context, template) => {
     setting,
     link: page.getByLabel("Logo", { exact: true }),
     thumb: setting.locator("img"),
-    note: setting.locator(".field-note"),
+    note: setting.locator(".field-note:not(.logo-tip)"),
     logos: page.frameLocator("#template-frame").locator('img[src*="/acme"], img[src*=".example"]'),
   };
 };
@@ -4479,6 +4527,29 @@ test("the logo can be changed, cleared, undone and reset in the editor", async (
   await reloadEditor(page);
   await expect(link).toHaveValue("https://open.example/dark.png");
   await expect(thumb).toHaveAttribute("src", "https://open.example/dark.png");
+});
+
+test("the logo setting says how to get a link, until there is one", async ({ page, context }) => {
+  const { setting, link } = await openLogoSetting(page, context, "price-drop");
+  await context.route("https://drive.google.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "A page" }),
+  );
+  const tip = setting.locator(".logo-tip");
+  const warning = setting.locator(".customize-error:visible");
+  await expect(tip).toHaveText(
+    "Only have a file? Upload it to your website or email tool, then copy its link.",
+  );
+  await expect(link).toHaveAccessibleDescription(/^Only have a file/);
+  await link.fill("https://open.example/dark.png");
+  await expect(tip).toBeHidden();
+  await expect(warning).toHaveCount(0);
+
+  await link.fill("https://drive.google.com/file/d/1aB2/view?usp=sharing");
+  await expect(warning).toContainText("Google Drive links don't work in emails.");
+  await expect(tip).toBeHidden();
+  await page.getByRole("button", { name: "Reset logo" }).click();
+  await expect(tip).toBeVisible();
+  await expect(warning).toHaveCount(0);
 });
 
 test("the logo setting says what is wrong with a link", async ({ page, context }) => {

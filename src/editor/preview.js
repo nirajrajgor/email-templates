@@ -49,6 +49,7 @@ const addLinksButton = document.getElementById("add-links");
 const changeStatus = document.getElementById("change-status");
 const lastChange = document.getElementById("last-change");
 const undoButton = document.getElementById("undo");
+const redoButton = document.getElementById("redo");
 const resetButton = document.getElementById("reset-all");
 const changesButton = document.getElementById("show-changes");
 const changeCount = document.getElementById("change-count");
@@ -83,7 +84,7 @@ const attachEmail = () => {
   syncPreviewSize();
   attachedDocument = doc;
   emailView.attach(doc);
-  doc.addEventListener("keydown", undoByKey);
+  doc.addEventListener("keydown", stepByKey);
   doc.addEventListener("pointerdown", holdUpdate);
   doc.addEventListener("pointerup", resumeUpdate);
   doc.addEventListener("pointercancel", resumeUpdate);
@@ -365,9 +366,17 @@ let customizer = null;
 const RESET_ALL = "reset all";
 // Until something is changed here, this is where the email's last change came from.
 let isFromOtherTab = false;
-// Once there was a step to undo, the button stays, or the next tap would hit what is there.
+// Once there was a step to undo, the buttons stay, or the next tap would hit what is there.
 let hasUndone = false;
 let hasSaidSaved = false;
+
+const syncStepButton = (button, { verb, step, isHidden }) => {
+  const label = step ? `${verb} ${step.name}` : verb;
+  button.hidden = isHidden;
+  button.setAttribute("aria-disabled", String(!step));
+  button.setAttribute("aria-label", label);
+  button.title = step ? label : `Nothing to ${verb.toLowerCase()}`;
+};
 
 const syncChangeSummary = () => {
   const count = email.countChanges();
@@ -397,12 +406,10 @@ const syncChangeSummary = () => {
   if (!count && !note) note = step?.name === RESET_ALL ? lastText : "Changes save by themselves";
   lastChange.textContent = note;
   lastChange.title = isFromOtherTab ? lastText : "Saved in this browser";
-  undoButton.hidden = !step && !hasUndone;
-  // It stays in its place, or one more click would hit what is beside it.
-  undoButton.setAttribute("aria-disabled", String(!step));
-  const label = step ? `Undo ${step.name}` : "Undo";
-  undoButton.setAttribute("aria-label", label);
-  undoButton.title = step ? label : "Nothing to undo";
+  // Both stay in their place, or one more click would hit what is beside them.
+  const isIdle = !step && !hasUndone;
+  syncStepButton(undoButton, { verb: "Undo", step, isHidden: isIdle });
+  syncStepButton(redoButton, { verb: "Redo", step: email.nextStep(), isHidden: isIdle });
 };
 
 // The changes to the brand have a step of their own, and so do the links.
@@ -676,9 +683,10 @@ removeBrandButton.addEventListener("click", () => {
 
 const readBrandChanges = () => JSON.stringify(email.listChanges().filter(isBrandChange));
 
-const undo = () => {
+// takeStep goes one step back or forward, and button is the one for it.
+const goStep = (takeStep, button) => {
   const brandBefore = readBrandChanges();
-  const step = email.undo();
+  const step = takeStep();
   if (!step) return;
   hasUndone = true;
   const focused = document.activeElement;
@@ -691,18 +699,22 @@ const undo = () => {
   const isShown = (element) => element?.isConnected && element.offsetParent;
   if (focused === document.body || isShown(focused)) return;
   const field = document.getElementById(focused.id);
-  (isShown(field) ? field : undoButton).focus();
+  (isShown(field) ? field : button).focus();
 };
+const undo = () => goStep(email.undo, undoButton);
+const redo = () => goStep(email.redo, redoButton);
 undoButton.addEventListener("click", undo);
+redoButton.addEventListener("click", redo);
 
-// Takes the place of the browser's own undo, which knows one field at most.
-const undoByKey = (event) => {
-  const isUndo =
-    event.key?.toLowerCase() === "z" &&
-    (event.metaKey || event.ctrlKey) &&
-    !event.shiftKey &&
-    !event.altKey;
-  if (!isUndo) return;
+// Takes the place of the browser's own undo and redo, which know one field at most.
+const stepByKey = (event) => {
+  const { metaKey, ctrlKey, shiftKey, altKey } = event;
+  const key = event.key?.toLowerCase();
+  if (altKey || !(metaKey || ctrlKey)) return;
+  const isUndo = key === "z" && !shiftKey;
+  // Windows has two shortcuts for it. On a Mac, Command and Y belongs to the browser.
+  const isRedo = (key === "z" && shiftKey) || (key === "y" && !metaKey && !shiftKey);
+  if (!isUndo && !isRedo) return;
   // Half a color, or none, is not a change yet, so there the browser's undo is
   // right. The same goes for a company name that was cleared.
   const { target } = event;
@@ -710,9 +722,10 @@ const undoByKey = (event) => {
     target.matches?.(".color-row input, #company-name-input") && !target.value;
   if (isEmpty || target.matches?.(".is-invalid")) return;
   event.preventDefault();
-  undo();
+  if (isUndo) undo();
+  else redo();
 };
-document.addEventListener("keydown", undoByKey);
+document.addEventListener("keydown", stepByKey);
 
 const toggleChanges = ({ isKeyboard }) => {
   backNote.hide();
