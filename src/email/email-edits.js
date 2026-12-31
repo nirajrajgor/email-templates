@@ -235,6 +235,9 @@ const toHex = (value) => {
 export const isLocalFile = (link) =>
   /^[\s"']*(?:[a-z]:[\\/]|file:|~\/|\/(?:Users|home)\/)/i.test(link);
 
+// Google Drive opens a page of its own there, so an email can't show the picture.
+export const isDriveLink = (link) => /^\s*(?:https?:)?\/\/drive\.google\.com(?:[/?#]|\s*$)/i.test(link);
+
 // Outlook leaves these pictures out.
 export const isSvgLink = (link) => /^[^?#]*\.svgz?\s*(?:[?#]|$)|^\s*data:image\/svg/i.test(link);
 

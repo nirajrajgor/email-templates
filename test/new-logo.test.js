@@ -5,7 +5,7 @@ import { load } from "cheerio";
 import sharp from "sharp";
 
 import { createEditedEmail } from "../src/email/edited-email.js";
-import { isLocalFile, isSvgLink } from "../src/email/email-edits.js";
+import { isDriveLink, isLocalFile, isSvgLink } from "../src/email/email-edits.js";
 import { SAMPLE_LOGO_RATIO } from "../src/email/new-logo.js";
 import { previewTemplates } from "../src/editor/preview-templates.js";
 import { templates } from "./templates.js";
@@ -188,4 +188,17 @@ test("an SVG is told by its link", () => {
   ["https://a.co/logo.png", "https://a.co/logo.png?from=a.svg", "https://svg.co/a"].forEach(
     (link) => assert.ok(!isSvgLink(link), link),
   );
+});
+
+test("a Google Drive link is told by its address", () => {
+  [
+    "https://drive.google.com/file/d/1aB2/view?usp=sharing",
+    "http://drive.google.com/uc?export=view&id=1aB2",
+    "https://drive.google.com",
+  ].forEach((link) => assert.ok(isDriveLink(link), link));
+  [
+    "https://a.co/drive.google.com/logo.png",
+    "https://drive.google.com.a.co/logo.png",
+    "https://a.co/logo.png?from=https://drive.google.com/",
+  ].forEach((link) => assert.ok(!isDriveLink(link), link));
 });

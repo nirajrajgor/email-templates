@@ -4,7 +4,14 @@
 
 import { afterPress } from "./after-press.js";
 import { createColorInput, createFieldHead } from "./customizer.js";
-import { getMissingScheme, isLinkProperty, isLocalFile, isSvgLink, isUnfinishedLink } from "../email/email-edits.js";
+import {
+  getMissingScheme,
+  isDriveLink,
+  isLinkProperty,
+  isLocalFile,
+  isSvgLink,
+  isUnfinishedLink,
+} from "../email/email-edits.js";
 import { getInner, isBlock, isCard, isRow, parseKey } from "../email/email-sections.js";
 import { isOpenKey } from "./email-view.js";
 import { createLogoOffer } from "./logo-offer.js";
@@ -64,6 +71,11 @@ const nameSection = (section) => {
   if (isCard(section)) return "Card";
   return isRow(section) ? "Row" : "Section";
 };
+
+// This site has nowhere to keep a picture, so people need another place for theirs.
+const LOGO_TIP = "Only have a file? Upload it to your website or email tool, then copy its link.";
+const DRIVE_WARNING =
+  "Google Drive links don't work in emails. Upload the file to your website or email tool, then copy its link.";
 
 const idOf = (key) => `field-${key.replace(":", "-")}`;
 
@@ -140,6 +152,7 @@ export const initElementPanel = ({
     const scheme = link && getMissingScheme(link);
     if (scheme) return `Add ${scheme} so this link works.`;
     if (link && property === "src") {
+      if (isDriveLink(link)) return DRIVE_WARNING;
       if (hasPictureFailed(link)) return "This picture didn't load. Check the address.";
       if (isSvgLink(link)) return "Some versions of Outlook don't show SVG pictures. Use a PNG.";
     }
@@ -231,7 +244,7 @@ export const initElementPanel = ({
   // The logo in the email settings stands for all logos of the company.
   const syncLogo = () => {
     const { logos, brandCount } = email.findLogos();
-    const { reset, warning, thumb, count, offer } = controls.get(logoKey);
+    const { reset, warning, thumb, tip, count, offer } = controls.get(logoKey);
     const [{ src, link, background }] = logos;
     reset.hidden = link === undefined;
     const isShown = link === undefined || hasPictureLoaded(link);
@@ -246,6 +259,7 @@ export const initElementPanel = ({
         text += ` The ${brandCount} Acme logos left are placeholders for other brands.`;
       }
     }
+    tip.hidden = Boolean(link?.trim());
     count.hidden = logos.length === 1 || !offer.root.hidden || !warning.hidden;
     if (count.textContent !== text) count.textContent = text;
   };
@@ -734,9 +748,14 @@ export const initElementPanel = ({
     row.append(control.thumb.root, input);
     control.count = document.createElement("p");
     control.count.className = "field-note";
+    control.tip = document.createElement("p");
+    control.tip.className = "field-note logo-tip";
+    control.tip.id = `${input.id}-tip`;
+    control.tip.textContent = LOGO_TIP;
+    input.setAttribute("aria-describedby", control.tip.id);
     control.notes = document.createElement("div");
     control.notes.className = "logo-notes";
-    control.notes.append(control.count, readNote.root, offer.root);
+    control.notes.append(control.tip, control.count, readNote.root, offer.root);
     root.append(control.notes);
   };
 

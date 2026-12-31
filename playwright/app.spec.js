@@ -4474,7 +4474,7 @@ const openLogoSetting = async (page, context, template) => {
     setting,
     link: page.getByLabel("Logo", { exact: true }),
     thumb: setting.locator("img"),
-    note: setting.locator(".field-note"),
+    note: setting.locator(".field-note:not(.logo-tip)"),
     logos: page.frameLocator("#template-frame").locator('img[src*="/acme"], img[src*=".example"]'),
   };
 };
@@ -4522,6 +4522,29 @@ test("the logo can be changed, cleared, undone and reset in the editor", async (
   await reloadEditor(page);
   await expect(link).toHaveValue("https://open.example/dark.png");
   await expect(thumb).toHaveAttribute("src", "https://open.example/dark.png");
+});
+
+test("the logo setting says how to get a link, until there is one", async ({ page, context }) => {
+  const { setting, link } = await openLogoSetting(page, context, "price-drop");
+  await context.route("https://drive.google.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "A page" }),
+  );
+  const tip = setting.locator(".logo-tip");
+  const warning = setting.locator(".customize-error:visible");
+  await expect(tip).toHaveText(
+    "Only have a file? Upload it to your website or email tool, then copy its link.",
+  );
+  await expect(link).toHaveAccessibleDescription(/^Only have a file/);
+  await link.fill("https://open.example/dark.png");
+  await expect(tip).toBeHidden();
+  await expect(warning).toHaveCount(0);
+
+  await link.fill("https://drive.google.com/file/d/1aB2/view?usp=sharing");
+  await expect(warning).toContainText("Google Drive links don't work in emails.");
+  await expect(tip).toBeHidden();
+  await page.getByRole("button", { name: "Reset logo" }).click();
+  await expect(tip).toBeVisible();
+  await expect(warning).toHaveCount(0);
 });
 
 test("the logo setting says what is wrong with a link", async ({ page, context }) => {
