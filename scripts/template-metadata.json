@@ -481,8 +481,7 @@
     "categories": [
       "marketing",
       "account"
-    ],
-    "new": true
+    ]
   },
   "comment-mention.html": {
     "lastmod": "2026-12-28",
@@ -492,8 +491,7 @@
     "homeDescription": "Send a mention notification email that lists each comment, the page it is on and a link to reply.",
     "categories": [
       "account"
-    ],
-    "new": true
+    ]
   },
   "event-ticket.html": {
     "lastmod": "2026-12-28",
@@ -503,8 +501,7 @@
     "homeDescription": "Send an event ticket email with a QR code and seat for each guest and a button to add the date to a calendar.",
     "categories": [
       "ecommerce"
-    ],
-    "new": true
+    ]
   },
   "waitlist-confirmation.html": {
     "lastmod": "2026-12-28",
@@ -515,8 +512,7 @@
     "categories": [
       "marketing",
       "account"
-    ],
-    "new": true
+    ]
   },
   "login-code.html": {
     "lastmod": "2026-12-29",
