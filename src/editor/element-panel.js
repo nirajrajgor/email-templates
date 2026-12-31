@@ -100,6 +100,7 @@ export const initElementPanel = ({
   const sectionButtons = document.getElementById("section-buttons");
   const sectionNote = document.getElementById("section-note");
   const undoButton = document.getElementById("undo");
+  const redoButton = document.getElementById("redo");
 
   // target is what was clicked. The selected element can be one behind it, such
   // as the card, while the section is still the one around the target.
@@ -777,7 +778,7 @@ export const initElementPanel = ({
     syncRemoval();
   };
 
-  // Shows the current values after an undo, a brand color or a company name
+  // Shows the current values after an undo or a redo, a brand color or a company name
   // changed them.
   const refresh = (ref = target) => {
     renderInboxPreview();
@@ -813,7 +814,7 @@ export const initElementPanel = ({
     editHead.focus({ preventScroll: true });
   });
   // Removing a section by keyboard moves the focus to the Undo button.
-  [head, fieldList, sectionControls, undoButton].forEach((element) =>
+  [head, fieldList, sectionControls, undoButton, redoButton].forEach((element) =>
     element.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       setOpen(false);
@@ -904,7 +905,7 @@ export const initElementPanel = ({
       syncFields();
       hidden.forEach(revealWarning);
     },
-    // Selects what the undone change was made to. Without an element, it was made to the
+    // Selects what the change was made to that was undone or redone. Without an element, it was made to the
     // whole email. isKept leaves the step that is open as it is.
     showUndone: (ref = null, { isKept = false } = {}) => {
       const shown = isKept ? null : ref;

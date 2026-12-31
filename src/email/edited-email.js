@@ -210,6 +210,11 @@ export const createEditedEmail = ({
     fillEdits();
   };
 
+  const goTo = (step) => {
+    if (step) restoreState(step.state);
+    return step;
+  };
+
   const findChangedLayout = (action, section) => {
     if (action === "duplicate") return duplicateSection(layout, section, copyCount + 1);
     if (action === "remove") return removeSection(layout, section);
@@ -609,12 +614,11 @@ export const createEditedEmail = ({
     // Call this after each change, with what createHistory takes.
     record: (change) => history.record(change),
     lastStep: () => history.last(),
-    // Returns the undone step, or null when there is none.
-    undo: () => {
-      const step = history.undo();
-      if (step) restoreState(step.state);
-      return step;
-    },
+    // The step that redo brings back.
+    nextStep: () => history.next(),
+    // Both return the step, or null when there is none.
+    undo: () => goTo(history.undo()),
+    redo: () => goTo(history.redo()),
     reset: () => restoreState(originalState),
   };
 };

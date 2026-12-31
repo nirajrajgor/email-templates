@@ -592,6 +592,49 @@ test("a reset can be undone, also after another change", async ({ page }) => {
   await expect.poll(() => readDownload(page)).toBe(edited);
 });
 
+test("redo brings back what was undone, by button and by keyboard", async ({ page }) => {
+  await openEditor(page, "weekly-report");
+  const heading = page.frameLocator("#template-frame").locator("h1");
+  const undo = page.locator("#undo");
+  const redo = page.locator("#redo");
+  const brand = page.getByLabel("Brand color hex value");
+  await openHeading(page);
+  await expect(redo).toBeHidden();
+
+  await page.getByLabel("Text", { exact: true }).fill("Hello");
+  await expect(redo).toHaveAttribute("aria-disabled", "true");
+  await expect(redo).toHaveAttribute("title", "Nothing to redo");
+  await page.locator('[data-section-action="remove"]').click();
+  await expect(heading).toHaveCount(0);
+  await openBrand(page);
+  await brand.fill("#123456");
+  await expect.poll(() => readDownload(page)).toContain("#123456");
+  const edited = await readDownload(page);
+
+  // The buttons must not move, or a second click would hit the other one.
+  const place = await undo.boundingBox();
+  await undo.click();
+  await undo.click();
+  await undo.click();
+  await expect(undo).toHaveAttribute("aria-disabled", "true");
+  expect(await undo.boundingBox()).toEqual(place);
+  await expect(heading).toHaveText(/8,420 visitors/);
+
+  await page.getByRole("button", { name: "Redo text change" }).click();
+  await expect(heading).toHaveText("Hello");
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(heading).toHaveCount(0);
+  await page.keyboard.press("Control+y");
+  await expect(brand).toHaveValue("#123456");
+  await expect(redo).toHaveAttribute("aria-disabled", "true");
+  await expect.poll(() => readDownload(page)).toBe(edited);
+
+  // A new change takes the place of what was undone.
+  await undo.click();
+  await brand.fill("#654321");
+  await expect(redo).toHaveAttribute("aria-disabled", "true");
+});
+
 test("the panel shows the page color after the card changes", async ({ page }) => {
   await openEditor(page, "better-auth-change-email");
   const email = page.frameLocator("#template-frame");
