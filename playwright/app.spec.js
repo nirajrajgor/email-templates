@@ -1140,7 +1140,9 @@ test("pressing Enter again after the last Undo downloads nothing", async ({ page
   await expect(page.locator("#undo")).toBeFocused();
   await expect(page.locator("#undo")).toBeDisabled();
 
-  // The next step comes after it, and a download that is asked for still starts.
+  // Redo and the next step come after it, and a download that is asked for still starts.
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#redo")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.locator("#next-step")).toBeFocused();
   expect(downloads).toBe(0);
@@ -1927,7 +1929,7 @@ test("a click right after a half-typed color is not lost", async ({ page }) => {
   await expect(page.locator("#element-fields .customize-error:visible")).toHaveCount(0);
 });
 
-test("the changes, what is said about them and Undo fit on one line", async ({ page }) => {
+test("the changes, what is said about them, Undo and Redo fit on one line", async ({ page }) => {
   const box = (selector) => page.locator(selector).boundingBox();
   const expectOneLine = async (selectors, size) => {
     let right = 0;
@@ -1942,14 +1944,17 @@ test("the changes, what is said about them and Undo fit on one line", async ({ p
   await page.getByLabel("Brand color hex value").fill("#123456");
   await expect(page.locator("#show-changes")).toContainText("1 change saved");
   await page.setViewportSize({ width: 961, height: 720 });
-  await expectOneLine(["#show-changes", "#undo"], 961);
-  await page.setViewportSize({ width: 320, height: 640 });
-  await expectOneLine(["#rail-toggle-label", "#show-changes", "#undo", "#rail-toggle .icon"], 320);
+  await expectOneLine(["#show-changes", "#undo", "#redo"], 961);
+  const bar = ["#rail-toggle-label", "#show-changes", "#undo", "#redo", "#rail-toggle .icon"];
+  for (const width of [320, 368, 390, 412, 440]) {
+    await page.setViewportSize({ width, height: 640 });
+    await expectOneLine(bar, width);
+  }
 
   await page.setViewportSize({ width: 961, height: 720 });
   await resetAll(page);
   await expect(page.locator("#last-change")).toHaveText("All changes reset");
-  await expectOneLine(["#last-change", "#undo"], 961);
+  await expectOneLine(["#last-change", "#undo", "#redo"], 961);
 });
 
 test("one change can be reset from the list, and the others stay", async ({ page }) => {

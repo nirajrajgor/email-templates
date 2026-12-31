@@ -1702,7 +1702,7 @@ body {
 }
 
 /* "Edit this email" and the number of changes leave only room for the arrows. */
-@media (max-width: 25.5rem) {
+@media (max-width: 27rem) {
   .customize-rail:not(.is-open) :is(#undo, #redo) span {
     display: none;
   }
@@ -1714,7 +1714,8 @@ body {
     gap: 0;
   }
 
-  :is(#undo, #redo) span {
+  :is(#undo, #redo) span,
+  #show-changes .icon {
     display: none;
   }
 }
