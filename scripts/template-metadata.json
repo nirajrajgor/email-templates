@@ -481,8 +481,7 @@
     "categories": [
       "marketing",
       "account"
-    ],
-    "new": true
+    ]
   },
   "comment-mention.html": {
     "lastmod": "2026-12-28",
@@ -492,8 +491,7 @@
     "homeDescription": "Send a mention notification email that lists each comment, the page it is on and a link to reply.",
     "categories": [
       "account"
-    ],
-    "new": true
+    ]
   },
   "event-ticket.html": {
     "lastmod": "2026-12-28",
@@ -503,8 +501,7 @@
     "homeDescription": "Send an event ticket email with a QR code and seat for each guest and a button to add the date to a calendar.",
     "categories": [
       "ecommerce"
-    ],
-    "new": true
+    ]
   },
   "waitlist-confirmation.html": {
     "lastmod": "2026-12-28",
@@ -515,8 +512,7 @@
     "categories": [
       "marketing",
       "account"
-    ],
-    "new": true
+    ]
   },
   "login-code.html": {
     "lastmod": "2026-12-29",
@@ -526,6 +522,40 @@
     "homeDescription": "Send a login code email with a one-time password in large digits, its expiry time and a note not to share it.",
     "categories": [
       "auth",
+      "account"
+    ],
+    "new": true
+  },
+  "return-approved.html": {
+    "lastmod": "2026-12-31",
+    "image": "return-approved-preview.webp",
+    "title": "Return Approved HTML Email Template",
+    "description": "Approve a return with a QR code to show at drop-off, the deadline beside it, and the items and refund total.",
+    "homeDescription": "Send a return approved email with a drop-off QR code, the deadline and the refund the customer will get.",
+    "categories": [
+      "ecommerce"
+    ],
+    "new": true
+  },
+  "milestone.html": {
+    "lastmod": "2026-12-31",
+    "image": "milestone-preview.webp",
+    "title": "Milestone HTML Email Template",
+    "description": "Celebrate a usage milestone with one large number, three personal stats, and the earlier milestones on the way.",
+    "homeDescription": "Send a milestone email that celebrates a big number, shows how the user got there and names the next goal.",
+    "categories": [
+      "marketing",
+      "account"
+    ],
+    "new": true
+  },
+  "service-incident.html": {
+    "lastmod": "2026-12-31",
+    "image": "service-incident-preview.webp",
+    "title": "Service Incident HTML Email Template",
+    "description": "Tell customers an outage is fixed, with how long it lasted, their failed requests, a timeline, and what was affected.",
+    "homeDescription": "Send a service incident email that says the outage is over, how long it lasted and what customers should retry.",
+    "categories": [
       "account"
     ],
     "new": true

@@ -285,4 +285,26 @@ export const previewTemplates = {
     pinned: ["#f2601d"],
     themedExtra: ["#5d7796", "#dbe1e8", "#e3e7ec"],
   },
+  "return-approved": {
+    title: "Return Approved Emailer",
+    companyName: "Fieldhouse",
+    background: "#e6eef0",
+    brand: "#0f4c5c",
+    pinned: ["#12262b"],
+    themedExtra: ["#c5d9de", "#dbe5e7", "#e6eef0", "#eef3f4"],
+  },
+  milestone: {
+    title: "Milestone Emailer",
+    background: "#e4e8f0",
+    brand: "#2350c4",
+    themedExtra: ["#7f9be0", "#b9c8f0", "#edf1fb", "#e4e8f0"],
+  },
+  "service-incident": {
+    title: "Service Incident Emailer",
+    companyName: "Switchyard",
+    background: "#e9edf1",
+    brand: "#1d2b3a",
+    pinned: ["#0a7a4f", "#c93636", "#a86500", "#17212b"],
+    themedExtra: ["#dde3e8", "#e9edf1"],
+  },
 };
