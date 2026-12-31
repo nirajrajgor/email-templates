@@ -529,5 +529,39 @@
       "account"
     ],
     "new": true
+  },
+  "return-approved.html": {
+    "lastmod": "2026-12-31",
+    "image": "return-approved-preview.webp",
+    "title": "Return Approved HTML Email Template",
+    "description": "Approve a return with a QR code to show at drop-off, the deadline beside it, and the items and refund total.",
+    "homeDescription": "Send a return approved email with a drop-off QR code, the deadline and the refund the customer will get.",
+    "categories": [
+      "ecommerce"
+    ],
+    "new": true
+  },
+  "milestone.html": {
+    "lastmod": "2026-12-31",
+    "image": "milestone-preview.webp",
+    "title": "Milestone HTML Email Template",
+    "description": "Celebrate a usage milestone with one large number, three personal stats, and the earlier milestones on the way.",
+    "homeDescription": "Send a milestone email that celebrates a big number, shows how the user got there and names the next goal.",
+    "categories": [
+      "marketing",
+      "account"
+    ],
+    "new": true
+  },
+  "service-incident.html": {
+    "lastmod": "2026-12-31",
+    "image": "service-incident-preview.webp",
+    "title": "Service Incident HTML Email Template",
+    "description": "Tell customers an outage is fixed, with how long it lasted, their failed requests, a timeline, and what was affected.",
+    "homeDescription": "Send a service incident email that says the outage is over, how long it lasted and what customers should retry.",
+    "categories": [
+      "account"
+    ],
+    "new": true
   }
 }
