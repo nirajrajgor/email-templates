@@ -17,7 +17,7 @@ const MAIN_PAGE_LASTMOD = new Map([
   [`${BASE_URL}ecommerce-email-templates.html`, "2026-12-29"],
   [`${BASE_URL}marketing-email-templates.html`, "2026-12-29"],
   [`${BASE_URL}newsletter-email-templates.html`, "2026-12-29"],
-  [`${BASE_URL}supabase.html`, "2026-12-29"],
+  [`${BASE_URL}supabase.html`, "2026-12-31"],
 ]);
 
 function toUrl(filePath) {
