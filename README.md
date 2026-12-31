@@ -58,6 +58,7 @@ Orders, shipping, carts, gift cards and tickets.
 - [Gift Card](https://nirajrajgor.github.io/email-templates/preview.html?template=gift-card)
 - [Price Drop](https://nirajrajgor.github.io/email-templates/preview.html?template=price-drop)
 - [Event Ticket](https://nirajrajgor.github.io/email-templates/preview.html?template=event-ticket)
+- [Return Approved](https://nirajrajgor.github.io/email-templates/preview.html?template=return-approved)
 
 ### [Marketing Email Templates](https://nirajrajgor.github.io/email-templates/marketing-email-templates.html)
 
@@ -75,6 +76,7 @@ Sales, launches, referrals, birthdays, events and re-engagement.
 - [Waitlist Confirmation](https://nirajrajgor.github.io/email-templates/preview.html?template=waitlist-confirmation)
 - [Loyalty Points Update](https://nirajrajgor.github.io/email-templates/preview.html?template=loyalty-points-update)
 - [Year in Review](https://nirajrajgor.github.io/email-templates/preview.html?template=year-in-review)
+- [Milestone](https://nirajrajgor.github.io/email-templates/preview.html?template=milestone)
 
 ### [Newsletter Email Templates](https://nirajrajgor.github.io/email-templates/newsletter-email-templates.html)
 
@@ -99,6 +101,7 @@ Onboarding, billing, trials, security and usage emails for an app.
 - [Support Ticket Confirmation](https://nirajrajgor.github.io/email-templates/preview.html?template=support-ticket-confirmation)
 - [Weekly Report](https://nirajrajgor.github.io/email-templates/preview.html?template=weekly-report)
 - [Comment Mention](https://nirajrajgor.github.io/email-templates/preview.html?template=comment-mention)
+- [Service Incident](https://nirajrajgor.github.io/email-templates/preview.html?template=service-incident)
 
 ### [Authentication Email Templates](https://nirajrajgor.github.io/email-templates/auth-email-templates.html)
 
