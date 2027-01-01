@@ -10,11 +10,11 @@ const GOOGLE_VERIFICATION_FILE = /^google[a-z0-9]+\.html$/i;
 // hand with the page. A lastmod that moves on every build teaches crawlers to
 // ignore it, so a page missing here gets no lastmod.
 const MAIN_PAGE_LASTMOD = new Map([
-  [BASE_URL, "2026-12-31"],
+  [BASE_URL, "2027-01-01"],
   [`${BASE_URL}account-email-templates.html`, "2026-12-31"],
-  [`${BASE_URL}auth-email-templates.html`, "2026-12-29"],
+  [`${BASE_URL}auth-email-templates.html`, "2027-01-01"],
   [`${BASE_URL}better-auth.html`, "2026-12-29"],
-  [`${BASE_URL}ecommerce-email-templates.html`, "2026-12-31"],
+  [`${BASE_URL}ecommerce-email-templates.html`, "2027-01-01"],
   [`${BASE_URL}marketing-email-templates.html`, "2026-12-31"],
   [`${BASE_URL}newsletter-email-templates.html`, "2026-12-29"],
   [`${BASE_URL}supabase.html`, "2026-12-31"],
