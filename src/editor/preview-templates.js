@@ -307,4 +307,11 @@ export const previewTemplates = {
     pinned: ["#0a7a4f", "#c93636", "#a86500", "#17212b"],
     themedExtra: ["#dde3e8", "#e9edf1"],
   },
+  "donation-receipt": {
+    title: "Donation Receipt Emailer",
+    companyName: "Riverside Food Bank",
+    background: "#ffffff",
+    brand: "#6a0d35",
+    themedExtra: ["#ffc4da"],
+  },
 };

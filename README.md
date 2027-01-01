@@ -59,6 +59,7 @@ Orders, shipping, carts, gift cards and tickets.
 - [Price Drop](https://nirajrajgor.github.io/email-templates/preview.html?template=price-drop)
 - [Event Ticket](https://nirajrajgor.github.io/email-templates/preview.html?template=event-ticket)
 - [Return Approved](https://nirajrajgor.github.io/email-templates/preview.html?template=return-approved)
+- [Donation Receipt](https://nirajrajgor.github.io/email-templates/preview.html?template=donation-receipt)
 
 ### [Marketing Email Templates](https://nirajrajgor.github.io/email-templates/marketing-email-templates.html)
 

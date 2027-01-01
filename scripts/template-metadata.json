@@ -523,8 +523,7 @@
     "categories": [
       "auth",
       "account"
-    ],
-    "new": true
+    ]
   },
   "return-approved.html": {
     "lastmod": "2026-12-31",
@@ -557,6 +556,17 @@
     "homeDescription": "Send a service incident email that says the outage is over, how long it lasted and what customers should retry.",
     "categories": [
       "account"
+    ],
+    "new": true
+  },
+  "donation-receipt.html": {
+    "lastmod": "2026-12-31",
+    "image": "donation-receipt-preview.webp",
+    "title": "Donation Receipt HTML Email Template",
+    "description": "Thank a donor with the gift amount in giant type, what it pays for, and the receipt details they need for taxes.",
+    "homeDescription": "Send a donation receipt email that thanks the donor, shows what the gift pays for and links to the tax receipt.",
+    "categories": [
+      "ecommerce"
     ],
     "new": true
   }

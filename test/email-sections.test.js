@@ -267,6 +267,7 @@ const LISTS = {
   "comment-mention.html": [3],
   "ecommerce-order.html": [2, 3],
   "event-ticket.html": [2],
+  "donation-receipt.html": [5],
   "gift-card.html": [3, 3],
   "login-alert.html": [4],
   "loyalty-points-update.html": [2, 3],

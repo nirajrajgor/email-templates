@@ -3193,10 +3193,11 @@ test("header search opens a template the homepage does not show", async ({
 
   const search = page.getByRole("combobox", { name: "Search templates" });
   await search.fill("gift");
-  // The newest name match is first. Birthday only mentions a gift code, so it is last.
+  // The newest name match is first. The last two only mention a gift.
   await expect(page.getByRole("option")).toHaveText([
     /Gift Card/,
     /Gift Decor/,
+    /Donation Receipt/,
     /Birthday/,
   ]);
   await search.fill("gift decor");
