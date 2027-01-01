@@ -560,7 +560,7 @@
     "new": true
   },
   "donation-receipt.html": {
-    "lastmod": "2026-12-31",
+    "lastmod": "2027-01-01",
     "image": "donation-receipt-preview.webp",
     "title": "Donation Receipt HTML Email Template",
     "description": "Thank a donor with the gift amount in giant type, what it pays for, and the receipt details they need for taxes.",
