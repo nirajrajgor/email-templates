@@ -144,6 +144,34 @@ test("every action on every section leaves a valid email", () => {
   assert.ok(count > 1000, `${count} actions`);
 });
 
+test("the small print stays when the section above it is removed", () => {
+  const above = {
+    "abandoned-cart.html": ["Need help?", /Unsubscribe.*123 Market St/],
+    "account-billing-update.html": ["Questions?", /123 Market Street.*Unsubscribe/],
+    "appointment-reminder.html": ["Questions?", /Acme Physio · 214 Harbor St/],
+    "ecommerce-order.html": ["Pinterest", /123 Main St.*Unsubscribe/],
+    "gift-decor.html": ["FAQs", /4909 Xyzabc Dr.*Unsubscribe/],
+    "product-announcements.html": ["LinkedIn", /123 Main St.*Unsubscribe/],
+    "product-promotion.html": ["Strava", /123 Summit Road.*Unsubscribe/],
+    "promotional-offer.html": ["App Store", /Unsubscribe/],
+    "reengagement.html": ["Questions?", /Unsubscribe.*123 Market Street/],
+    "referral.html": ["Referral terms", /Unsubscribe.*123 Market St/],
+    "shipping-confirmation.html": ["Pinterest", /123 Main St.*Unsubscribe/],
+    "shopping-deals.html": ["BRANDS", /unsubscribe/],
+    "supabase-password-changed.html": ["Get help", /123 Main St/],
+  };
+  for (const [file, [words, smallPrint]] of Object.entries(above)) {
+    const { html, doc, containers } = emails.find((email) => email.file === file);
+    const section = sectionsOf(containers).find((one) =>
+      textsOf(doc, one).some((text) => text.includes(words)),
+    );
+    const built = buildEmail(html, NO_EDITS, removeSection(ORIGINAL, section));
+    const text = load(built)("body").text().replace(/\s+/g, " ");
+    assert.ok(!text.includes(words), file);
+    assert.match(text, smallPrint, file);
+  }
+});
+
 test("moving a section back restores the exact file", () => {
   for (const { file, containers } of emails) {
     for (const section of sectionsOf(containers)) {
